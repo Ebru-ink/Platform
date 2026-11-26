@@ -15,6 +15,7 @@ import { Report } from './report/Report.tsx';
 import { Rubric } from './rubric/Rubric.tsx';
 import { TaskSheet } from './sheet/TaskSheet.tsx';
 import { embedded } from './embed.ts';
+import { LINKS } from '../links.ts';
 import { useApp, VIEWS, type View } from './store.ts';
 import { TourHand } from './TourHand.tsx';
 
@@ -36,7 +37,7 @@ function Rail() {
     <nav className="rail" aria-label="Views" data-tour="rail">
       <a
         className="rail-home"
-        href="./index.html"
+        href={LINKS.site}
         aria-label={embedded ? 'ebru' : 'ebru, back to the website'}
         onClick={(e) => {
           if (!embedded) return;
