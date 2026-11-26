@@ -1,0 +1,13 @@
+{
+  "note": "Files this project keeps a copy of. The original lives in the named sibling repository; npm run sync copies it again.",
+  "from": {
+    "Ebru": [
+      "src/site/data.ts",
+      "src/site/sections/guardStage.ts",
+      "src/site/sections/proofInk.ts",
+      "src/site/sections/rubricScene.ts",
+      "src/site/ui/Hand.tsx",
+      "src/site/ui/sound.ts"
+    ]
+  }
+}

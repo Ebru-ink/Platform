@@ -1,0 +1,281 @@
+.rp {
+  padding: 4px 40px 110px;
+}
+
+.rp-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rp-pick button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 20px 5px 5px;
+  border-radius: 30px;
+  font-weight: 550;
+  transition: background 0.2s;
+}
+
+.rp-pick img {
+  width: 38px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.rp-pick button[aria-checked='true'] {
+  background: var(--ink);
+  color: var(--bone);
+}
+
+.rp-pick button:not([aria-checked='true']):hover {
+  background: rgb(8 8 13 / 10%);
+}
+
+.rp-pick .rp-print {
+  margin-left: auto;
+  height: 50px;
+  padding: 0 24px;
+  border-radius: 17px;
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.rp-page {
+  max-width: 1120px;
+  margin: 22px auto 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bone);
+  box-shadow: 0 30px 70px rgb(120 20 70 / 26%);
+}
+
+.rp-art {
+  position: relative;
+  height: 190px;
+  background-size: cover;
+  background-position: 50% 50%;
+}
+
+.rp-art img {
+  position: absolute;
+  left: 44px;
+  bottom: -46px;
+  width: 124px;
+  height: 162px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 6px var(--bone),
+    0 14px 30px rgb(0 0 0 / 24%);
+}
+
+.rp-page header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 40px;
+  padding: 22px 44px 0 198px;
+}
+
+.rp-name {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 54px;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.rp-page header p {
+  margin-top: 4px;
+  color: #6d665c;
+}
+
+.rp-page dl {
+  display: flex;
+  gap: 34px;
+}
+
+.rp-page dd {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 54px;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+
+.rp-page dt {
+  max-width: 130px;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.25;
+  color: #6d665c;
+}
+
+.rp-page table {
+  width: calc(100% - 88px);
+  margin: 40px 44px 0;
+  border-collapse: collapse;
+  font-size: 15.5px;
+  line-height: 1.3;
+}
+
+.rp-page th {
+  padding: 8px 12px 8px 0;
+  text-align: left;
+  font-weight: 550;
+  font-size: 14px;
+  color: #6d665c;
+}
+
+.rp-page td {
+  padding: 11px 12px 12px 0;
+  border-top: 1.5px solid rgb(8 8 13 / 11%);
+  vertical-align: top;
+}
+
+.rp-page tr {
+  cursor: pointer;
+}
+
+.rp-page tbody tr:hover td {
+  background: rgb(8 8 13 / 5%);
+}
+
+.rp-page td button {
+  font-weight: 600;
+  text-align: left;
+}
+
+.rp-page small {
+  display: block;
+  font-size: 13.5px;
+  color: #6d665c;
+}
+
+.rp-page th:last-child,
+.rp-page td:last-child {
+  padding-right: 0;
+  text-align: right;
+}
+
+.rp-page td b {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 26px;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.rp-page tr[data-empty='true'] td {
+  color: #a3200b;
+}
+
+.rp-open {
+  margin: 22px 44px 0;
+  line-height: 1.45;
+}
+
+.rp-page footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 40px;
+  margin-top: 30px;
+  padding: 20px 44px 28px;
+  background: var(--c);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.rp-page footer p {
+  max-width: 40em;
+}
+
+@media (max-width: 860px) {
+  .rp {
+    padding: 4px 14px 40px;
+  }
+
+  .rp-pick button:not(.rp-print) {
+    padding: 4px;
+    font-size: 0;
+    gap: 0;
+  }
+
+  .rp-pick .rp-print {
+    margin-left: 0;
+  }
+
+  .rp-page header {
+    flex-direction: column;
+    gap: 18px;
+    padding: 64px 20px 0;
+  }
+
+  .rp-page dl {
+    gap: 20px;
+  }
+
+  .rp-page dd {
+    font-size: 38px;
+  }
+
+  .rp-page table {
+    width: calc(100% - 40px);
+    margin: 24px 20px 0;
+  }
+
+  .rp-page th:nth-child(2),
+  .rp-page td:nth-child(2) {
+    display: none;
+  }
+
+  .rp-open {
+    margin: 22px 20px 0;
+  }
+
+  .rp-page footer {
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 20px 24px;
+  }
+}
+
+@media print {
+  .rail,
+  .top,
+  .rp-pick,
+  .storm,
+  .app-note,
+  .toast {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  .app,
+  .stage,
+  .room,
+  .rp {
+    display: block;
+    height: auto;
+    overflow: visible;
+    background: #fff !important;
+  }
+
+  .rp {
+    padding: 0;
+  }
+
+  .rp-page {
+    max-width: none;
+    margin: 0;
+    box-shadow: none;
+    border-radius: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

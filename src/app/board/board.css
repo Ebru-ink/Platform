@@ -1,0 +1,525 @@
+.board {
+  display: grid;
+  grid-template-columns: 326px minmax(0, 1fr);
+  height: 100%;
+}
+
+/* Paper: what has not been touched yet */
+.paper {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 20px 14px 20px 26px;
+  background: var(--bone);
+  color: var(--ink);
+}
+
+.paper header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-right: 12px;
+}
+
+.paper h2,
+.bath-head h2 {
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 34px;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.paper header span {
+  color: #6d665c;
+}
+
+.plus {
+  margin-left: auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bone);
+  font-size: 22px;
+  line-height: 1;
+  transition: transform 0.4s var(--ease-spring);
+}
+
+.plus:hover {
+  transform: scale(1.1);
+}
+
+.plus[aria-expanded='true'] {
+  transform: rotate(45deg);
+}
+
+.draft {
+  margin: 14px 12px 4px 0;
+  padding: 12px;
+  border-radius: 18px;
+  background: #fffaf2;
+  box-shadow: 0 8px 22px rgb(60 40 10 / 14%);
+}
+
+.draft input {
+  width: 100%;
+  padding: 6px 4px 10px;
+  border: 0;
+  background: none;
+  font-weight: 550;
+}
+
+.draft input:focus-visible {
+  outline: none;
+}
+
+.draft div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.draft div button:not(.draft-go) {
+  width: 30px;
+  height: 30px;
+  padding: 4px;
+  border-radius: 50%;
+}
+
+.draft div button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2.5px var(--ink);
+}
+
+.draft div i {
+  display: block;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.draft-go {
+  margin-left: auto;
+  padding: 5px 16px 7px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--bone);
+  font-weight: 550;
+}
+
+.draft-go:disabled {
+  opacity: 0.35;
+}
+
+.paper > ul {
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+  padding: 2px 12px 20px 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(8 8 13 / 22%) transparent;
+}
+
+.slip button {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 12px 12px 13px 8px;
+  border-radius: 16px;
+  background: #fffaf2;
+  text-align: left;
+  line-height: 1.25;
+  touch-action: none;
+  cursor: grab;
+  transition:
+    transform 0.4s var(--ease-out),
+    box-shadow 0.4s;
+}
+
+.slip:nth-child(3n) button {
+  border-radius: 16px 16px 16px 5px;
+}
+
+.slip:nth-child(3n + 1) button {
+  border-radius: 16px 5px 16px 16px;
+}
+
+.slip button:hover {
+  transform: translate(5px, -2px) rotate(-0.5deg);
+  box-shadow: 0 10px 24px rgb(60 40 10 / 16%);
+}
+
+.slip-drop {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50% 50% 50% 12%;
+  box-shadow: inset 0 0 0 1.5px rgb(8 8 13 / 20%);
+  font-style: normal;
+  rotate: 135deg;
+}
+
+.slip-drop u {
+  rotate: -135deg;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+  color: var(--ink);
+}
+
+.slip b {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.slip small,
+.floater small {
+  font-size: 13.5px;
+  color: #6d665c;
+}
+
+.slip em,
+.floater em {
+  margin-left: 8px;
+  padding: 1px 7px 2px;
+  border-radius: 7px;
+  background: var(--verm);
+  color: var(--ink);
+  font-style: normal;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.paper details {
+  padding: 12px 12px 0 0;
+  border-top: 1.5px solid rgb(8 8 13 / 14%);
+  font-size: 15px;
+}
+
+.paper summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+
+.paper details ul {
+  max-height: 200px;
+  margin-top: 10px;
+  overflow: auto;
+}
+
+/* Water: what is being done, and what has been proven */
+.bath {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--ink);
+}
+
+.bath > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.bath-head {
+  position: absolute;
+  left: 30px;
+  top: 20px;
+  right: var(--side, 400px);
+  pointer-events: none;
+}
+
+.bath-head p {
+  margin-top: 5px;
+  font-size: 15px;
+  color: var(--bone-2);
+}
+
+.floater {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.floater i {
+  position: absolute;
+  left: calc(var(--r) * -1);
+  top: calc(var(--r) * -1);
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  border-radius: 50%;
+  transition: box-shadow 0.3s;
+}
+
+.floater:hover i,
+.floater:focus-visible i {
+  box-shadow:
+    0 0 0 3px var(--ink),
+    0 0 0 5.5px var(--bone);
+}
+
+.floater:focus-visible {
+  outline: none;
+}
+
+.floater span {
+  position: absolute;
+  left: 0;
+  top: calc(var(--r) + 10px);
+  width: max-content;
+  max-width: 190px;
+  text-align: center;
+  line-height: 1.2;
+  transform: translateX(-50%);
+  transition: opacity 0.2s;
+}
+
+.floater b {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.floater small {
+  color: var(--bone-2);
+}
+
+.floater[data-held='true'] {
+  cursor: grabbing;
+  z-index: 5;
+}
+
+.floater[data-held='true'] span {
+  opacity: 0;
+}
+
+.picture {
+  position: absolute;
+  left: calc(var(--px) - var(--pr) * 1.04);
+  top: calc(var(--py) - var(--pr) * 1.04);
+  width: calc(var(--pr) * 2.08);
+  height: calc(var(--pr) * 2.08);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.picture::after {
+  content: '';
+  position: absolute;
+  inset: -26px;
+  border-radius: 50%;
+  border: 2.5px dashed var(--bone);
+  opacity: 0;
+  scale: 0.96;
+  transition:
+    opacity 0.3s,
+    scale 0.5s var(--ease-spring);
+}
+
+.board[data-drag='float'] .picture::after {
+  opacity: 0.5;
+  scale: 1;
+}
+
+.board[data-over='picture'] .picture::after {
+  opacity: 1;
+  scale: 1.04;
+}
+
+.piece {
+  position: absolute;
+  z-index: 4;
+  padding: 9px 15px 11px;
+  border-radius: 15px;
+  background: var(--bone);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 16px));
+}
+
+.piece b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.proven {
+  position: absolute;
+  left: calc(100% - var(--side) + 14px);
+  right: 30px;
+  bottom: 84px;
+}
+
+.proven-sum {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  line-height: 1.2;
+  color: var(--bone-2);
+}
+
+.proven-sum b {
+  display: inline-block;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 68px;
+  letter-spacing: -0.055em;
+  line-height: 0.82;
+  color: var(--bone);
+  transform-origin: 0 100%;
+}
+
+.proven ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-top: 18px;
+}
+
+.proven li button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 15.5px;
+  transition: opacity 0.25s;
+}
+
+.proven li button[data-off='true'] {
+  opacity: 0.35;
+}
+
+.proven li i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.proven li span {
+  color: var(--bone-2);
+}
+
+.hollow {
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1.5px solid var(--line);
+}
+
+.hollow p {
+  font-size: 14.5px;
+  color: var(--bone-2);
+}
+
+.hollow button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  text-align: left;
+  font-size: 15.5px;
+  font-weight: 550;
+}
+
+.hollow i {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px dashed var(--c);
+}
+
+.hollow button:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.ghost {
+  position: fixed;
+  z-index: 60;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.ghost i {
+  width: 58px;
+  height: 58px;
+  margin: -29px 0 0 -29px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2.5px var(--bone),
+    0 18px 34px rgb(0 0 0 / 40%);
+}
+
+.ghost b {
+  padding: 4px 12px 6px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: var(--bone);
+  font-size: 14.5px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .board {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .paper {
+    padding: 20px;
+  }
+
+  .paper > ul {
+    max-height: 330px;
+    padding-right: 0;
+  }
+
+  .bath {
+    height: 1280px;
+  }
+
+  .bath-head {
+    left: 20px;
+    right: 20px;
+  }
+
+  .proven {
+    left: 20px;
+    right: 20px;
+    bottom: 110px;
+  }
+
+  .floater span {
+    max-width: 130px;
+  }
+}
+
+/* A finger scrolls the list. A slip is started from its sheet instead. */
+@media (pointer: coarse) {
+  .slip button,
+  .floater {
+    touch-action: pan-y;
+  }
+}

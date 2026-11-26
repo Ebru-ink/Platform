@@ -1,0 +1,44 @@
+import { useEffect, useState } from 'react';
+import { reducedMotion } from '../motion.ts';
+import { person } from '../people.ts';
+import { Ring } from './Ring.tsx';
+import { feel } from './week.ts';
+
+interface Props {
+  id: string;
+  ratio: number;
+  /** Where the ring stands now, while another one is only tried on. */
+  was: number | null;
+  index: number;
+  paper: string | null;
+  chosen: boolean;
+  onChoose: (id: string) => void;
+}
+
+/** One teammate on the dashboard: the ring, and the same thing in numbers and in words. */
+export function Mate({ id, ratio, was, index, paper, chosen, onChoose }: Props) {
+  const p = person(id)!;
+  const percent = Math.round(ratio * 100);
+  const changed = was !== null && Math.round(was * 100) !== percent;
+  const [drawn, setDrawn] = useState(() => reducedMotion());
+  useEffect(() => {
+    const at = window.setTimeout(() => setDrawn(true), 260 + index * 90);
+    return () => window.clearTimeout(at);
+  }, [index]);
+
+  return (
+    <li className="mate" data-member={id} data-full={ratio > 1} data-trying={changed} style={{ '--c': p.hex } as React.CSSProperties}>
+      <button type="button" aria-pressed={chosen} aria-label={`${p.name}, ${percent} percent on the hardest day. Show the tasks.`} onClick={() => onChoose(id)}>
+        <span className="mate-ring">
+          <Ring id={id} ratio={drawn ? ratio : 0} paper={paper} />
+          <i className="mate-drip" aria-hidden="true" />
+        </span>
+        <span className="mate-text">
+          <b>{p.first}</b>
+          <em>{percent}%</em>
+          <small>{changed ? `was ${Math.round(was * 100)}%` : feel(ratio)}</small>
+        </span>
+      </button>
+    </li>
+  );
+}

@@ -1,0 +1,197 @@
+.kp {
+  position: fixed;
+  z-index: 48;
+  left: 110px;
+  bottom: 14px;
+  top: 14px;
+  width: 420px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 24px 18px;
+  border-radius: 30px 30px 30px 12px;
+  background: var(--ink);
+  color: var(--bone);
+  box-shadow:
+    0 0 0 1.5px rgb(244 236 224 / 20%),
+    0 30px 80px rgb(0 0 0 / 55%);
+  transform: translateX(-120%) rotate(-2deg);
+  visibility: hidden;
+  transition:
+    transform 0.8s var(--ease-out),
+    visibility 0.8s;
+}
+
+.kp[data-on='true'] {
+  transform: none;
+  visibility: visible;
+}
+
+.kp canvas {
+  flex: none;
+  margin: 0 -24px;
+  max-width: none;
+}
+
+.kp-close {
+  position: absolute;
+  z-index: 2;
+  right: 16px;
+  top: 14px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.kp-close:hover {
+  background: rgb(244 236 224 / 14%);
+}
+
+.kp-talk {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.kp-asked {
+  width: fit-content;
+  max-width: 90%;
+  margin-left: auto;
+  padding: 7px 16px 9px;
+  border-radius: 18px 18px 6px 18px;
+  background: #22222e;
+  font-size: 15px;
+}
+
+.kp-said {
+  margin-top: 12px;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: 25px;
+  letter-spacing: -0.03em;
+  line-height: 1.18;
+}
+
+.kp-said span {
+  opacity: 0.14;
+  transition: opacity 0.25s;
+}
+
+.kp-said span[data-on='true'] {
+  opacity: 1;
+}
+
+.kp-go {
+  margin-top: 14px;
+  padding: 9px 20px 11px;
+  border-radius: 15px;
+  background: var(--saff);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.kp-asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.kp-asks button {
+  padding: 4px 12px 6px;
+  border-radius: 13px;
+  box-shadow: inset 0 0 0 1.5px rgb(244 236 224 / 24%);
+  font-size: 14px;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+
+.kp-asks button:hover {
+  background: var(--bone);
+  color: var(--ink);
+}
+
+.kp form {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.kp form input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--bone);
+  color: var(--ink);
+}
+
+.kp form button {
+  padding: 0 20px;
+  border-radius: 16px;
+  background: var(--bone);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.kp form button:disabled {
+  opacity: 0.4;
+}
+
+.kp-note {
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--bone-3);
+}
+
+@media (max-height: 820px) {
+  .kp canvas {
+    margin-top: -60px;
+  }
+}
+
+@media (max-height: 760px) {
+  .kp canvas {
+    margin-top: -104px;
+  }
+
+  .kp-said {
+    font-size: 23px;
+  }
+
+  .kp-asks {
+    gap: 5px;
+    margin-top: 10px;
+  }
+
+  /* The answer needs the room; the other questions wait in one row. */
+  .kp[data-said='true'] .kp-asks {
+    flex: none;
+    flex-wrap: nowrap;
+    margin-inline: -24px;
+    padding: 2px 24px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .kp[data-said='true'] .kp-asks button {
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 860px) {
+  .kp {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: 6vh;
+    width: auto;
+    border-radius: 30px 30px 0 0;
+    transform: translateY(104%);
+    z-index: 60;
+  }
+}

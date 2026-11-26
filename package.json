@@ -1,0 +1,35 @@
+{
+  "name": "ebru-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "ebru: the platform. The board where group work is seen, proven and shared.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "engine:report": "node scripts/engine-report.ts",
+    "sync": "node scripts/sync.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/stack-sans-headline": "5.3.0",
+    "@fontsource-variable/stack-sans-text": "5.3.0",
+    "@gsap/react": "2.1.2",
+    "fflate": "0.8.3",
+    "gsap": "3.15.1",
+    "pdfjs-dist": "6.5.438",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  }
+}
