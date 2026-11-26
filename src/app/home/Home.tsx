@@ -1,15 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { HEX, tints } from '../../brand/palette.ts';
 import { applySuggestion, type Suggestion } from '../../engine/fairguard.ts';
 import type { Task } from '../../engine/types.ts';
-import { inkState, type Drop } from '../../ink/Marble.ts';
-import { rng } from '../../ink/random.ts';
-import { inkTexture } from '../../ink/texture.ts';
 import { plop, settle } from '../../site/ui/sound.ts';
 import { gsap, reducedMotion, rise } from '../motion.ts';
 import { person } from '../people.ts';
 import { planFor, useApp } from '../store.ts';
-import { Edge } from './Edge.tsx';
 import { Mate } from './Mate.tsx';
 import { NextRow } from './Next.tsx';
 import { usePapers } from './prints.ts';
@@ -18,37 +13,6 @@ import './home.css';
 
 /** Lines under "Next"; a low window shows fewer of them. */
 const ROWS = 6;
-
-/** Calm water in the tints of one blue. */
-const water = () =>
-  inkTexture('home-water', 1600, 700, () => {
-    const r = rng(64);
-    const drops: Drop[] = [];
-    for (let i = 0; i < 13; i += 1) {
-      const x = (r() - 0.5) * 2.5;
-      const y = (r() - 0.5) * 1.2;
-      let q = 0.14 + r() * 0.22;
-      for (const c of [1, 0, 2, 0]) {
-        drops.push({ x, y, r: q, c });
-        q *= 0.76;
-      }
-    }
-    const t = tints(HEX.blue);
-    const soft = (a: number) => t[0].map((v, k) => v + (t[a][k] - v) * 0.3) as unknown as (typeof t)[number];
-    return inkState({
-      palette: [t[0], soft(1), soft(2), t[0], t[0], t[0], t[0], soft(1)],
-      drops,
-      warp: [0.55, 0.8, 1.4, 0.3],
-      vortices: [
-        { x: -0.8, y: 0.1, r: 0.45, a: 2.2 },
-        { x: 0.6, y: -0.1, r: 0.5, a: -2.4 },
-      ],
-      vein: [0.004, 0.3, 0.8],
-      veinOpacity: 0.12,
-      pool: 0.04,
-      grain: 0.014,
-    });
-  });
 
 /** The move in plain words, and what it changes for the two people. */
 function words(s: Suggestion, tasks: Task[]) {
@@ -94,24 +58,11 @@ export function Home() {
   const trial = shown !== now;
   const list = useMemo(() => nextUp(tasks, chosen), [tasks, chosen]);
 
-  // The water reaches up behind the header of the page.
-  useEffect(() => {
-    const stage = root.current!.closest<HTMLElement>('.stage');
-    let stale = false;
-    water()
-      .then((url) => !stale && stage?.style.setProperty('--bath', `url(${url})`))
-      .catch(() => undefined);
-    return () => {
-      stale = true;
-    };
-  }, []);
-
   useEffect(() => {
     if (reducedMotion()) return;
     const enter = gsap.context(() => {
-      gsap.from('.mate', { y: 60, opacity: 0, duration: 1.1, stagger: 0.07, delay: 0.1, ease: 'expo.out', clearProps: 'transform,opacity' });
-      gsap.from('.hm-paper', { yPercent: 24, duration: 1.1, ease: 'expo.out', clearProps: 'transform' });
-      gsap.from('.hm-decide, .hm-next', { y: 46, opacity: 0, duration: 1, stagger: 0.1, delay: 0.25, clearProps: 'transform,opacity' });
+      gsap.from('.hm-card', { y: 22, opacity: 0, duration: 0.8, stagger: 0.08, delay: 0.05, ease: 'expo.out', clearProps: 'transform,opacity' });
+      gsap.from('.mate', { y: 14, opacity: 0, duration: 0.7, stagger: 0.05, delay: 0.2, ease: 'expo.out', clearProps: 'transform,opacity' });
     }, root);
     return () => enter.revert();
   }, []);
@@ -152,34 +103,38 @@ export function Home() {
 
   return (
     <div className="home" ref={root} data-trial={trial}>
-      <section className="hm-week">
-        <header className="hm-top">
-          <div className="hm-say" data-tour="home-says">
-            <h2 className="room-title" ref={title} key={sentence} aria-live="polite">
-              {sentence}
-            </h2>
-            <p>A full ring is all that one person can carry.</p>
-          </div>
-          <button type="button" className="hm-balance" data-tour="home-balance" onClick={() => go('guard')} aria-label={`Team balance ${now.balance} out of 100. Open the week ahead.`}>
-            <b>{shown.balance}</b>
-            <span>
-              team balance,
-              <br />
-              {trial ? `now ${now.balance}` : 'out of 100'}
-            </span>
-          </button>
-        </header>
+      <header className="hm-top">
+        <div className="hm-say" data-tour="home-says">
+          <h2 className="room-title" ref={title} key={sentence} aria-live="polite">
+            {sentence}
+          </h2>
+          <p>A full ring is all that one person can carry.</p>
+        </div>
+        <button type="button" className="hm-balance hm-card" data-tour="home-balance" data-level={shown.balance >= 75 ? 'good' : shown.balance >= 50 ? 'fair' : 'poor'} onClick={() => go('guard')} aria-label={`Team balance ${now.balance} out of 100. Open the week ahead.`}>
+          <b>{shown.balance}</b>
+          <span>
+            team balance,
+            <br />
+            {trial ? `now ${now.balance}` : 'out of 100'}
+          </span>
+          <i className="hm-bar" aria-hidden="true">
+            <i style={{ width: `${shown.balance}%` }} />
+          </i>
+        </button>
+      </header>
+
+      <section className="hm-people hm-card">
         <ul className="hm-team" data-tour="rings">
           {shown.loads.map((l, i) => (
             <Mate key={l.id} id={l.id} ratio={l.ratio} was={trial ? now.loads[i].ratio : null} index={i} paper={papers[l.id] ?? null} chosen={chosen === l.id} onChoose={choose} />
           ))}
         </ul>
+        <p className="hm-hint">{chosen ? `Showing ${person(chosen)!.first}’s work. Choose again to see everybody.` : 'Choose a person to see only their work.'}</p>
       </section>
 
-      <section className="hm-paper">
-        <Edge className="hm-edge" />
+      <div className="hm-below">
         {orphans > 0 ? (
-          <article className="hm-decide" data-tour="decide">
+          <article className="hm-decide hm-card" data-tour="decide">
             <p className="hm-eyebrow">One decision</p>
             <h3>
               Find somebody for {orphans} {orphans === 1 ? 'task' : 'tasks'}.
@@ -193,7 +148,7 @@ export function Home() {
           </article>
         ) : told && !waiting ? (
           <article
-            className="hm-decide"
+            className="hm-decide hm-card"
             data-tour="decide"
             key={told.key}
             onPointerEnter={(e) => e.pointerType !== 'touch' && !quiet.current && setTrying(true)}
@@ -240,7 +195,7 @@ export function Home() {
             </div>
           </article>
         ) : (
-          <article className="hm-decide" data-calm="true" data-tour="decide">
+          <article className="hm-decide hm-card" data-calm="true" data-tour="decide">
             <p className="hm-eyebrow">{waiting ? 'For later' : 'Nothing to decide'}</p>
             <h3>{waiting ? told.title : 'The week is shared.'}</h3>
             <p>{waiting ? 'It waits here. Nothing moves without a yes.' : `${person(room.id)!.first} has the most room, with ${Math.round(room.ratio * 100)}%.`}</p>
@@ -258,7 +213,7 @@ export function Home() {
           </article>
         )}
 
-        <section className="hm-next" data-tour="next">
+        <section className="hm-next hm-card" data-tour="next">
           <header>
             <h3>{chosen ? `${person(chosen)!.first}’s work` : 'Next'}</h3>
             {chosen ? (
@@ -278,7 +233,7 @@ export function Home() {
           </ul>
           {list.length === 0 && <p>Nothing is open. {person(chosen!)?.first} has room for more.</p>}
         </section>
-      </section>
+      </div>
     </div>
   );
 }
