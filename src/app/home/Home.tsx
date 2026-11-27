@@ -5,6 +5,7 @@ import { plop, settle } from '../../site/ui/sound.ts';
 import { gsap, reducedMotion, rise } from '../motion.ts';
 import { personIn, type Person } from '../people.ts';
 import { planFor, useApp, usePeople, usePerson, useTeam } from '../store.ts';
+import { FirstSteps } from './FirstSteps.tsx';
 import { Mate } from './Mate.tsx';
 import { NextRow } from './Next.tsx';
 import { usePapers } from './prints.ts';
@@ -39,7 +40,7 @@ function words(team: Team, people: Person[], s: Suggestion, tasks: Task[]) {
  * a room of its own.
  */
 export function Home() {
-  const { tasks, approve, undoLast, findOwners, openTask, go, say } = useApp();
+  const { tasks, approve, undoLast, findOwners, openTask, go, say, live } = useApp();
   const team = useTeam();
   const people = usePeople();
   const person = usePerson();
@@ -103,6 +104,9 @@ export function Home() {
     setChosen(chosen === id ? null : id);
   };
   const room = [...now.loads].sort((a, b) => a.ratio - b.ratio)[0];
+
+  // A real project with no work on it yet starts with its first steps, not with empty rings.
+  if (live && tasks.length === 0) return <FirstSteps />;
 
   return (
     <div className="home" ref={root} data-trial={trial}>

@@ -119,7 +119,7 @@ export async function googleButton(parent: HTMLElement, lang: 'en' | 'ar', onTok
     theme: 'filled_black',
     size: 'large',
     text: 'continue_with',
-    shape: 'pill',
+    shape: 'rectangular',
     logo_alignment: 'left',
     // As wide as the form under it, inside the 48 px pill welcome.css draws around it; Google draws at most 400 px.
     width: Math.min(400, Math.max(200, Math.floor(parent.clientWidth || 320) - 8)),

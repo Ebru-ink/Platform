@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { App } from '../app/App.tsx';
 import { embedded } from '../app/embed.ts';
 import { useApp } from '../app/store.ts';
@@ -11,6 +11,10 @@ import { Projects } from './screens/Projects.tsx';
 import { Welcome } from './screens/Welcome.tsx';
 import { goTo, readRoute, type Route } from './routes.ts';
 import './screens/live.css';
+
+/** Development only: the screens with made-up data (#/dev/<case>); the import disappears from production builds. */
+const Preview = import.meta.env.DEV ? lazy(() => import('./dev/Preview.tsx')) : null;
+const devCase = () => (Preview ? /^#\/dev\/([\w-]+)/.exec(location.hash)?.[1] : undefined);
 
 type Session = { state: 'loading' } | { state: 'out'; problem?: ApiError } | { state: 'in'; user: User };
 
@@ -63,6 +67,14 @@ export function Root() {
       .catch(() => setSession({ state: 'out' }));
   }, [refresh]);
 
+  const dev = devCase();
+  if (Preview && dev) {
+    return (
+      <Suspense fallback={null}>
+        <Preview which={dev} />
+      </Suspense>
+    );
+  }
   if (embedded || route.name === 'demo') return <App />;
   if (session.state === 'loading') {
     return (
@@ -83,7 +95,7 @@ export function Root() {
     case 'project':
       return <ProjectScreen key={route.id} project={route.id} user={user} />;
     case 'admin':
-      return <Admin user={user} />;
+      return <Admin user={user} onSignOut={signOut} />;
     default:
       return <Projects user={user} onSignOut={signOut} />;
   }

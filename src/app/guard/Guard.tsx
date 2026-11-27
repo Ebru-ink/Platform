@@ -8,7 +8,8 @@ import { GuardStage, type Pour } from '../../site/sections/guardStage.ts';
 import { plop, settle } from '../../site/ui/sound.ts';
 import { gsap, rise, useGSAP } from '../motion.ts';
 import type { Person } from '../people.ts';
-import { planFor, useApp, usePerson, useTeam } from '../store.ts';
+import { Empty } from '../Empty.tsx';
+import { planFor, useApp, usePerson, useT, useTeam } from '../store.ts';
 import './guard.css';
 
 
@@ -28,7 +29,8 @@ const word = (person: (id: string) => Person | undefined, s: Suggestion) => {
 
 /** Five jars of the week ahead. A move is poured only after a person has said yes. */
 export function Guard() {
-  const { tasks, approve, undoLast, approved, openTask, say } = useApp();
+  const { tasks, approve, undoLast, approved, openTask, say, go } = useApp();
+  const tr = useT();
   const team = useTeam();
   const person = usePerson();
   const IDS = useMemo(() => team.members.map((m) => m.id), [team]);
@@ -124,6 +126,7 @@ export function Guard() {
     <div className="gd" ref={root}>
       <section className="gd-left">
         <h2 className="room-title">Spread it before it spills.</h2>
+        {tasks.length === 0 && <Empty title={tr('empty.guardTitle')} line={tr('empty.guardLine')} act={tr('empty.toBoard')} onAct={() => go('board')} />}
         <div className="gd-jars" data-tour="jars">
           <canvas ref={canvas} aria-hidden="true" />
           {ghost && (

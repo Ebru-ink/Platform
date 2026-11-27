@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Flower } from '../../brand/Mark.tsx';
 import { useT } from '../../app/store.ts';
 import type { Key } from '../../i18n/index.ts';
 import type { User } from '../auth.ts';
 import { ApiError } from '../errors.ts';
 import { projects } from '../services.ts';
+import { Shell } from './Shell.tsx';
 
 /** While ebru is invite-only, every invitation comes from here: only ebru's admins (the team that builds it) send them. */
-export function Admin({ user }: { user: User }) {
+export function Admin({ user, onSignOut }: { user: User; onSignOut: () => Promise<void> }) {
   const t = useT();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -31,17 +31,11 @@ export function Admin({ user }: { user: User }) {
   };
 
   return (
-    <main className="lv-page">
-      <header className="lv-bar">
-        <a className="lv-mark" href="#/" aria-label="ebru">
-          <Flower />
-        </a>
-        <a className="lv-link" href="#/">
-          {t('top.projects')}
-        </a>
-      </header>
-      <section className="lv-head">
-        <h1>{t('admin.title')}</h1>
+    <Shell user={user} place="admin" onSignOut={() => void onSignOut()}>
+      <div className="lv-content lv-narrow">
+      <section className="lv-say">
+        <h1 className="room-title">{t('admin.title')}</h1>
+        <p>{t('admin.lead')}</p>
       </section>
       {!admin ? (
         <p className="lv-problem">{t('admin.only')}</p>
@@ -76,6 +70,7 @@ export function Admin({ user }: { user: User }) {
           )}
         </>
       )}
-    </main>
+      </div>
+    </Shell>
   );
 }

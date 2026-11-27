@@ -7,7 +7,8 @@ import { shortTitle } from '../../site/data.ts';
 import { barInk, ProofInk, type BarTarget, type LensTarget } from '../../site/sections/proofInk.ts';
 import { Hand } from '../../site/ui/Hand.tsx';
 import { gsap, rise, useGSAP } from '../motion.ts';
-import { useApp, usePerson, useTeam } from '../store.ts';
+import { Empty } from '../Empty.tsx';
+import { useApp, usePerson, useT, useTeam } from '../store.ts';
 import './proof.css';
 
 interface Reading {
@@ -44,6 +45,7 @@ function lineAt(lines: ContributionLine[], at: number): ContributionLine | null 
 export function Proof() {
   const { tasks, openTask, setMember, go } = useApp();
   const team = useTeam();
+  const tr = useT();
   const person = usePerson();
   const report = useMemo(() => contributionReport(team, tasks), [team, tasks]);
   const rows = useMemo(() => [...report.members].sort((a, b) => b.claimed - a.claimed), [report]);
@@ -140,7 +142,8 @@ export function Proof() {
           <b>{report.totalVerified.toFixed(1)}</b> of {round1(report.totalClaimed)} claimed points have proof behind them. Open any piece to see why, or to challenge it.
         </p>
       </header>
-      <div className="pf-bars" data-tour="bars">
+      {tasks.length === 0 && <Empty title={tr('empty.proofTitle')} line={tr('empty.proofLine')} act={tr('empty.toBoard')} onAct={() => go('board')} color={HEX.verm} />}
+      <div className="pf-bars" data-tour="bars" hidden={tasks.length === 0}>
         {rows.map((m, i) => {
           const p = person(m.member.id)!;
           return (

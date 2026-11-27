@@ -1,30 +1,39 @@
-import { useEffect, useState } from 'react';
-import { Flower } from '../../brand/Mark.tsx';
+import { useEffect, useRef, useState } from 'react';
+import { HEX } from '../../brand/palette.ts';
 import { useApp, useT } from '../../app/store.ts';
+import { useInk } from '../../ink/useInk.ts';
 import { formatDay, type Key } from '../../i18n/index.ts';
 import type { User } from '../auth.ts';
 import { teams } from '../client.ts';
 import { ApiError } from '../errors.ts';
 import { todayIn, type ProjectRow } from '../model.ts';
+import { goTo } from '../routes.ts';
 import { projects } from '../services.ts';
 import { myProjects } from '../workspace.ts';
-import { goTo } from '../routes.ts';
+import { Dialog } from './TeamDialog.tsx';
+import { Shell } from './Shell.tsx';
+import { WelcomeScene } from './welcomeScene.ts';
 
 const DAY = 86_400_000;
+const INKS = [HEX.blue, HEX.verm, HEX.saff, HEX.teal, HEX.pink];
 
 function daysLeft(p: ProjectRow): number {
   const today = todayIn(p.timezone || 'Africa/Cairo');
   return Math.round((Date.parse(p.deadline) - Date.parse(today)) / DAY);
 }
 
-/** The person's projects, newest deadline first, and a way to start one. */
+/** Each project keeps one of ebru's inks, the same one every time. */
+function inkOf(id: string): string {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return INKS[h % INKS.length];
+}
+
+/** The person's projects, and a way to start one. */
 export function Projects({ user, onSignOut }: { user: User; onSignOut: () => Promise<void> }) {
   const t = useT();
-  const { lang, setLang } = useApp();
   const [list, setList] = useState<ProjectRow[] | null>(null);
   const [error, setError] = useState('');
-  const [creating, setCreating] = useState(false);
-  const admin = user.labels?.includes('admin');
 
   const load = async () => {
     setError('');
@@ -46,80 +55,146 @@ export function Projects({ user, onSignOut }: { user: User; onSignOut: () => Pro
   }, []);
 
   return (
-    <main className="lv-page">
-      <header className="lv-bar">
-        <a className="lv-mark" href="#/" aria-label="ebru">
-          <Flower />
-        </a>
-        <span className="lv-who">{user.name || user.email}</span>
-        {admin && (
-          <a className="lv-link" href="#/admin">
-            {t('projects.admin')}
-          </a>
+    <Shell user={user} place="projects" onSignOut={() => void onSignOut()}>
+      <ProjectsView list={list} error={error} onRetry={() => void load()} />
+    </Shell>
+  );
+}
+
+/** What the projects screen shows, from the list it is given (the dev preview draws it with sample rows). */
+export function ProjectsView({ list, error, onRetry, startOpen = false }: { list: ProjectRow[] | null; error: string; onRetry: () => void; startOpen?: boolean }) {
+  const t = useT();
+  const { lang } = useApp();
+  const [creating, setCreating] = useState(startOpen);
+  const open = (list ?? []).filter((p) => !p.archived);
+  const next = open[0];
+
+  return (
+    <div className="lv-content">
+      <section className="lv-say">
+        {list === null ? (
+          <h1 className="room-title lv-ghost">&nbsp;</h1>
+        ) : list.length === 0 ? (
+          <>
+            <h1 className="room-title">{t('projects.sayNone')}</h1>
+            <p>{t('projects.leadNone')}</p>
+          </>
+        ) : (
+          <>
+            <h1 className="room-title" dir="auto">
+              {next ? t(daysLeft(next) > 0 ? 'projects.sayNext' : 'projects.sayDue', { name: next.name, n: daysLeft(next) }) : t('projects.sayArchived')}
+            </h1>
+            <p>{t('projects.leadSome', { n: open.length })}</p>
+          </>
         )}
-        <button type="button" className="lv-lang" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>
-          {t('lang.switch')}
-        </button>
-        <button type="button" className="lv-link" onClick={() => void onSignOut()}>
-          {t('projects.signOut')}
-        </button>
-      </header>
-      <section className="lv-head">
-        <h1>{t('projects.title')}</h1>
-        <button type="button" className="lv-button" onClick={() => setCreating(true)}>
-          {t('projects.new')}
-        </button>
       </section>
+
       {error && (
         <p className="lv-problem" role="alert">
           {error}{' '}
-          <button type="button" className="lv-link" onClick={() => void load()}>
-            ↻
+          <button type="button" className="lv-link" onClick={onRetry}>
+            {t('projects.retry')}
           </button>
         </p>
       )}
+
       {list === null ? (
-        <ul className="lv-projects" aria-busy="true">
+        <ul className="lv-projects" aria-busy="true" aria-label={t('live.loading')}>
           {[0, 1, 2].map((i) => (
             <li key={i} className="lv-skeleton" />
           ))}
         </ul>
       ) : list.length === 0 ? (
-        <p className="lv-empty">{t('projects.empty')}</p>
+        <Start onStart={() => setCreating(true)} />
       ) : (
         <ul className="lv-projects">
           {list.map((p) => {
             const left = daysLeft(p);
             return (
               <li key={p.$id}>
-                <a href={`#/p/${p.$id}`} className="lv-project" data-archived={p.archived}>
-                  <b>{p.name}</b>
-                  {p.course && <span>{p.course}</span>}
-                  <em>
-                    {p.archived
-                      ? t('projects.archived')
-                      : left > 0
-                        ? t('projects.daysLeft', { n: left })
-                        : left === 0
-                          ? t('projects.dueToday')
-                          : t('projects.overdue')}{' '}
-                    · {formatDay(lang, p.deadline)}
-                  </em>
+                <a href={`#/p/${p.$id}`} className="lv-project" data-archived={p.archived} style={{ '--c': inkOf(p.$id) } as React.CSSProperties}>
+                  <span className="lv-project-drop" aria-hidden="true" />
+                  <b dir="auto">{p.name}</b>
+                  {p.course && <span dir="auto">{p.course}</span>}
+                  <span className="lv-project-when">
+                    {p.archived ? (
+                      <em>{t('projects.archived')}</em>
+                    ) : left >= 0 ? (
+                      <>
+                        <strong>{left}</strong>
+                        <em>{left === 0 ? t('projects.dueToday') : t('projects.daysUntil', { day: formatDay(lang, p.deadline) })}</em>
+                      </>
+                    ) : (
+                      <em>{t('projects.overdue')}</em>
+                    )}
+                  </span>
                 </a>
               </li>
             );
           })}
+          <li>
+            <button type="button" className="lv-project lv-project-new" onClick={() => setCreating(true)}>
+              <span className="lv-project-plus" aria-hidden="true" />
+              <b>{t('projects.new')}</b>
+              <span>{t('projects.newLead')}</span>
+            </button>
+          </li>
         </ul>
       )}
       {creating && <NewProject onClose={() => setCreating(false)} />}
-    </main>
+    </div>
   );
 }
 
+/** No project yet: what ebru will do for the team, in three steps, and the way to begin. */
+function Start({ onStart }: { onStart: () => void }) {
+  const t = useT();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useInk(canvas, () => new WelcomeScene(), { scale: 0.7, margin: '0px' });
+  const steps: { color: string; title: Key; line: Key }[] = [
+    { color: HEX.blue, title: 'projects.step1', line: 'projects.step1Line' },
+    { color: HEX.verm, title: 'projects.step2', line: 'projects.step2Line' },
+    { color: HEX.saff, title: 'projects.step3', line: 'projects.step3Line' },
+  ];
+  return (
+    <section className="lv-start">
+      <div className="lv-start-steps lv-card">
+        <p className="lv-eyebrow">{t('projects.howTitle')}</p>
+        <ol>
+          {steps.map((s, i) => (
+            <li key={s.title} style={{ '--c': s.color } as React.CSSProperties}>
+              <i aria-hidden="true">{i + 1}</i>
+              <span>
+                <b>{t(s.title)}</b>
+                {t(s.line)}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className="lv-start-go">
+          <button type="button" className="lv-button" onClick={onStart}>
+            {t('projects.start')}
+          </button>
+          <span className="lv-quiet">{t('projects.startNote')}</span>
+        </div>
+      </div>
+      <div className="lv-start-ink" aria-hidden="true">
+        <canvas ref={canvas} />
+        <p>{t('welcome.title')}</p>
+      </div>
+    </section>
+  );
+}
+
+/** Saturday first, as the week is read here; the order only changes how the days are shown. */
+const WEEK = [6, 0, 1, 2, 3, 4, 5];
+
+/** A new project: what it is called, when it ends, the team's days off, and the language of Kalem's brief. */
 function NewProject({ onClose }: { onClose: () => void }) {
   const t = useT();
   const { lang } = useApp();
-  const today = new Date().toISOString().slice(0, 10);
+  // The person's own day (en-CA writes YYYY-MM-DD), not UTC's: late at night UTC is still yesterday in Cairo.
+  const today = new Date().toLocaleDateString('en-CA');
   const [form, setForm] = useState({ name: '', course: '', starts: today, deadline: '', weekend: [5, 6], language: lang });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -140,24 +215,28 @@ function NewProject({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const toggleDay = (d: number) => setForm((f) => ({ ...f, weekend: f.weekend.includes(d) ? f.weekend.filter((x) => x !== d) : [...f.weekend, d].sort() }));
+
   return (
-    <div className="lv-dialog" role="dialog" aria-modal="true" aria-labelledby="new-title" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+    <Dialog title={t('new.title')} onClose={busy ? () => undefined : onClose}>
       <form
-        className="lv-card"
+        className="lv-form"
         onSubmit={(e) => {
           e.preventDefault();
           void create();
         }}
       >
-        <h2 id="new-title">{t('new.title')}</h2>
+        <p className="lv-dialog-lead">{t('new.lead')}</p>
         <label>
           <span>{t('new.name')}</span>
-          <input required maxLength={120} autoFocus dir="auto" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-invalid={Boolean(fields.name)} />
+          <input required maxLength={120} autoFocus dir="auto" placeholder={t('new.namePlaceholder')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-invalid={Boolean(fields.name)} />
           {fields.name && <small className="lv-field-error">{fields.name}</small>}
         </label>
         <label>
-          <span>{t('new.course')}</span>
-          <input maxLength={160} dir="auto" value={form.course} onChange={(e) => setForm({ ...form, course: e.target.value })} />
+          <span>
+            {t('new.course')} <small>{t('new.optional')}</small>
+          </span>
+          <input maxLength={160} dir="auto" placeholder={t('new.coursePlaceholder')} value={form.course} onChange={(e) => setForm({ ...form, course: e.target.value })} />
         </label>
         <div className="lv-row">
           <label>
@@ -172,40 +251,45 @@ function NewProject({ onClose }: { onClose: () => void }) {
         </div>
         <fieldset>
           <legend>{t('new.weekend')}</legend>
-          <div className="lv-days">
-            {[0, 1, 2, 3, 4, 5, 6].map((d) => (
-              <label key={d} className="lv-day">
-                <input
-                  type="checkbox"
-                  checked={form.weekend.includes(d)}
-                  onChange={(e) => setForm({ ...form, weekend: e.target.checked ? [...form.weekend, d].sort() : form.weekend.filter((x) => x !== d) })}
-                />
-                <span>{t(`day.${d}` as Key)}</span>
-              </label>
+          <div className="lv-toggles" role="group" aria-label={t('new.weekend')}>
+            {WEEK.map((d) => (
+              <button key={d} type="button" className="lv-toggle" aria-pressed={form.weekend.includes(d)} onClick={() => toggleDay(d)}>
+                {t(`day.${d}` as Key)}
+              </button>
+            ))}
+          </div>
+          <small className="lv-hint">{t('new.weekendHint')}</small>
+        </fieldset>
+        <fieldset>
+          <legend>{t('new.language')}</legend>
+          <div className="lv-toggles" role="group" aria-label={t('new.language')}>
+            {(['en', 'ar'] as const).map((l) => (
+              <button key={l} type="button" className="lv-toggle" aria-pressed={form.language === l} onClick={() => setForm({ ...form, language: l })}>
+                {l === 'en' ? 'English' : 'العربية'}
+              </button>
             ))}
           </div>
         </fieldset>
-        <label>
-          <span>{t('new.language')}</span>
-          <select value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value as 'en' | 'ar' })}>
-            <option value="en">English</option>
-            <option value="ar">العربية</option>
-          </select>
-        </label>
         {error && (
           <p className="lv-problem" role="alert">
             {error}
           </p>
         )}
         <div className="lv-actions">
-          <button type="button" className="lv-link" onClick={onClose}>
+          <button type="button" className="lv-button lv-outline" disabled={busy} onClick={onClose}>
             {t('new.cancel')}
           </button>
           <button type="submit" className="lv-button" disabled={busy || !form.name.trim() || !form.deadline} aria-busy={busy}>
-            {busy ? t('new.creating') : t('new.create')}
+            {busy ? (
+              <>
+                <span className="lv-spin" aria-hidden="true" /> {t('new.creating')}
+              </>
+            ) : (
+              t('new.create')
+            )}
           </button>
         </div>
       </form>
-    </div>
+    </Dialog>
   );
 }

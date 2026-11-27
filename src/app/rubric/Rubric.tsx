@@ -7,7 +7,8 @@ import { useInk } from '../../ink/useInk.ts';
 import { RubricScene } from '../../site/sections/rubricScene.ts';
 import { plop } from '../../site/ui/sound.ts';
 import { gsap, reducedMotion, rise, useGSAP } from '../motion.ts';
-import { useApp, usePerson, useTeam } from '../store.ts';
+import { Empty } from '../Empty.tsx';
+import { useApp, usePerson, useT, useTeam } from '../store.ts';
 import { readText } from './read.ts';
 import './rubric.css';
 
@@ -26,6 +27,8 @@ function numeral(n: number): { w: number; parts: { d: string; x: number }[] } {
 /** The teacher's own rubric, cut out of paper and laid on the team's ink. */
 export function Rubric() {
   const { tasks, rubric, setRubric, openTask, addTask, say } = useApp();
+  const realProject = useApp((s) => s.live !== null);
+  const tr = useT();
   const team = useTeam();
   const person = usePerson();
   const root = useRef<HTMLDivElement>(null);
@@ -132,7 +135,8 @@ export function Rubric() {
           <button type="button" className="rb-paste" onClick={() => setPasting(!pasting)}>
             or paste it
           </button>
-          {!rubric.sample && (
+          {/* The sample rubric belongs to the sample board; a real project has only its own. */}
+          {!rubric.sample && !realProject && (
             <button type="button" className="rb-paste" onClick={() => setRubric(SAMPLE_RUBRIC.name, SAMPLE_RUBRIC.criteria, true)}>
               back to the sample
             </button>
@@ -161,7 +165,8 @@ export function Rubric() {
         </form>
       )}
 
-      <div className="rb-sheet" data-tour="stencil">
+      {rubric.criteria.length === 0 && <Empty title={tr('empty.rubricTitle')} line={tr('empty.rubricLine')} color={HEX.bone} />}
+      <div className="rb-sheet" data-tour="stencil" hidden={rubric.criteria.length === 0}>
         <div className="rb-top">
           <span>
             <b>{rubric.name}</b>

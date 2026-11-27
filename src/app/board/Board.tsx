@@ -6,7 +6,8 @@ import { forecast } from '../../engine/fairguard.ts';
 import type { Task } from '../../engine/types.ts';
 import { plop } from '../../site/ui/sound.ts';
 import { gsap, reducedMotion, useGSAP } from '../motion.ts';
-import { useApp, usePeople, usePerson, useTeam } from '../store.ts';
+import { Empty } from '../Empty.tsx';
+import { useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
 import { Water } from './water.ts';
 import './board.css';
 
@@ -38,6 +39,7 @@ function Slip({ task, risky, onGrab }: { task: Task; risky: boolean; onGrab: (ta
 export function Board() {
   const { tasks, openTask, start, putBack, deliver, addTask, say, fresh, go, setMember } = useApp();
   const team = useTeam();
+  const tr = useT();
   const people = usePeople();
   const person = usePerson();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -279,11 +281,15 @@ export function Board() {
             </div>
           </form>
         )}
-        <ul>
-          {todo.map((t) => (
-            <Slip key={t.id} task={t} risky={risk.has(t.id)} onGrab={(task, e) => grab(task, 'slip')(e)} />
-          ))}
-        </ul>
+        {tasks.length === 0 && !adding ? (
+          <Empty title={tr('empty.boardTitle')} line={tr('empty.boardLine')} act={tr('empty.boardAct')} onAct={() => setAdding(true)} color={HEX.verm} />
+        ) : (
+          <ul>
+            {todo.map((t) => (
+              <Slip key={t.id} task={t} risky={risk.has(t.id)} onGrab={(task, e) => grab(task, 'slip')(e)} />
+            ))}
+          </ul>
+        )}
         {later.length > 0 && (
           <details>
             <summary>Later, {later.length}</summary>

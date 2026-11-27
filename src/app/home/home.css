@@ -736,3 +736,74 @@
     animation: none;
   }
 }
+
+/* A real project with nothing on it yet: its first steps, as cards of the dashboard. */
+.fs {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.fs-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  align-content: start;
+  gap: 14px;
+}
+
+.fs-step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 270px;
+  padding: 22px 22px 20px;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.fs-step:hover {
+  border-color: rgb(8 8 13 / 18%);
+  box-shadow: 0 6px 20px rgb(8 8 13 / 7%);
+}
+
+.fs-drop {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--c);
+  color: var(--ink);
+  font: 700 19px/1 var(--display);
+}
+
+.fs-step:nth-child(1) .fs-drop,
+.fs-step:nth-child(4) .fs-drop {
+  color: var(--bone);
+}
+
+.fs-drop svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fs-step h3 {
+  font: 700 clamp(21px, 1.7vw, 26px) / 1.12 var(--display);
+  letter-spacing: -0.02em;
+}
+
+.fs-step p {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--quiet);
+}
+
+.fs-step[data-done] h3 {
+  color: var(--quiet);
+}
