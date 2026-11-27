@@ -1,7 +1,7 @@
 import type { Models } from 'appwrite';
 import { HEX, onInk, type InkName } from '../brand/palette.ts';
 import type { Criterion } from '../engine/rubric.ts';
-import type { Evidence, EvidenceKind, Member, Task, TaskStatus, Team } from '../engine/types.ts';
+import type { Evidence, EvidenceKind, EvidenceSeen, Member, Task, TaskStatus, Team } from '../engine/types.ts';
 import type { Person } from '../app/people.ts';
 
 /** Rows as the backend writes them (the same columns as Backend/schema/ebru.json). */
@@ -68,7 +68,23 @@ export interface EvidenceRow extends Models.Row {
   relevance: number | null;
   judgedBy: string;
   concrete: number | null;
+  /** What Kalem saw in it, and (JSON) what it shows and misses. */
+  summary?: string | null;
+  findings?: string | null;
   removed: boolean;
+}
+
+/** What Kalem saw in a piece of proof, or 'reading' while the proof function reads it. */
+function seenOf(e: EvidenceRow): Evidence['seen'] {
+  if (!e.judgedBy) return 'reading';
+  if (!e.summary) return undefined;
+  let found: { shows?: string[]; missing?: string[]; read?: EvidenceSeen['how'] } = {};
+  try {
+    found = e.findings ? JSON.parse(e.findings) : {};
+  } catch {
+    // A row from before findings existed: the summary alone.
+  }
+  return { summary: e.summary, shows: found.shows ?? [], missing: found.missing ?? [], how: found.read ?? 'none' };
 }
 
 export interface DecisionRow extends Models.Row {
@@ -151,7 +167,7 @@ export function toTasks(rows: TaskRow[], evidence: EvidenceRow[], members: Membe
   for (const e of evidence) {
     if (e.removed) continue;
     const list = proof.get(e.task) ?? [];
-    list.push({ id: e.$id, kind: e.kind, title: e.title, source: e.source || 'Link', author: e.author, at: e.at.slice(0, 10), relevance: e.relevance ?? UNJUDGED_RELEVANCE });
+    list.push({ id: e.$id, kind: e.kind, title: e.title, source: e.source || 'Link', author: e.author, at: e.at.slice(0, 10), relevance: e.relevance ?? UNJUDGED_RELEVANCE, seen: seenOf(e) });
     proof.set(e.task, list);
   }
   return rows

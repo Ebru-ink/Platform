@@ -52,6 +52,16 @@ export interface Evidence {
   at: string;
   /** 0..1 — how well the artifact matches what the task asked for (AI check). */
   relevance: number;
+  /** What Kalem saw when it read the proof (real projects only): 'reading' until it has. */
+  seen?: EvidenceSeen | 'reading';
+}
+
+export interface EvidenceSeen {
+  summary: string;
+  shows: string[];
+  missing: string[];
+  /** How Kalem read it: image, file, text, link (only the words about it) or none. */
+  how: 'image' | 'file' | 'text' | 'link' | 'none';
 }
 
 export interface Assignment {

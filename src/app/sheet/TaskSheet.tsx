@@ -2,11 +2,39 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { HEX } from '../../brand/palette.ts';
 import { shortDate } from '../../engine/calendar.ts';
 import { EVIDENCE_LABEL, EVIDENCE_WEIGHT, evidenceConfidence, executionFactor, PENDING_THRESHOLD, round1 } from '../../engine/fairproof.ts';
-import type { Task } from '../../engine/types.ts';
+import type { Evidence, Task } from '../../engine/types.ts';
 import { plop } from '../../site/ui/sound.ts';
 import { gsap, reducedMotion } from '../motion.ts';
 import { nextPoints, useApp, usePeople, usePerson, useT } from '../store.ts';
 import './sheet.css';
+
+/** What Kalem saw in a piece of proof: a summary, what it shows, what the task asks that it does not, and how it read it. */
+function Seen({ seen }: { seen: NonNullable<Evidence['seen']> }) {
+  const t = useT();
+  if (seen === 'reading') {
+    return (
+      <p className="proof-seen" data-reading>
+        <i aria-hidden="true" /> {t('live.judging')}
+      </p>
+    );
+  }
+  return (
+    <div className="proof-seen" dir="auto">
+      <p>{seen.summary}</p>
+      {seen.shows.length > 0 && (
+        <p>
+          <b>{t('proof.shows')}:</b> {seen.shows.join(' · ')}
+        </p>
+      )}
+      {seen.missing.length > 0 && (
+        <p data-missing>
+          <b>{t('proof.missing')}:</b> {seen.missing.join(' · ')}
+        </p>
+      )}
+      <small>{t(`proof.read.${seen.how}`)}</small>
+    </div>
+  );
+}
 
 function Roll({ value, digits }: { value: number; digits: number }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -133,6 +161,7 @@ function Sheet({ task }: { task: Task }) {
                 <small>
                   {EVIDENCE_LABEL[e.kind]}, {e.source}
                 </small>
+                {e.seen && <Seen seen={e.seen} />}
               </span>
               <em>{(EVIDENCE_WEIGHT[e.kind] * e.relevance).toFixed(2)}</em>
               <button
