@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { reducedMotion } from '../motion.ts';
-import { person } from '../people.ts';
 import { Ring } from './Ring.tsx';
 import { feel } from './week.ts';
+import { usePerson } from '../store.ts';
 
 interface Props {
   id: string;
@@ -17,6 +17,7 @@ interface Props {
 
 /** One teammate on the dashboard: the ring, and the same thing in numbers and in words. */
 export function Mate({ id, ratio, was, index, paper, chosen, onChoose }: Props) {
+  const person = usePerson();
   const p = person(id)!;
   const percent = Math.round(ratio * 100);
   const changed = was !== null && Math.round(was * 100) !== percent;

@@ -5,8 +5,7 @@ import { EVIDENCE_LABEL, EVIDENCE_WEIGHT, evidenceConfidence, executionFactor, P
 import type { Task } from '../../engine/types.ts';
 import { plop } from '../../site/ui/sound.ts';
 import { gsap, reducedMotion } from '../motion.ts';
-import { people, person } from '../people.ts';
-import { classify, nextPoints, useApp } from '../store.ts';
+import { nextPoints, useApp, usePeople, usePerson, useT } from '../store.ts';
 import './sheet.css';
 
 function Roll({ value, digits }: { value: number; digits: number }) {
@@ -44,11 +43,14 @@ export function TaskSheet() {
 }
 
 function Sheet({ task }: { task: Task }) {
-  const { openTask, start, progress, deliver, give, addEvidence, removeEvidence, review, accept, setPoints, say } = useApp();
+  const { openTask, start, progress, deliver, give, addFile, addLink, removeEvidence, review, accept, setPoints, live } = useApp();
+  const people = usePeople();
+  const person = usePerson();
+  const t = useT();
   const [over, setOver] = useState(false);
   const [link, setLink] = useState('');
   const file = useRef<HTMLInputElement>(null);
-  const owners = task.assignees.map((a) => person(a.member)!).filter(Boolean);
+  const owners = task.assignees.map((a) => person(a.member)).filter((p) => p !== undefined);
   const main = owners[0];
   const confidence = evidenceConfidence(task);
   const would = executionFactor({ ...task, status: 'done' });
@@ -56,17 +58,17 @@ function Sheet({ task }: { task: Task }) {
   const enough = confidence >= PENDING_THRESHOLD;
   const proven = enough ? task.points * confidence * would : 0;
 
-  const add = (name: string) => {
-    const c = classify(name, task);
-    addEvidence(task.id, { kind: c.kind, title: c.title, source: c.source, relevance: c.relevance });
-    say(c.why);
-    plop(0.35);
+  const addFiles = (files: File[]) => {
+    files.forEach((f) => addFile(task.id, f));
+    if (files.length) plop(0.35);
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setOver(false);
-    [...e.dataTransfer.files].forEach((f) => add(f.name));
+    addFiles([...e.dataTransfer.files]);
   };
+  const mine = live ? task.assignees.some((a) => a.member === live.me) : false;
+  const reviewer = person(task.execution.reviewedBy);
 
   return (
     <div className="sheet-in" style={{ '--c': main?.hex ?? HEX.bone } as React.CSSProperties}>
@@ -160,12 +162,22 @@ function Sheet({ task }: { task: Task }) {
           <button type="button" onClick={() => file.current?.click()}>
             Drop a file here, or <u>choose one</u>
           </button>
-          <input ref={file} type="file" multiple hidden onChange={(e) => [...(e.target.files ?? [])].forEach((f) => add(f.name))} />
+          <input
+            ref={file}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              addFiles([...(e.target.files ?? [])]);
+              e.target.value = '';
+            }}
+          />
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (!link.trim()) return;
-              add(link.trim());
+              addLink(task.id, link.trim());
+              plop(0.35);
               setLink('');
             }}
           >
@@ -175,9 +187,34 @@ function Sheet({ task }: { task: Task }) {
             </button>
           </form>
         </div>
-        <p className="fine">Only the name is read, and only in this browser.</p>
+        <p className="fine">{live ? 'Files are shared with your team only. Kalem reads each new proof and weighs it.' : 'Only the name is read, and only in this browser.'}</p>
       </section>
 
+      {live && done && (
+        <section>
+          <h3>{t('live.review')}</h3>
+          <div className="delivered">
+            {task.execution.accepted && reviewer ? (
+              <p className="fine">{t('live.acceptedBy', { name: reviewer.first })}</p>
+            ) : mine ? (
+              <p className="fine">{t('live.waitingReview')} {t('live.reviewOwn')}</p>
+            ) : (
+              <div className="chips" role="group" aria-label={t('live.review')}>
+                <button type="button" style={{ '--c': HEX.teal } as React.CSSProperties} onClick={() => accept(task.id, true)}>
+                  <i />
+                  {t('live.accept')}
+                </button>
+                <button type="button" style={{ '--c': HEX.verm } as React.CSSProperties} onClick={() => accept(task.id, false)}>
+                  <i />
+                  {t('live.sendBack')}
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {!live && (
       <section>
         <h3>Delivered</h3>
         <div className="delivered">
@@ -199,6 +236,7 @@ function Sheet({ task }: { task: Task }) {
           </label>
         </div>
       </section>
+      )}
 
       <section>
         <h3>Difficulty</h3>

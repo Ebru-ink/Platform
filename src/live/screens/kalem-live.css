@@ -1,0 +1,589 @@
+/* Kalem in a real project: a panel beside the board where each answer is a run you watch. */
+.kl {
+  position: fixed;
+  z-index: 48;
+  inset-block: 14px;
+  inset-inline-start: 110px;
+  width: min(480px, calc(100vw - 130px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 28px 28px 28px 12px;
+  background: var(--ink);
+  color: var(--bone);
+  box-shadow:
+    0 0 0 1.5px rgb(244 236 224 / 18%),
+    0 30px 80px rgb(0 0 0 / 55%);
+  transform: translateX(-120%);
+  visibility: hidden;
+  transition:
+    transform 0.7s var(--ease-out),
+    visibility 0.7s;
+}
+
+[dir='rtl'] .kl {
+  transform: translateX(120%);
+}
+
+.kl[data-on='true'] {
+  transform: none;
+  visibility: visible;
+}
+
+.kl-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px 10px 22px;
+}
+
+.kl-head h2 {
+  flex: 1;
+  font: 600 22px/1.1 var(--display);
+}
+
+/* Kalem's eye: the same drop the rail shows. */
+.kl-eye {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--verm);
+}
+
+.kl-eye i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 4px var(--bone);
+}
+
+.kl-close {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.kl-close:hover,
+.kl-close:focus-visible {
+  background: rgb(244 236 224 / 12%);
+}
+
+.kl-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 16px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.kl-tabs button {
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--bone-2);
+}
+
+.kl-tabs button[aria-selected='true'] {
+  background: var(--bone);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.kl-ask,
+.kl-pane {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 20px 16px;
+}
+
+.kl-pane {
+  overflow: auto;
+}
+
+.kl-thread {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding-block: 4px 8px;
+  scrollbar-width: thin;
+}
+
+.kl-empty,
+.kl-off,
+.kl-lead {
+  color: var(--bone-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.kl-off {
+  padding: 24px 22px;
+}
+
+.kl-run {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kl-q {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: 18px 18px 6px 18px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+[dir='rtl'] .kl-q {
+  border-radius: 18px 18px 18px 6px;
+}
+
+/* The steps: a quiet log, like watching a colleague look things up. */
+.kl-work {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kl-toggle {
+  align-self: flex-start;
+  font-size: 13px;
+  color: var(--bone-3);
+}
+
+.kl-toggle:hover,
+.kl-toggle:focus-visible {
+  color: var(--bone);
+}
+
+.kl-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-inline-start: 4px;
+  border-inline-start: 1.5px solid var(--line);
+}
+
+.kl-step {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0 4px 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--bone-2);
+  animation: kl-in 0.35s var(--ease-out) both;
+}
+
+.kl-step > i {
+  width: 9px;
+  height: 9px;
+  margin-inline-start: -11.5px;
+  border-radius: 50%;
+  background: var(--c, var(--bone-2));
+  align-self: center;
+}
+
+.kl-step[data-state='running'] > i {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--c, var(--bone));
+  animation: kl-pulse 1s ease-in-out infinite;
+}
+
+.kl-step[data-state='failed'] {
+  color: var(--bone-3);
+  text-decoration: line-through;
+  text-decoration-color: rgb(255 90 60 / 60%);
+}
+
+.kl-step em {
+  margin-inline-start: 6px;
+  font-style: normal;
+  color: var(--bone-3);
+}
+
+.kl-step small {
+  font-size: 11.5px;
+  color: var(--bone-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.kl-note-step q {
+  font-style: italic;
+  color: var(--bone-3);
+}
+
+.kl-note-step q::before,
+.kl-note-step q::after {
+  content: none;
+}
+
+/* A source: opens the task, the person, the proof or the rubric it names. */
+.kl-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  max-width: 100%;
+  margin: 1px 4px;
+  padding: 1px 9px 2px 3px;
+  border-radius: 999px;
+  background: rgb(244 236 224 / 10%);
+  color: var(--bone);
+  font-size: 0.9em;
+  line-height: 1.5;
+  vertical-align: baseline;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.2s;
+}
+
+.kl-chip b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--bone);
+}
+
+.kl-chip[data-kind='person'] b {
+  background: var(--pink);
+}
+
+.kl-chip[data-kind='evidence'] b {
+  background: var(--verm);
+}
+
+.kl-chip[data-kind='criterion'] b {
+  background: var(--teal);
+  color: #fff;
+}
+
+.kl-chip[data-kind='move'] b {
+  background: var(--saff);
+}
+
+.kl-chip:not(:disabled):hover,
+.kl-chip:focus-visible {
+  background: rgb(244 236 224 / 22%);
+}
+
+.kl-chip:disabled {
+  cursor: default;
+}
+
+.kl-a {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.kl-a p[data-bullet='true'] {
+  position: relative;
+  padding-inline-start: 18px;
+}
+
+.kl-a p[data-bullet='true']::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 2px;
+  top: 0.62em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--verm);
+}
+
+.kl-caret {
+  display: inline-block;
+  width: 8px;
+  height: 1.1em;
+  background: var(--bone);
+  animation: kl-blink 1s steps(2) infinite;
+}
+
+.kl-moves {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgb(255 180 58 / 10%);
+  box-shadow: inset 0 0 0 1px rgb(255 180 58 / 30%);
+}
+
+.kl-moves > p {
+  font-size: 12.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--saff);
+}
+
+.kl-move {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14.5px;
+}
+
+.kl-move-act {
+  display: flex;
+  gap: 6px;
+}
+
+.kl-move-act button {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.kl-move-act button:first-child {
+  background: var(--saff);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.kl-move em {
+  font-style: normal;
+  color: var(--bone-2);
+}
+
+.kl-starts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kl-starts button {
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  text-align: start;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.kl-starts button:hover,
+.kl-starts button:focus-visible {
+  background: rgb(244 236 224 / 8%);
+}
+
+.kl-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 20px;
+  background: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.kl-form textarea {
+  flex: 1;
+  min-height: 44px;
+  max-height: 140px;
+  padding: 10px;
+  resize: none;
+  border: 0;
+  background: transparent;
+  color: var(--bone);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.kl-form textarea:focus {
+  outline: none;
+}
+
+.kl-form button,
+.kl-primary {
+  display: inline-grid;
+  place-items: center;
+  min-width: 64px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--bone);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.kl-primary {
+  align-self: flex-start;
+}
+
+.kl-form button:disabled,
+.kl-primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.kl-quiet {
+  align-self: flex-start;
+  font-size: 14px;
+  color: var(--bone-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.kl-note {
+  font-size: 12.5px;
+  color: var(--bone-3);
+}
+
+.kl-problem {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgb(255 90 60 / 12%);
+  color: #ffb3a3;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.kl-spin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.5px solid currentColor;
+  border-right-color: transparent;
+  animation: kl-turn 0.8s linear infinite;
+}
+
+.kl-paste {
+  width: 100%;
+  padding: 12px;
+  border-radius: 14px;
+  border: 0;
+  background: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--bone);
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.kl-brief h3 {
+  font: 600 20px/1.3 var(--display);
+  margin-bottom: 10px;
+}
+
+.kl-brief ul,
+.kl-found ul,
+.kl-log ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block: 6px 12px;
+}
+
+.kl-brief li,
+.kl-found li,
+.kl-log li {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.kl-brief li[data-kind='risk'] {
+  color: #ffc4b8;
+}
+
+.kl-decide {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgb(15 157 143 / 16%);
+}
+
+.kl-found q,
+.kl-found em {
+  display: block;
+  font-size: 13px;
+  color: var(--bone-3);
+}
+
+.kl-found li[data-same='true'] {
+  opacity: 0.6;
+}
+
+.kl-found h4,
+.kl-log h4 {
+  font: 600 15px/1.3 var(--display);
+  margin-top: 6px;
+}
+
+@keyframes kl-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes kl-pulse {
+  50% {
+    transform: scale(0.6);
+  }
+}
+
+@keyframes kl-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes kl-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (max-width: 760px) {
+  .kl {
+    inset: auto 8px 8px;
+    top: 64px;
+    width: auto;
+    transform: translateY(110%);
+  }
+
+  [dir='rtl'] .kl {
+    transform: translateY(110%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kl,
+  .kl-step {
+    transition: none;
+    animation: none;
+  }
+
+  .kl-step[data-state='running'] > i,
+  .kl-caret,
+  .kl-spin {
+    animation-duration: 2.4s;
+  }
+}

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { applySuggestion, type Suggestion } from '../../engine/fairguard.ts';
-import type { Task } from '../../engine/types.ts';
+import type { Task, Team } from '../../engine/types.ts';
 import { plop, settle } from '../../site/ui/sound.ts';
 import { gsap, reducedMotion, rise } from '../motion.ts';
-import { person } from '../people.ts';
-import { planFor, useApp } from '../store.ts';
+import { personIn, type Person } from '../people.ts';
+import { planFor, useApp, usePeople, usePerson, useTeam } from '../store.ts';
 import { Mate } from './Mate.tsx';
 import { NextRow } from './Next.tsx';
 import { usePapers } from './prints.ts';
@@ -15,12 +15,12 @@ import './home.css';
 const ROWS = 6;
 
 /** The move in plain words, and what it changes for the two people. */
-function words(s: Suggestion, tasks: Task[]) {
-  const before = weekOf(tasks);
-  const after = weekOf(applySuggestion(tasks, s));
+function words(team: Team, people: Person[], s: Suggestion, tasks: Task[]) {
+  const before = weekOf(team, people, tasks);
+  const after = weekOf(team, people, applySuggestion(tasks, s));
   const load = (w: typeof before, id: string) => `${Math.round(w.loads.find((l) => l.id === id)!.ratio * 100)}%`;
-  const from = person(s.from)!;
-  const to = person(s.to)!;
+  const from = personIn(people, s.from)!;
+  const to = personIn(people, s.to)!;
   return {
     from,
     to,
@@ -40,7 +40,10 @@ function words(s: Suggestion, tasks: Task[]) {
  */
 export function Home() {
   const { tasks, approve, undoLast, findOwners, openTask, go, say } = useApp();
-  const papers = usePapers();
+  const team = useTeam();
+  const people = usePeople();
+  const person = usePerson();
+  const papers = usePapers(people);
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -49,10 +52,10 @@ export function Home() {
   const quiet = useRef(false);
   const [later, setLater] = useState<string | null>(null);
 
-  const now = useMemo(() => weekOf(tasks), [tasks]);
+  const now = useMemo(() => weekOf(team, people, tasks), [team, people, tasks]);
   const orphans = tasks.filter((t) => isOpen(t) && t.assignees.length === 0).length;
-  const move = useMemo(() => planFor(tasks).suggestions[0] ?? null, [tasks]);
-  const told = useMemo(() => (move ? words(move, tasks) : null), [move, tasks]);
+  const move = useMemo(() => planFor(team, tasks).suggestions[0] ?? null, [team, tasks]);
+  const told = useMemo(() => (move ? words(team, people, move, tasks) : null), [team, people, move, tasks]);
   const waiting = told !== null && told.key === later;
   const shown = trying && told && !waiting ? told.after : now;
   const trial = shown !== now;

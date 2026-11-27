@@ -1,5 +1,5 @@
-import { person } from '../people.ts';
 import './ring.css';
+import { usePerson } from '../store.ts';
 
 interface Props {
   id: string;
@@ -17,6 +17,7 @@ const MORE = oval(68, 84);
 
 /** A portrait in a ring of white paper. The ring fills with ink, and what does not fit lies outside it. */
 export function Ring({ id, ratio, paper }: Props) {
+  const person = usePerson();
   const p = person(id)!;
   const percent = Math.round(ratio * 100);
   const inked = Math.min(100, percent);

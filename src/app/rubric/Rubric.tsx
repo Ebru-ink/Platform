@@ -1,15 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { DIGITS } from '../../brand/digits.ts';
 import { HEX } from '../../brand/palette.ts';
-import { team } from '../../data/atlas.ts';
 import { forecast } from '../../engine/fairguard.ts';
 import { checkRubric, parseRubric, SAMPLE_RUBRIC } from '../../engine/rubric.ts';
 import { useInk } from '../../ink/useInk.ts';
 import { RubricScene } from '../../site/sections/rubricScene.ts';
 import { plop } from '../../site/ui/sound.ts';
 import { gsap, reducedMotion, rise, useGSAP } from '../motion.ts';
-import { person } from '../people.ts';
-import { useApp } from '../store.ts';
+import { useApp, usePerson, useTeam } from '../store.ts';
 import { readText } from './read.ts';
 import './rubric.css';
 
@@ -28,6 +26,8 @@ function numeral(n: number): { w: number; parts: { d: string; x: number }[] } {
 /** The teacher's own rubric, cut out of paper and laid on the team's ink. */
 export function Rubric() {
   const { tasks, rubric, setRubric, openTask, addTask, say } = useApp();
+  const team = useTeam();
+  const person = usePerson();
   const root = useRef<HTMLDivElement>(null);
   const windows = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -48,7 +48,7 @@ export function Rubric() {
   const live = rubric.criteria.filter((c) => c.live).reduce((s, c) => s + c.marks, 0);
   const found = checks.reduce((s, c) => s + c.criterion.marks * c.cover, 0);
   const current = checks[Math.min(picked, checks.length - 1)];
-  const helper = useMemo(() => [...forecast(team, tasks).members].sort((a, b) => a.peak.ratio - b.peak.ratio)[0], [tasks]);
+  const helper = useMemo(() => [...forecast(team, tasks).members].sort((a, b) => a.peak.ratio - b.peak.ratio)[0], [team, tasks]);
 
   useLayoutEffect(() => {
     const el = windows.current!;
@@ -271,7 +271,7 @@ export function Rubric() {
                   say(`On ${helper.member.first}’s list, who has the most room.`, 'good');
                 }}
               >
-                <i style={{ background: person(helper.member.id)!.hex }} />
+                <i style={{ background: person(helper.member.id)?.hex }} />
                 {current.criterion.start}. {helper.member.first} has room, at {Math.round(helper.peak.ratio * 100)}% load
               </button>
             )}

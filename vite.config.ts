@@ -1,22 +1,28 @@
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
+import { linksFor, linksInPages } from './src/links.ts';
+import { policyFor, policyInPages } from './src/policy.ts';
 
 const root = import.meta.dirname;
 
-export default defineConfig({
-  plugins: [react()],
-  // Relative asset URLs, so the built folder can be served from any path or opened from a USB stick.
-  base: './',
-  server: { port: 5174 },
-  preview: { port: 4173 },
-  build: {
-    target: 'es2022',
-    chunkSizeWarningLimit: 1500,
-    rolldownOptions: {
-      input: {
-        app: resolve(root, 'index.html'),
+export default defineConfig(({ mode }) => {
+  const links = linksFor(loadEnv(mode, root, 'VITE_'));
+  return {
+    // %LINK_SITE%, %LINK_APP%… in the pages become the addresses in src/links.ts; production pages carry the security policy.
+    plugins: [react(), linksInPages(links), policyInPages(policyFor(links, { google: true }))],
+    // Relative asset URLs, so the built folder can be served from any path or opened from a USB stick.
+    base: './',
+    server: { port: 5174 },
+    preview: { port: 4173 },
+    build: {
+      target: 'es2022',
+      chunkSizeWarningLimit: 1500,
+      rolldownOptions: {
+        input: {
+          app: resolve(root, 'index.html'),
+        },
       },
     },
-  },
+  };
 });

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { Flower } from '../brand/Mark.tsx';
 import { HEX } from '../brand/palette.ts';
-import { team } from '../data/atlas.ts';
 import { daysBetween, shortDate } from '../engine/calendar.ts';
 import { alerts, forecast } from '../engine/fairguard.ts';
 import { Board } from './board/Board.tsx';
@@ -9,14 +8,14 @@ import { Guard } from './guard/Guard.tsx';
 import { Home } from './home/Home.tsx';
 import { KalemPanel } from './kalem/Panel.tsx';
 import { gsap, reducedMotion } from './motion.ts';
-import { people } from './people.ts';
 import { Proof } from './proof/Proof.tsx';
 import { Report } from './report/Report.tsx';
 import { Rubric } from './rubric/Rubric.tsx';
 import { TaskSheet } from './sheet/TaskSheet.tsx';
 import { embedded } from './embed.ts';
 import { LINKS } from '../links.ts';
-import { useApp, VIEWS, type View } from './store.ts';
+import { useApp, usePeople, useT, useTeam, VIEWS, type View } from './store.ts';
+import { useChrome } from './chrome.ts';
 import { TourHand } from './TourHand.tsx';
 
 const NAV: Record<View, { label: string; color: string; short?: string }> = {
@@ -69,15 +68,47 @@ function Rail() {
 }
 
 function Top() {
-  const { tasks, go, setMember, view, member, reset } = useApp();
-  const f = useMemo(() => forecast(team, tasks), [tasks]);
+  const { tasks, go, setMember, view, member, reset, live, lang, setLang } = useApp();
+  const team = useTeam();
+  const people = usePeople();
+  const chrome = useChrome();
+  const t = useT();
+  const f = useMemo(() => forecast(team, tasks), [team, tasks]);
   const left = daysBetween(team.today, team.deadline);
   const count = (...states: string[]) => tasks.filter((t) => states.includes(t.status)).length;
   return (
     <header className="top">
       <div className="top-name">
-        <h1>Atlas, the campus app</h1>
-        <p>Sample team. Everything runs in this browser.</p>
+        {live ? (
+          <>
+            <h1>{live.name}</h1>
+            <p className="top-live">
+              {chrome && (
+                <button type="button" onClick={chrome.back}>
+                  {t('top.projects')}
+                </button>
+              )}
+              {chrome && (
+                <button type="button" onClick={chrome.openTeam}>
+                  {t('top.team')}
+                </button>
+              )}
+              {chrome && live.owner && (
+                <button type="button" onClick={chrome.openSettings}>
+                  {t('top.settings')}
+                </button>
+              )}
+              <button type="button" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>
+                {t('lang.switch')}
+              </button>
+            </p>
+          </>
+        ) : (
+          <>
+            <h1>Atlas, the campus app</h1>
+            <p>Sample team. Everything runs in this browser.</p>
+          </>
+        )}
       </div>
       <p className="top-due">
         {shortDate(team.deadline)}, <b>{left} days left</b>
@@ -87,7 +118,7 @@ function Top() {
       </button>
       <ul className="top-team" data-tour="team">
         {people.map((p) => {
-          const load = f.members.find((m) => m.member.id === p.id)!.peak.ratio;
+          const load = f.members.find((m) => m.member.id === p.id)?.peak.ratio ?? 0;
           return (
             <li key={p.id}>
               <button
@@ -111,9 +142,11 @@ function Top() {
           );
         })}
       </ul>
-      <button type="button" className="top-reset" onClick={reset}>
-        Reset the demo
-      </button>
+      {!live && (
+        <button type="button" className="top-reset" onClick={reset}>
+          Reset the demo
+        </button>
+      )}
     </header>
   );
 }
@@ -140,11 +173,15 @@ function Toast() {
 }
 
 export function App() {
-  const { view, open, kalem, tasks, go, openTask, setKalem, touring } = useApp();
+  const { view, open, kalem, tasks, go, openTask, setKalem, touring, live } = useApp();
+  const team = useTeam();
+  const people = usePeople();
+  const chrome = useChrome();
+  const Kalem = chrome?.KalemPanel ?? KalemPanel;
   const stage = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   const Current = VIEW[view];
-  const worst = useMemo(() => alerts(forecast(team, tasks))[0], [tasks]);
+  const worst = useMemo(() => alerts(forecast(team, tasks))[0], [team, tasks]);
 
   // A room opens like a drop: its colour spreads from the drop that was pressed.
   useEffect(() => {
@@ -186,7 +223,7 @@ export function App() {
         </main>
         {view === 'board' && worst && (
           <button type="button" className="storm" data-tour="storm" onClick={() => go('guard')}>
-            <i style={{ background: HEX[worst.member.id === 'omar' ? 'verm' : 'saff'] }} />
+            <i style={{ background: people.find((p) => p.id === worst.member.id)?.hex ?? HEX.saff }} />
             <span>
               <b>
                 {worst.member.first} goes under on {worst.weekday}.
@@ -198,10 +235,10 @@ export function App() {
         )}
       </div>
       <TaskSheet />
-      <KalemPanel />
+      <Kalem />
       <Toast />
       <TourHand />
-      <p className="app-note">Sample team. A prototype: everything runs in this browser.</p>
+      {!live && <p className="app-note">Sample team. A prototype: everything runs in this browser.</p>}
     </div>
   );
 }

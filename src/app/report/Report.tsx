@@ -1,20 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HEX, tints } from '../../brand/palette.ts';
-import { team } from '../../data/atlas.ts';
 import { dayMonth, shortDate } from '../../engine/calendar.ts';
 import { contributionReport, EVIDENCE_LABEL, executionLabel, proveTask, round1 } from '../../engine/fairproof.ts';
 import { forecast } from '../../engine/fairguard.ts';
 import { inkState, type Drop } from '../../ink/Marble.ts';
 import { inkTexture } from '../../ink/texture.ts';
 import { gsap, rise, useGSAP } from '../motion.ts';
-import { people, person } from '../people.ts';
-import { useApp } from '../store.ts';
+import { useApp, usePeople, usePerson, useTeam } from '../store.ts';
 import './report.css';
 
 /** One person's share as a print: every proven task is a drop of their ink. */
-function print(id: string, areas: number[]): Promise<string> {
-  return inkTexture(`report-${id}-${areas.map((a) => a.toFixed(1)).join('-')}`, 900, 360, () => {
-    const hex = person(id)!.hex;
+function print(id: string, hex: string, areas: number[]): Promise<string> {
+  return inkTexture(`report-${id}-${hex}-${areas.map((a) => a.toFixed(1)).join('-')}`, 900, 360, () => {
     const total = areas.reduce((s, a) => s + a, 0) || 1;
     const drops: Drop[] = [];
     let x = -1.1;
@@ -30,11 +27,14 @@ function print(id: string, areas: number[]): Promise<string> {
 
 /** What a teacher can keep: one page for one person, with the reasons on it. */
 export function Report() {
-  const { tasks, member, setMember, openTask } = useApp();
+  const { tasks, member, setMember, openTask, live } = useApp();
+  const team = useTeam();
+  const people = usePeople();
+  const person = usePerson();
   const root = useRef<HTMLDivElement>(null);
   const [art, setArt] = useState<string | null>(null);
-  const report = useMemo(() => contributionReport(team, tasks), [tasks]);
-  const f = useMemo(() => forecast(team, tasks), [tasks]);
+  const report = useMemo(() => contributionReport(team, tasks), [team, tasks]);
+  const f = useMemo(() => forecast(team, tasks), [team, tasks]);
   const m = report.members.find((x) => x.member.id === member)!;
   const p = person(member)!;
   const load = f.members.find((x) => x.member.id === member)!.peak;
@@ -44,7 +44,7 @@ export function Report() {
   useEffect(() => {
     let stale = false;
     setArt(null);
-    print(member, m.lines.filter((l) => l.verified > 0).map((l) => l.verified))
+    print(member, p?.hex ?? '#f4ece0', m.lines.filter((l) => l.verified > 0).map((l) => l.verified))
       .then((url) => !stale && setArt(url))
       .catch(() => undefined);
     return () => {
@@ -84,7 +84,7 @@ export function Report() {
               {p.name}
             </h2>
             <p>
-              {p.role}, {team.name}. {dayMonth('2026-11-03')} to {shortDate(team.today)}
+              {live ? live.name : `${p.role}, ${team.name}`}. {dayMonth(live ? (tasks.map((t) => t.start ?? t.due).sort()[0] ?? team.today) : '2026-11-03')} to {shortDate(team.today)}
             </p>
           </div>
           <dl>
@@ -138,7 +138,7 @@ export function Report() {
         )}
         <footer>
           <p>Difficulty × evidence × delivery. Every number can be challenged with new evidence, and every correction is visible. ebru never scores people, only work, and a person gives the mark.</p>
-          <p>Fictional sample team. {tasks.filter((t) => t.status === 'done' && proveTask(t).verified > 0).length} proven tasks in this project.</p>
+          <p>{live ? '' : 'Fictional sample team. '}{tasks.filter((t) => t.status === 'done' && proveTask(t).verified > 0).length} proven tasks in this project.</p>
         </footer>
       </article>
       <span className="sr-only" style={{ color: HEX.ink }}>

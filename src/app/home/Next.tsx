@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Task } from '../../engine/types.ts';
-import { people, person } from '../people.ts';
-import { handOver, useApp } from '../store.ts';
+import { handOver, useApp, usePeople, usePerson, useTeam } from '../store.ts';
 import { dayOf, shortTitle, stateOf, weekOf } from './week.ts';
 
 /** Who does a task, and what everybody would carry if somebody else did. */
 function Owner({ task }: { task: Task }) {
   const { tasks, give } = useApp();
+  const team = useTeam();
+  const people = usePeople();
+  const person = usePerson();
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const owners = task.assignees.map((a) => person(a.member)!);
-  const loads = useMemo(() => (open ? people.map((p) => weekOf(handOver(tasks, task.id, p.id)).loads.find((l) => l.id === p.id)!.ratio) : []), [open, tasks, task.id]);
+  const owners = task.assignees.map((a) => person(a.member)).filter((p) => p !== undefined);
+  const loads = useMemo(
+    () => (open ? people.map((p) => weekOf(team, people, handOver(tasks, task.id, p.id)).loads.find((l) => l.id === p.id)?.ratio ?? 0) : []),
+    [open, team, people, tasks, task.id],
+  );
 
   useEffect(() => {
     if (!open) return;

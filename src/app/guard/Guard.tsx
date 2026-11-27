@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { team } from '../../data/atlas.ts';
 import { weekdayName } from '../../engine/calendar.ts';
 import { forecast, type Forecast, type Suggestion } from '../../engine/fairguard.ts';
 import type { Task } from '../../engine/types.ts';
@@ -8,37 +7,41 @@ import { pixelRatio, reducedMotion } from '../../ink/quality.ts';
 import { GuardStage, type Pour } from '../../site/sections/guardStage.ts';
 import { plop, settle } from '../../site/ui/sound.ts';
 import { gsap, rise, useGSAP } from '../motion.ts';
-import { person } from '../people.ts';
-import { planFor, useApp } from '../store.ts';
+import type { Person } from '../people.ts';
+import { planFor, useApp, usePerson, useTeam } from '../store.ts';
 import './guard.css';
 
-const IDS = team.members.map((m) => m.id);
 
 /** Busiest day of each person when `day` is null, otherwise the load on that day. */
-const loadsOf = (f: Forecast, day: number | null) => IDS.map((id) => {
-  const m = f.members.find((x) => x.member.id === id)!;
-  return day === null ? m.peak.ratio : m.points[day].ratio;
-});
+const loadsOf = (ids: string[], f: Forecast, day: number | null) =>
+  ids.map((id) => {
+    const m = f.members.find((x) => x.member.id === id);
+    if (!m) return 0;
+    return day === null ? m.peak.ratio : (m.points[day]?.ratio ?? 0);
+  });
 
-const word = (s: Suggestion) => {
-  const from = person(s.from)!.first;
-  const to = person(s.to)!.first;
+const word = (person: (id: string) => Person | undefined, s: Suggestion) => {
+  const from = person(s.from)?.first ?? '';
+  const to = person(s.to)?.first ?? '';
   return s.kind === 'move' ? `Move ${s.taskTitle} from ${from} to ${to}` : `Share ${s.taskTitle} between ${from} and ${to}`;
 };
 
 /** Five jars of the week ahead. A move is poured only after a person has said yes. */
 export function Guard() {
   const { tasks, approve, undoLast, approved, openTask, say } = useApp();
+  const team = useTeam();
+  const person = usePerson();
+  const IDS = useMemo(() => team.members.map((m) => m.id), [team]);
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const f = useMemo(() => forecast(team, tasks), [tasks]);
-  const plan = useMemo(() => planFor(tasks), [tasks]);
+  const f = useMemo(() => forecast(team, tasks), [team, tasks]);
+  const plan = useMemo(() => planFor(team, tasks), [team, tasks]);
   const [day, setDay] = useState<number | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
   const [loads, setLoads] = useState<number[]>(() => IDS.map(() => 0));
   const clock = useRef(0);
-  const live = useRef({ f, day });
-  live.current = { f, day };
+  const live = useRef({ f, day, ids: IDS });
+  live.current = { f, day, ids: IDS };
   const pour = useRef<{ from: number; to: number; at: number; before: number[]; after: number[] } | null>(null);
 
   const previewed: Forecast | null = useMemo(() => {
@@ -49,8 +52,8 @@ export function Guard() {
       t = t.map((x) => (x.id !== s.taskId ? x : { ...x, assignees: s.kind === 'move' ? [{ member: s.to, share: 1 }] : [{ member: s.from, share: 1 - s.share }, { member: s.to, share: s.share }] }));
     }
     return forecast(team, t);
-  }, [preview, plan, tasks]);
-  const ghost = previewed ? loadsOf(previewed, day) : null;
+  }, [preview, plan, tasks, team]);
+  const ghost = previewed ? loadsOf(IDS, previewed, day) : null;
 
   useEffect(() => {
     let stage: GuardStage;
@@ -65,7 +68,7 @@ export function Guard() {
     const tick = (time: number, deltaMs: number) => {
       const dt = Math.min(0.033, deltaMs / 1000);
       clock.current += dt;
-      let now = loadsOf(live.current.f, live.current.day);
+      let now = loadsOf(live.current.ids, live.current.f, live.current.day);
       const pours: Pour[] = [];
       const p = pour.current;
       if (p && !still) {
@@ -91,7 +94,9 @@ export function Guard() {
       gsap.ticker.remove(tick);
       stage.dispose();
     };
-  }, []);
+    // The jars are drawn for the people of the project; a new member means new jars.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [IDS.join()]);
 
   useGSAP(
     () => {
@@ -103,14 +108,14 @@ export function Guard() {
   );
 
   const yes = (s: Suggestion) => {
-    const before = loadsOf(f, day);
+    const before = loadsOf(IDS, f, day);
     approve(s);
-    const after = loadsOf(forecast(team, useApp.getState().tasks), day);
+    const after = loadsOf(IDS, forecast(team, useApp.getState().tasks), day);
     pour.current = { from: IDS.indexOf(s.from), to: IDS.indexOf(s.to), at: clock.current, before, after };
     setPreview(null);
     settle();
     gsap.delayedCall(1.1, () => plop(0.6, 0.9));
-    say(`${word(s)}. Done, and everybody can see it.`, 'good', undoLast);
+    say(`${word(person, s)}. Done, and everybody can see it.`, 'good', undoLast);
   };
 
   const worst = [...f.members].sort((a, b) => b.peak.ratio - a.peak.ratio)[0];
@@ -181,7 +186,7 @@ export function Guard() {
                 </svg>
                 <img src={person(s.to)!.portrait} alt="" style={{ boxShadow: `0 0 0 3px ${person(s.to)!.hex}` }} />
               </div>
-              <h3>{word(s)}</h3>
+              <h3>{word(person, s)}</h3>
               <ul>
                 {s.reasons.map((r) => (
                   <li key={r}>{r.replace('→', 'to')}</li>
@@ -207,7 +212,7 @@ export function Guard() {
             {approved.map(({ suggestion: s }) => (
               <p key={s.taskId}>
                 <i style={{ background: person(s.to)!.hex }} />
-                {word(s)}
+                {word(person, s)}
               </p>
             ))}
             <button type="button" onClick={undoLast}>

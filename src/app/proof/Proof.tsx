@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { HAND_C } from '../../brand/hands.ts';
 import { HEX } from '../../brand/palette.ts';
-import { team } from '../../data/atlas.ts';
 import { contributionReport, round1, type ContributionLine } from '../../engine/fairproof.ts';
 import { pixelRatio, reducedMotion } from '../../ink/quality.ts';
 import { shortTitle } from '../../site/data.ts';
 import { barInk, ProofInk, type BarTarget, type LensTarget } from '../../site/sections/proofInk.ts';
 import { Hand } from '../../site/ui/Hand.tsx';
 import { gsap, rise, useGSAP } from '../motion.ts';
-import { person } from '../people.ts';
-import { useApp } from '../store.ts';
+import { useApp, usePerson, useTeam } from '../store.ts';
 import './proof.css';
 
 interface Reading {
@@ -45,7 +43,9 @@ function lineAt(lines: ContributionLine[], at: number): ContributionLine | null 
 /** Five bars of real ink. Every piece can be read, opened and challenged. */
 export function Proof() {
   const { tasks, openTask, setMember, go } = useApp();
-  const report = useMemo(() => contributionReport(team, tasks), [tasks]);
+  const team = useTeam();
+  const person = usePerson();
+  const report = useMemo(() => contributionReport(team, tasks), [team, tasks]);
   const rows = useMemo(() => [...report.members].sort((a, b) => b.claimed - a.claimed), [report]);
   const longest = Math.max(...rows.map((m) => m.claimed), 1);
   const root = useRef<HTMLDivElement>(null);

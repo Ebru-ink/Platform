@@ -1,20 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer } from 'react';
 import { HEX } from '../../brand/palette.ts';
-import { team } from '../../data/atlas.ts';
 import { shortDate, weekdayName } from '../../engine/calendar.ts';
 import { contributionReport, evidenceConfidence, proveTask, round1 } from '../../engine/fairproof.ts';
 import { forecast } from '../../engine/fairguard.ts';
 import type { Task } from '../../engine/types.ts';
 import { plop } from '../../site/ui/sound.ts';
 import { gsap, reducedMotion, useGSAP } from '../motion.ts';
-import { people, person } from '../people.ts';
-import { useApp } from '../store.ts';
+import { useApp, usePeople, usePerson, useTeam } from '../store.ts';
 import { Water } from './water.ts';
 import './board.css';
 
 const title = (t: Task) => t.title.replace(' — ', ', ');
 
 function Slip({ task, risky, onGrab }: { task: Task; risky: boolean; onGrab: (task: Task, e: ReactPointer) => void }) {
+  const person = usePerson();
   const openTask = useApp((s) => s.openTask);
   const who = task.assignees.map((a) => person(a.member)!).filter(Boolean);
   return (
@@ -38,6 +37,9 @@ function Slip({ task, risky, onGrab }: { task: Task; risky: boolean; onGrab: (ta
 /** Tasks go from paper, into the water, into the picture. */
 export function Board() {
   const { tasks, openTask, start, putBack, deliver, addTask, say, fresh, go, setMember } = useApp();
+  const team = useTeam();
+  const people = usePeople();
+  const person = usePerson();
   const canvas = useRef<HTMLCanvasElement>(null);
   const bath = useRef<HTMLDivElement>(null);
   const water = useRef<Water | null>(null);
@@ -55,8 +57,8 @@ export function Board() {
   const later = tasks.filter((t) => t.status === 'backlog');
   const floating = tasks.filter((t) => t.status === 'doing' || t.status === 'review');
   const empty = tasks.filter((t) => t.status === 'done' && proveTask(t).pending);
-  const report = useMemo(() => contributionReport(team, tasks), [tasks]);
-  const risk = useMemo(() => new Set(forecast(team, tasks).members.flatMap((m) => m.atRisk)), [tasks]);
+  const report = useMemo(() => contributionReport(team, tasks), [team, tasks]);
+  const risk = useMemo(() => new Set(forecast(team, tasks).members.flatMap((m) => m.atRisk)), [team, tasks]);
   const byShare = [...report.members].sort((a, b) => b.share - a.share);
 
   // One bath for everything that floats and everything that is proven
@@ -357,7 +359,7 @@ export function Board() {
                     go('report');
                   }}
                 >
-                  <i style={{ background: person(m.member.id)!.hex }} />
+                  <i style={{ background: person(m.member.id)?.hex ?? HEX.bone }} />
                   {m.member.first}
                   <span>{Math.round(m.share * 100)}%</span>
                 </button>

@@ -2,11 +2,10 @@
  * Kalem's answers are written from the state of the board by rules. No language model is involved,
  * so they work without a connection and can be checked line by line.
  */
-import { team } from '../../data/atlas.ts';
 import { contributionReport, proveTask, round1 } from '../../engine/fairproof.ts';
 import { alerts, forecast } from '../../engine/fairguard.ts';
-import type { Task } from '../../engine/types.ts';
-import { person } from '../people.ts';
+import type { Task, Team } from '../../engine/types.ts';
+import { personIn, type Person } from '../people.ts';
 import { checkRubric, type Criterion } from '../../engine/rubric.ts';
 import { planFor, type View } from '../store.ts';
 
@@ -29,7 +28,8 @@ export const QUESTIONS = [
 
 const list = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 
-export function answer(id: string, tasks: Task[], criteria: Criterion[]): Answer {
+export function answer(id: string, team: Team, people: Person[], tasks: Task[], criteria: Criterion[]): Answer {
+  const person = (who: string) => personIn(people, who);
   const f = forecast(team, tasks);
   const report = contributionReport(team, tasks);
   switch (id) {
@@ -46,7 +46,7 @@ export function answer(id: string, tasks: Task[], criteria: Criterion[]): Answer
       };
     }
     case 'move': {
-      const plan = planFor(tasks);
+      const plan = planFor(team, tasks);
       if (plan.suggestions.length === 0) return { text: `Nothing. Balance is ${f.balance} of 100, and no single move would make it noticeably better.`, about: [], go: { view: 'guard', label: 'See the jars' } };
       const s = plan.suggestions[0];
       return {

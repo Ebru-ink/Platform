@@ -1,0 +1,206 @@
+import type { Models } from 'appwrite';
+import { HEX, onInk, type InkName } from '../brand/palette.ts';
+import type { Criterion } from '../engine/rubric.ts';
+import type { Evidence, EvidenceKind, Member, Task, TaskStatus, Team } from '../engine/types.ts';
+import type { Person } from '../app/people.ts';
+
+/** Rows as the backend writes them (the same columns as Backend/schema/ebru.json). */
+export interface ProjectRow extends Models.Row {
+  name: string;
+  course: string;
+  starts: string;
+  deadline: string;
+  weekend: number[];
+  timezone: string;
+  language: 'en' | 'ar';
+  kalem: boolean;
+  archived: boolean;
+  createdBy: string;
+}
+
+export interface MemberRow extends Models.Row {
+  project: string;
+  userId: string;
+  name: string;
+  first: string;
+  ink: InkName;
+  skills: string[];
+  capacity: number;
+  active: boolean;
+}
+
+export interface TaskRow extends Models.Row {
+  project: string;
+  title: string;
+  notes: string;
+  stage: string;
+  skills: string[];
+  status: TaskStatus;
+  points: number;
+  pointsBy: 'team' | 'kalem';
+  owners: string[];
+  shares: number[];
+  starts: string;
+  due: string;
+  doneAt: string | null;
+  progress: number;
+  locked: boolean;
+  dependsOn: string[];
+  reviewer: string;
+  accepted: boolean;
+  sortKey: number;
+  version: number;
+  createdBy: string;
+  removed: boolean;
+}
+
+export interface EvidenceRow extends Models.Row {
+  project: string;
+  task: string;
+  kind: EvidenceKind;
+  title: string;
+  note: string;
+  url: string;
+  file: string;
+  source: string;
+  author: string;
+  at: string;
+  relevance: number | null;
+  judgedBy: string;
+  concrete: number | null;
+  removed: boolean;
+}
+
+export interface DecisionRow extends Models.Row {
+  project: string;
+  body: string;
+  madeOn: string;
+  madeBy: string;
+  source: string;
+  tasks: string[];
+  removed: boolean;
+}
+
+export interface RubricRow extends Models.Row {
+  project: string;
+  name: string;
+  criteria: string;
+  sample: boolean;
+  active: boolean;
+}
+
+export interface MoveRow extends Models.Row {
+  project: string;
+  kind: 'move' | 'split' | 'owner' | 'due' | 'checkin' | 'proof';
+  task: string;
+  payload: string;
+  reasons: string;
+  basis: string;
+  source: 'fairguard' | 'kalem';
+  status: 'open' | 'applied' | 'dismissed' | 'stale';
+}
+
+export interface BriefRow extends Models.Row {
+  project: string;
+  day: string;
+  language: 'en' | 'ar';
+  body: string;
+  hash: string;
+}
+
+export interface MovePayload {
+  from?: string;
+  to?: string;
+  share?: number;
+  due?: string;
+  message?: string;
+}
+
+/** What unjudged proof counts for until Kalem has read it (the backend uses the same number). */
+export const UNJUDGED_RELEVANCE = 0.5;
+
+/** Today's date in a time zone, YYYY-MM-DD. */
+export function todayIn(zone: string, now = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
+
+/** The engines' view of the project: its active members, today where the team lives. */
+export function toTeam(p: ProjectRow, members: MemberRow[]): Team {
+  const active = members.filter((m) => m.active);
+  return {
+    id: p.$id,
+    name: p.name,
+    project: p.course || p.name,
+    members: active.map(
+      (m): Member => ({ id: m.$id, name: m.name, first: m.first, role: '', skills: m.skills as Member['skills'], capacity: m.capacity, color: HEX[m.ink], tint: HEX.bone }),
+    ),
+    today: todayIn(p.timezone),
+    deadline: p.deadline,
+    weekend: p.weekend ?? [5, 6],
+  };
+}
+
+/** The engines' view of the board: removed work and proof left out, owners who left dropped. */
+export function toTasks(rows: TaskRow[], evidence: EvidenceRow[], members: MemberRow[]): Task[] {
+  const active = new Set(members.filter((m) => m.active).map((m) => m.$id));
+  const proof = new Map<string, Evidence[]>();
+  for (const e of evidence) {
+    if (e.removed) continue;
+    const list = proof.get(e.task) ?? [];
+    list.push({ id: e.$id, kind: e.kind, title: e.title, source: e.source || 'Link', author: e.author, at: e.at.slice(0, 10), relevance: e.relevance ?? UNJUDGED_RELEVANCE });
+    proof.set(e.task, list);
+  }
+  return rows
+    .filter((t) => !t.removed)
+    .sort((a, b) => a.sortKey - b.sortKey)
+    .map(
+      (t): Task => ({
+        id: t.$id,
+        title: t.title,
+        epic: t.stage || '',
+        skills: t.skills as Task['skills'],
+        status: t.status,
+        points: t.points,
+        assignees: t.owners.map((member, i) => ({ member, share: t.shares[i] ?? 0 })).filter((a) => active.has(a.member)),
+        due: t.due,
+        start: t.starts || undefined,
+        completedAt: t.doneAt?.slice(0, 10),
+        progress: t.progress,
+        evidence: proof.get(t.$id) ?? [],
+        execution: { reviewedBy: t.reviewer || undefined, accepted: t.accepted },
+        locked: t.locked,
+        dependsOn: t.dependsOn,
+        description: t.notes || undefined,
+      }),
+    );
+}
+
+const CAMEOS = 12;
+
+/** A paper collage of nobody in particular, the same one for a member every time. */
+function cameo(id: string): string {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `./ebru/show/cameo-${(h % CAMEOS) + 1}.webp`;
+}
+
+/** The people of the project as the interface draws them. */
+export function toPeople(members: MemberRow[]): Person[] {
+  return members
+    .filter((m) => m.active)
+    .map((m) => ({ id: m.$id, name: m.name, first: m.first, role: '', ink: m.ink, hex: HEX[m.ink], text: onInk(m.ink), portrait: cameo(m.$id) }));
+}
+
+/** The rubric's criteria. */
+export function toCriteria(row: RubricRow | null): Criterion[] {
+  if (!row) return [];
+  try {
+    return JSON.parse(row.criteria) as Criterion[];
+  } catch {
+    return [];
+  }
+}
