@@ -13,7 +13,7 @@ import { EVIDENCE_LABEL, evidenceConfidence, PENDING_THRESHOLD, proveTask } from
 import { applySuggestion, forecast, planOwners, planRebalance, type Suggestion } from '../engine/fairguard.ts';
 import { SAMPLE_RUBRIC, type Criterion } from '../engine/rubric.ts';
 import type { Evidence, EvidenceKind, Task, Team } from '../engine/types.ts';
-import { applyLang, startingLang, translate, type Key, type Lang } from '../i18n/index.ts';
+import { applyLang, translate, type Key, type Lang } from '../i18n/index.ts';
 import { demoPeople, personIn, type Person } from './people.ts';
 
 export type View = 'home' | 'board' | 'proof' | 'rubric' | 'guard' | 'report';
@@ -152,12 +152,11 @@ const patch = (tasks: Task[], id: string, f: (t: Task) => Task) => tasks.map((t)
 /** The tasks as they would be if one of them went to somebody else. */
 export const handOver = (tasks: Task[], id: string, member: string) => patch(tasks, id, (t) => ({ ...t, assignees: [{ member, share: 1 }] }));
 
-const startLang = startingLang();
-applyLang(startLang);
-
+// The sample board (and the presentations' copies of it) is written in English, so the store starts in English and
+// leaves the page's direction alone. The real app picks the person's language as it starts (src/live/main.tsx).
 export const useApp = create<State & Actions>((set, get) => ({
   ...demo(),
-  lang: startLang,
+  lang: 'en',
   go: (view) => set({ view, open: null }),
   openTask: (open) => set({ open }),
   setKalem: (kalem) => set({ kalem }),

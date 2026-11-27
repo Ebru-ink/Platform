@@ -26,10 +26,11 @@ export function startingLang(): Lang {
   return navigator.language.toLowerCase().startsWith('ar') ? 'ar' : 'en';
 }
 
-/** Sets the page's language and direction, and remembers the choice on this device. */
-export function applyLang(lang: Lang): void {
+/** Sets the page's language and direction, and remembers the choice on this device unless told not to. */
+export function applyLang(lang: Lang, remember = true): void {
   document.documentElement.lang = lang;
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  if (!remember) return;
   try {
     localStorage.setItem(STORE, lang);
   } catch {

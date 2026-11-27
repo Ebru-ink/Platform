@@ -24,9 +24,11 @@ export function Root() {
   const lang = useApp((s) => s.lang);
   const setLang = useApp((s) => s.setLang);
 
+  // The sample board is written in English, so it is always shown left to right; the person's choice stays saved.
+  const sample = embedded || route.name === 'demo';
   useEffect(() => {
-    applyLang(lang);
-  }, [lang]);
+    applyLang(sample ? 'en' : lang, !sample);
+  }, [lang, sample]);
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute());
