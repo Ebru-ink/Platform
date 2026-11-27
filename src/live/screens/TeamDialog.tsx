@@ -128,9 +128,7 @@ export function TeamDialog({ project, userId, onClose }: { project: string; user
           <p>
             <b>{t('team.requestTitle')}</b>
           </p>
-          <button type="button" className="lv-button lv-outline" disabled={busy !== ''} onClick={() => void run('request', () => projects.requestInvite({ email, project }), t('team.requested', { email })).then(() => setAskAdmins(false))}>
-            {t('team.request')}
-          </button>
+          <p>{t('team.notOnEbru')}</p>
         </div>
       )}
 

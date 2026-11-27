@@ -50,7 +50,7 @@ export class ProjectService {
 
   /**
    * Invites a teammate by email. Appwrite emails them a link to /join. While ebru is invite-only, someone without an
-   * account cannot be invited this way (Appwrite refuses with invite_only); ask the admins instead with requestInvite.
+   * account cannot be invited this way (Appwrite refuses with invite_only): the ebru team invites new people.
    */
   async invite(project: string, email: string, name?: string): Promise<void> {
     try {
@@ -69,21 +69,10 @@ export class ProjectService {
     }
   }
 
-  requestInvite(input: { email: string; name?: string; project?: string; note?: string }) {
-    return gateway.call<{ $id: string }>(FUNCTIONS.projects, 'POST', '/requests', input);
-  }
-
-  openRequests() {
-    return gateway.call<{ requests: { $id: string; email: string; name: string; project: string; note: string; at: string }[] }>(FUNCTIONS.projects, 'GET', '/admin/requests');
-  }
-
   adminInvite(input: { email: string; name?: string; project?: string; request?: string }) {
     return gateway.call<{ invited: boolean; newAccount: boolean }>(FUNCTIONS.projects, 'POST', '/admin/invites', input);
   }
 
-  decline(request: string) {
-    return gateway.call<unknown>(FUNCTIONS.projects, 'POST', `/admin/requests/${request}/decline`);
-  }
 }
 
 export interface TaskInput {
@@ -95,7 +84,7 @@ export interface TaskInput {
   skills?: string[];
   status?: TaskStatus;
   points?: number;
-  pointsBy?: 'team' | 'kalem';
+  pointsBy?: 'team' | 'kalem' | 'pending';
   owners?: { member: string; share?: number }[];
   starts?: string;
   due?: string;
@@ -213,7 +202,17 @@ export class KalemService {
   }
 
   estimate(project: string, title: string, notes: string, lang: string) {
-    return gateway.call<{ points: number; factors: { label: string; value: number }[]; why: string }>(FUNCTIONS.kalem, 'POST', '/estimate', { project, title, notes, lang });
+    return gateway.call<{
+      points: number;
+      difficulty: number;
+      hoursLow: number;
+      hoursHigh: number;
+      confidence: 'low' | 'medium' | 'high';
+      skills: string[];
+      factors: { label: string; value: number }[];
+      split: string | null;
+      why: string;
+    }>(FUNCTIONS.kalem, 'POST', '/estimate', { project, title, notes, lang });
   }
 
   log(project: string, lang: string) {

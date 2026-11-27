@@ -36,6 +36,39 @@ function Seen({ seen }: { seen: NonNullable<Evidence['seen']> }) {
   );
 }
 
+/** Kalem's estimate of a task in a real project: how hard (apart from how long), the hours it means, and why. */
+function Estimate({ task }: { task: Task }) {
+  const t = useT();
+  const e = task.estimate;
+  if (!e) return null;
+  if (e === 'estimating') {
+    return (
+      <p className="estimate" data-waiting role="status">
+        <i aria-hidden="true" /> {t('effort.estimating')}
+      </p>
+    );
+  }
+  if (e === 'failed') return <p className="estimate fine">{t('effort.failed')}</p>;
+  const level = Math.min(5, Math.max(1, e.difficulty)) as 1 | 2 | 3 | 4 | 5;
+  return (
+    <div className="estimate" dir="auto">
+      <p className="estimate-head">
+        <span className="estimate-dots" aria-hidden="true">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <i key={n} data-on={n <= level || undefined} />
+          ))}
+        </span>
+        <b>{t(`effort.level${level}`)}</b>
+        <span>{t('effort.difficulty', { n: level })}</span>
+      </p>
+      {e.hours[1] > 0 && <p>{t('effort.hours', { low: round1(e.hours[0]), high: round1(e.hours[1]) })}</p>}
+      {e.why && <p>{e.why}</p>}
+      {e.split && <p data-split>{t('effort.split', { how: e.split })}</p>}
+      <small>{t(`effort.sure.${e.confidence}`)}</small>
+    </div>
+  );
+}
+
 function Roll({ value, digits }: { value: number; digits: number }) {
   const ref = useRef<HTMLSpanElement>(null);
   const shown = useRef({ v: value });
@@ -269,7 +302,8 @@ function Sheet({ task }: { task: Task }) {
 
       <section>
         <h3>Difficulty</h3>
-        {task.difficulty ? (
+        <Estimate task={task} />
+        {task.difficulty?.length ? (
           <ul className="factors">
             {task.difficulty.map((d) => (
               <li key={d.label}>
@@ -278,7 +312,7 @@ function Sheet({ task }: { task: Task }) {
               </li>
             ))}
           </ul>
-        ) : (
+        ) : task.estimate ? null : (
           <p className="fine">Estimated from the title, the skills and similar tasks in the past.</p>
         )}
         <div className="correct">

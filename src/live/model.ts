@@ -37,7 +37,10 @@ export interface TaskRow extends Models.Row {
   skills: string[];
   status: TaskStatus;
   points: number;
-  pointsBy: 'team' | 'kalem';
+  /** pending: made without points, and the effort function is estimating it. */
+  pointsBy: 'team' | 'kalem' | 'pending';
+  /** Kalem's estimate as JSON (Backend kalem.Effort). */
+  effort?: string | null;
   owners: string[];
   shares: number[];
   starts: string;
@@ -181,6 +184,7 @@ export function toTasks(rows: TaskRow[], evidence: EvidenceRow[], members: Membe
         skills: t.skills as Task['skills'],
         status: t.status,
         points: t.points,
+        ...estimateOf(t),
         assignees: t.owners.map((member, i) => ({ member, share: t.shares[i] ?? 0 })).filter((a) => active.has(a.member)),
         due: t.due,
         start: t.starts || undefined,
@@ -193,6 +197,28 @@ export function toTasks(rows: TaskRow[], evidence: EvidenceRow[], members: Membe
         description: t.notes || undefined,
       }),
     );
+}
+
+/** How long the effort function may take before the app stops saying Kalem is estimating. */
+const ESTIMATE_WAIT_MS = 3 * 60_000;
+
+/** Kalem's estimate of a task, from the effort column; or that it is still coming, or did not come. */
+function estimateOf(t: TaskRow): Pick<Task, 'estimate' | 'difficulty'> {
+  if (t.pointsBy === 'pending') {
+    const age = Date.now() - Date.parse(t.$createdAt);
+    return { estimate: age < ESTIMATE_WAIT_MS ? 'estimating' : 'failed' };
+  }
+  if (!t.effort) return {};
+  try {
+    const e = JSON.parse(t.effort) as { difficulty?: number; hours?: [number, number]; confidence?: string; why?: string; split?: string | null; factors?: { label: string; value: number }[] };
+    const confidence = e.confidence === 'low' || e.confidence === 'high' ? e.confidence : 'medium';
+    return {
+      estimate: { difficulty: Math.min(5, Math.max(1, Math.round(e.difficulty ?? 3))), hours: e.hours ?? [0, 0], confidence, why: e.why ?? '', split: e.split ?? undefined },
+      difficulty: (e.factors ?? []).slice(0, 3).map((f) => ({ label: f.label, value: f.value })),
+    };
+  } catch {
+    return {};
+  }
 }
 
 const CAMEOS = 12;

@@ -116,12 +116,13 @@ export async function googleButton(parent: HTMLElement, lang: 'en' | 'ar', onTok
   parent.replaceChildren();
   id.renderButton(parent, {
     type: 'standard',
-    theme: 'outline',
+    theme: 'filled_black',
     size: 'large',
     text: 'continue_with',
     shape: 'pill',
     logo_alignment: 'left',
-    width: Math.min(360, Math.max(220, Math.round(parent.clientWidth || 320))),
+    // As wide as the form under it, inside the 48 px pill welcome.css draws around it; Google draws at most 400 px.
+    width: Math.min(400, Math.max(200, Math.floor(parent.clientWidth || 320) - 8)),
     locale: lang,
   });
   return {

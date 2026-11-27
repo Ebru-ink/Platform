@@ -1,26 +1,15 @@
-/* The screens around the board: sign-in, projects, the team, settings and invitations. Ink on bone, like the site. */
-.lv-welcome,
+/* The screens around the board: projects, the team, settings and invitations. Ink on bone, like the site. The board
+   keeps the page itself still (app.css), so each of these screens scrolls on its own. Sign-in is in welcome.css. */
 .lv-page {
-  min-height: 100svh;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0 var(--gutter) 80px;
   background: var(--bone);
   color: var(--ink);
 }
 
-.lv-welcome {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(320px, 440px);
-  grid-template-areas:
-    'bar bar'
-    'hello signin'
-    'hello demo';
-  column-gap: clamp(32px, 6vw, 120px);
-  row-gap: 20px;
-  align-content: start;
-}
-
 .lv-bar {
-  grid-area: bar;
   display: flex;
   align-items: center;
   gap: 18px;
@@ -60,26 +49,6 @@
   color: #c2361c;
 }
 
-.lv-hello {
-  grid-area: hello;
-  align-self: center;
-  padding-block: 40px;
-}
-
-.lv-hello h1 {
-  font: 700 clamp(44px, 6.4vw, 104px) / 0.95 var(--display);
-  letter-spacing: -0.02em;
-  max-width: 9em;
-}
-
-.lv-hello p {
-  margin-top: 28px;
-  max-width: 30em;
-  font-size: clamp(17px, 1.4vw, 21px);
-  line-height: 1.5;
-  color: rgb(8 8 13 / 72%);
-}
-
 .lv-card {
   display: flex;
   flex-direction: column;
@@ -92,52 +61,6 @@
 
 .lv-card h2 {
   font: 650 24px/1.2 var(--display);
-}
-
-.lv-signin {
-  grid-area: signin;
-}
-
-.lv-demo {
-  grid-area: demo;
-  background: var(--ink);
-  color: var(--bone);
-}
-
-.lv-demo p {
-  color: var(--bone-2);
-  line-height: 1.5;
-}
-
-.lv-google {
-  display: grid;
-  place-items: center;
-  min-height: 52px;
-}
-
-.lv-google-button {
-  min-height: 44px;
-}
-
-.lv-google[data-state='unavailable'] .lv-google-button,
-.lv-google[data-state='busy'] .lv-google-button {
-  display: none;
-}
-
-.lv-or {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  color: rgb(8 8 13 / 50%);
-}
-
-.lv-or::before,
-.lv-or::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: rgb(8 8 13 / 14%);
 }
 
 .lv-form {
@@ -546,19 +469,6 @@
 }
 
 @media (max-width: 860px) {
-  .lv-welcome {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'bar'
-      'hello'
-      'signin'
-      'demo';
-  }
-
-  .lv-hello {
-    padding-block: 10px;
-  }
-
   .lv-inline {
     flex-direction: column;
     align-items: stretch;

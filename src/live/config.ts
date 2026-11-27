@@ -31,3 +31,10 @@ export const GOOGLE_CLIENT_ID =
 
 /** A project has at most this many people (the backend refuses more). */
 export const MAX_MEMBERS = 8;
+
+/**
+ * Whether anyone may make an account. While false, ebru is invite-only: the ebru team invites people from the admin
+ * page, and Appwrite's users limit (Auth → Security) stops anyone else from signing up. To open ebru, lift that limit
+ * and build with VITE_EBRU_OPEN=true; the app then stops saying it is invite-only.
+ */
+export const OPEN = env.VITE_EBRU_OPEN === 'true';

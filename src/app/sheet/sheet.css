@@ -505,3 +505,67 @@
     opacity: 0.3;
   }
 }
+
+/* Kalem's estimate of a task (real projects): difficulty as five dots, the hours, why, how sure. */
+.estimate {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgb(8 8 13 / 5%);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.estimate small {
+  color: rgb(8 8 13 / 55%);
+}
+
+.estimate p[data-split] {
+  font-weight: 600;
+}
+
+.estimate-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 2px;
+}
+
+.estimate-head span:last-child {
+  margin-inline-start: auto;
+  color: rgb(8 8 13 / 55%);
+}
+
+.estimate-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.estimate-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(8 8 13 / 14%);
+}
+
+.estimate-dots i[data-on] {
+  background: var(--verm);
+}
+
+.estimate[data-waiting] {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: rgb(8 8 13 / 60%);
+}
+
+.estimate[data-waiting] i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--verm);
+  animation: proof-seen-pulse 1s ease-in-out infinite;
+}

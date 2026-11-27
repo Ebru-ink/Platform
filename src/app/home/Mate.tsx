@@ -31,7 +31,7 @@ export function Mate({ id, ratio, was, index, paper, chosen, onChoose }: Props) 
     <li className="mate" data-member={id} data-full={ratio > 1} data-trying={changed} style={{ '--c': p.hex } as React.CSSProperties}>
       <button type="button" aria-pressed={chosen} aria-label={`${p.name}, ${percent} percent on the hardest day. Show the tasks.`} onClick={() => onChoose(id)}>
         <span className="mate-ring">
-          <Ring id={id} ratio={drawn ? ratio : 0} paper={paper} />
+          <Ring person={p} ratio={drawn ? ratio : 0} paper={paper} />
           <i className="mate-drip" aria-hidden="true" />
         </span>
         <span className="mate-text">

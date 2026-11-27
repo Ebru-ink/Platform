@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Flower } from '../../brand/Mark.tsx';
 import { useT } from '../../app/store.ts';
 import type { Key } from '../../i18n/index.ts';
@@ -6,44 +6,28 @@ import type { User } from '../auth.ts';
 import { ApiError } from '../errors.ts';
 import { projects } from '../services.ts';
 
-type Request = Awaited<ReturnType<typeof projects.openRequests>>['requests'][number];
-
-/** ebru's admins invite people while ebru is invite-only, and answer the requests teammates send. */
+/** While ebru is invite-only, every invitation comes from here: only ebru's admins (the team that builds it) send them. */
 export function Admin({ user }: { user: User }) {
   const t = useT();
-  const [requests, setRequests] = useState<Request[] | null>(null);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
-  const [busy, setBusy] = useState('');
+  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; tone: 'good' | 'bad' } | null>(null);
   const admin = user.labels?.includes('admin');
 
-  const load = () =>
-    projects
-      .openRequests()
-      .then((r) => setRequests(r.requests))
-      .catch((e) => {
-        setRequests([]);
-        setMessage({ text: ApiError.from(e).message, tone: 'bad' });
-      });
-
-  useEffect(() => {
-    if (admin) void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [admin]);
-
-  const run = async (what: string, job: () => Promise<unknown>, done: string) => {
-    setBusy(what);
+  const invite = async () => {
+    setBusy(true);
     setMessage(null);
     try {
-      await job();
-      setMessage({ text: done, tone: 'good' });
-      await load();
+      await projects.adminInvite({ email, name: name || undefined });
+      setMessage({ text: t('admin.invited', { email }), tone: 'good' });
+      setEmail('');
+      setName('');
     } catch (e) {
       const err = ApiError.from(e);
       setMessage({ text: err.key ? t(err.key as Key) : err.message, tone: 'bad' });
     }
-    setBusy('');
+    setBusy(false);
   };
 
   return (
@@ -67,10 +51,7 @@ export function Admin({ user }: { user: User }) {
             className="lv-card lv-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void run('invite', () => projects.adminInvite({ email, name: name || undefined }), t('admin.invited', { email })).then(() => {
-                setEmail('');
-                setName('');
-              });
+              void invite();
             }}
           >
             <h2>{t('admin.inviteTitle')}</h2>
@@ -84,8 +65,8 @@ export function Admin({ user }: { user: User }) {
                 <input dir="auto" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
               </label>
             </div>
-            <button type="submit" className="lv-button" disabled={busy !== '' || !/\S+@\S+\.\S+/.test(email)} aria-busy={busy === 'invite'}>
-              {t('admin.invite')}
+            <button type="submit" className="lv-button" disabled={busy || !/\S+@\S+\.\S+/.test(email)} aria-busy={busy}>
+              {busy ? <span className="lv-spin" aria-hidden="true" /> : t('admin.invite')}
             </button>
           </form>
           {message && (
@@ -93,33 +74,6 @@ export function Admin({ user }: { user: User }) {
               {message.text}
             </p>
           )}
-          <section className="lv-card">
-            <h2>{t('admin.requests')}</h2>
-            {requests === null ? (
-              <span className="lv-spin" aria-hidden="true" />
-            ) : requests.length === 0 ? (
-              <p className="lv-quiet">{t('admin.none')}</p>
-            ) : (
-              <ul className="lv-members">
-                {requests.map((r) => (
-                  <li key={r.$id}>
-                    <span>
-                      <b>{r.name || r.email}</b> <em dir="ltr">{r.email}</em>
-                      {r.note && <small>{r.note}</small>}
-                    </span>
-                    <span className="lv-member-act">
-                      <button type="button" className="lv-button" disabled={busy !== ''} onClick={() => void run(r.$id, () => projects.adminInvite({ email: r.email, name: r.name || undefined, project: r.project || undefined, request: r.$id }), t('admin.invited', { email: r.email }))}>
-                        {t('admin.accept')}
-                      </button>
-                      <button type="button" className="lv-link lv-danger" disabled={busy !== ''} onClick={() => void run(r.$id, () => projects.decline(r.$id), t('live.moveDismissed'))}>
-                        {t('admin.decline')}
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
         </>
       )}
     </main>

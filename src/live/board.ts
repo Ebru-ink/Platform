@@ -259,18 +259,22 @@ export class LiveBoard implements BoardBackend {
     void this.change(id, { points, pointsBy: 'team' }, this.update(id, { points }));
   }
 
+  /**
+   * A new task. Its points are not chosen here: the task starts pending and the effort function writes Kalem's
+   * estimate on it (Realtime brings it in); `points` only holds the place until then.
+   */
   addTask(title: string, member: string | null, points: number, due?: string): string {
     const temp = `new-${Date.now()}`;
     const p = this.rows.project;
     const row = {
-      $id: temp, project: p.$id, title, notes: '', stage: '', skills: [], status: 'todo', points, pointsBy: 'team',
+      $id: temp, $createdAt: new Date().toISOString(), project: p.$id, title, notes: '', stage: '', skills: [], status: 'todo', points, pointsBy: 'pending',
       owners: member ? [member] : [], shares: member ? [1] : [], starts: '', due: due ?? p.deadline, doneAt: null, progress: 0,
       locked: false, dependsOn: [], reviewer: '', accepted: false, sortKey: Date.now(), version: 1, createdBy: this.me()?.$id ?? '', removed: false,
     } as unknown as TaskRow;
     this.rows = { ...this.rows, tasks: [...this.rows.tasks, row] };
     this.push();
     board
-      .createTask({ project: p.$id, title, points, due: due ?? p.deadline, owners: member ? [{ member }] : [] })
+      .createTask({ project: p.$id, title, due: due ?? p.deadline, owners: member ? [{ member }] : [] })
       .then((created) => {
         this.rows = { ...this.rows, tasks: [...this.rows.tasks.filter((t) => t.$id !== temp && t.$id !== created.$id), created] };
         this.push();
