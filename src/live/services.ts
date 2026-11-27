@@ -1,6 +1,6 @@
 import { ID, Permission, Role } from 'appwrite';
 import { storage, teams } from './client.ts';
-import { APPWRITE, FUNCTIONS, INVITE_URL } from './config.ts';
+import { APPWRITE, FUNCTIONS } from './config.ts';
 import { ApiError } from './errors.ts';
 import { gateway } from './gateway.ts';
 import type { BriefRow, DecisionRow, EvidenceRow, MemberRow, MoveRow, MovePayload, ProjectRow, RubricRow, TaskRow } from './model.ts';
@@ -49,15 +49,11 @@ export class ProjectService {
   }
 
   /**
-   * Invites a teammate by email. Appwrite emails them a link to /join. While ebru is invite-only, someone without an
-   * account cannot be invited this way (Appwrite refuses with invite_only): the ebru team invites new people.
+   * Invites a teammate by email, for anyone in the project. The server makes their account if they have none (nobody
+   * can sign up alone), adds them to the project at once, and emails them a sign-in link.
    */
-  async invite(project: string, email: string, name?: string): Promise<void> {
-    try {
-      await teams.createMembership({ teamId: project, roles: [], email: email.trim(), name, url: `${INVITE_URL}/join` });
-    } catch (e) {
-      throw ApiError.from(e);
-    }
+  invite(project: string, email: string, name?: string) {
+    return gateway.call<{ invited: boolean; already?: boolean; newAccount?: boolean }>(FUNCTIONS.projects, 'POST', `/projects/${project}/invites`, { email: email.trim(), name });
   }
 
   /** The team's memberships: who joined, who was invited, who owns the project. */

@@ -40,7 +40,6 @@ export function TeamDialog({ project, userId, onClose }: { project: string; user
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
-  const [askAdmins, setAskAdmins] = useState(false);
   const owner = live?.owner ?? false;
   const me = team.members.find((m) => m.id === live?.me);
   const myInk = people.find((p) => p.id === live?.me)?.ink ?? 'blue';
@@ -66,8 +65,7 @@ export function TeamDialog({ project, userId, onClose }: { project: string; user
       await load();
     } catch (e) {
       const err = ApiError.from(e);
-      if (what === 'invite' && (err.code === 'invite_only' || err.code === 'user_count_exceeded')) setAskAdmins(true);
-      else setProblem(err.key ? t(err.key as Key) : err.message);
+      setProblem(err.key ? t(err.key as Key) : err.message);
     }
     setBusy('');
   };
@@ -110,8 +108,7 @@ export function TeamDialog({ project, userId, onClose }: { project: string; user
         className="lv-form lv-inline"
         onSubmit={(e) => {
           e.preventDefault();
-          setAskAdmins(false);
-          void run('invite', () => projects.invite(project, email), t('team.sent', { email }));
+          void run('invite', () => projects.invite(project, email), t('team.sent', { email })).then(() => setEmail(''));
         }}
       >
         <label>
@@ -123,14 +120,6 @@ export function TeamDialog({ project, userId, onClose }: { project: string; user
         </button>
       </form>
       <p className="lv-quiet">{full ? t('team.full', { n: MAX_MEMBERS }) : t('team.inviteHint')}</p>
-      {askAdmins && (
-        <div className="lv-note-box">
-          <p>
-            <b>{t('team.requestTitle')}</b>
-          </p>
-          <p>{t('team.notOnEbru')}</p>
-        </div>
-      )}
 
       <form
         className="lv-form lv-me"
