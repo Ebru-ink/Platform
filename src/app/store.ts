@@ -9,11 +9,11 @@
 import { useCallback } from 'react';
 import { create } from 'zustand';
 import { tasks as seed, team as atlas } from '../data/atlas.ts';
-import { EVIDENCE_LABEL, evidenceConfidence, PENDING_THRESHOLD, proveTask } from '../engine/fairproof.ts';
+import { proveTask } from '../engine/fairproof.ts';
 import { applySuggestion, forecast, planOwners, planRebalance, type Suggestion } from '../engine/fairguard.ts';
 import { SAMPLE_RUBRIC, type Criterion } from '../engine/rubric.ts';
 import type { Evidence, EvidenceKind, Task, Team } from '../engine/types.ts';
-import { applyLang, translate, type Key, type Lang } from '../i18n/index.ts';
+import { applyLang, formatList, translate, type Key, type Lang } from '../i18n/index.ts';
 import { demoPeople, personIn, type Person } from './people.ts';
 
 export type View = 'home' | 'board' | 'proof' | 'rubric' | 'guard' | 'report';
@@ -38,25 +38,48 @@ export interface LiveInfo {
   kalemOn: boolean;
   archived: boolean;
   language: Lang;
+  starts: string;
+  deadline: string;
+  weekend: number[];
+  timezone: string;
 }
 
-/** The actions of a real project. Each shows its change at once, and puts it back if the server says no. */
+/** What can be changed of a task's words and date. */
+export interface TaskEdit {
+  title?: string;
+  notes?: string;
+  due?: string;
+}
+
+/**
+ * The actions of a real project. Each waits for the server and changes the board only with its answer; the ones that
+ * return a promise reject with the server's reason, for the screen to show where the person is looking.
+ */
 export interface BoardBackend {
-  start(id: string): void;
-  putBack(id: string): void;
+  start(id: string): Promise<void>;
+  putBack(id: string): Promise<void>;
+  claim(id: string): Promise<void>;
   progress(id: string, value: number): void;
-  deliver(id: string): boolean;
-  give(id: string, member: string): void;
-  findOwners(): void;
-  addFile(id: string, file: File): void;
-  addLink(id: string, url: string): void;
-  removeEvidence(id: string, evidenceId: string): void;
-  review(id: string, accept: boolean): void;
+  deliver(id: string): Promise<boolean>;
+  reopen(id: string): Promise<void>;
+  give(id: string, member: string | null): Promise<void>;
+  /** Gives every task nobody has, that this person may give, to somebody with the skills and the room; how many. */
+  findOwners(): Promise<number>;
+  editTask(id: string, edit: TaskEdit): Promise<void>;
+  removeTask(id: string): Promise<void>;
+  addFile(id: string, file: File, onProgress?: (percent: number) => void): Promise<void>;
+  addLink(id: string, url: string): Promise<void>;
+  removeEvidence(id: string, evidenceId: string): Promise<void>;
+  review(id: string, accept: boolean, note?: string): Promise<void>;
   setPoints(id: string, points: number): void;
-  addTask(title: string, member: string | null, points: number, due?: string): string;
-  approve(s: Suggestion): void;
+  addTask(title: string, member: string | null, points: number, due?: string, notes?: string): Promise<string>;
+  approve(s: Suggestion): Promise<void>;
   undoLast(): void;
-  setRubric(name: string, criteria: Criterion[], sample?: boolean): void;
+  setRubric(name: string, criteria: Criterion[], sample?: boolean): Promise<void>;
+  addDecision(text: string): Promise<void>;
+  explain(e: unknown): string;
+  /** Where an uploaded piece of proof opens (the team may read it). */
+  fileUrl(id: string): string;
 }
 
 interface State {
@@ -66,7 +89,13 @@ interface State {
   tasks: Task[];
   /** Task whose sheet is open. */
   open: string | null;
+  /** The part of the open task to show first: handing it in, or checking it. */
+  openPart: 'hand' | 'check' | null;
   kalem: boolean;
+  /** The tab Kalem's panel opens on, when something asked for one (the empty board's "paste your notes"). */
+  kalemTab: 'ask' | 'today' | 'meeting' | 'log' | null;
+  /** The board opens with its new-task composer ready (from the first steps). */
+  composing: boolean;
   /** Person the proof and report views talk about. */
   member: string;
   rubric: { name: string; criteria: Criterion[]; sample: boolean };
@@ -80,6 +109,8 @@ interface State {
   lang: Lang;
   live: LiveInfo | null;
   backend: BoardBackend | null;
+  /** Tasks whose change is on its way to the server: they show that they are saving. */
+  saving: Record<string, true>;
 }
 
 interface Actions {
@@ -87,28 +118,38 @@ interface Actions {
   openTask: (id: string | null) => void;
   setKalem: (on: boolean) => void;
   setMember: (id: string) => void;
-  start: (id: string) => void;
-  putBack: (id: string) => void;
+  setSaving: (id: string, on: boolean) => void;
+  start: (id: string) => Promise<void>;
+  putBack: (id: string) => Promise<void>;
+  /** Takes a task nobody owns. */
+  claim: (id: string) => Promise<void>;
   progress: (id: string, value: number) => void;
-  /** Returns false, and says why, when there is too little proof. */
-  deliver: (id: string) => boolean;
-  /** Hands a task to one person; can be undone from the note. */
-  give: (id: string, member: string) => void;
-  /** Finds somebody for every open task that belongs to nobody. */
-  findOwners: () => void;
+  /** Hands the work in; rejects with the reason when the proof is missing. */
+  deliver: (id: string) => Promise<boolean>;
+  reopen: (id: string) => Promise<void>;
+  /** Hands a task to one person (or to nobody); can be undone from the note in the sample. */
+  give: (id: string, member: string | null) => Promise<void>;
+  /** Finds somebody for every open task that belongs to nobody; resolves with how many got somebody. */
+  findOwners: () => Promise<number>;
+  editTask: (id: string, edit: TaskEdit) => Promise<void>;
+  removeTask: (id: string) => Promise<void>;
   addEvidence: (id: string, e: Omit<Evidence, 'id' | 'author' | 'at'> & { author?: string }) => void;
-  /** A file as proof: uploaded in a real project, read by its name in the sample. */
-  addFile: (id: string, file: File) => void;
+  /** A file as proof: uploaded in a real project (with its progress), read by its name in the sample. */
+  addFile: (id: string, file: File, onProgress?: (percent: number) => void) => Promise<void>;
   /** A link as proof. */
-  addLink: (id: string, url: string) => void;
-  removeEvidence: (id: string, evidenceId: string) => void;
+  addLink: (id: string, url: string) => Promise<void>;
+  removeEvidence: (id: string, evidenceId: string) => Promise<void>;
   review: (id: string, by: string | null) => void;
   accept: (id: string, on: boolean) => void;
+  /** A teammate's check of handed-in work: accept it, or send it back with what to change. */
+  check: (id: string, accept: boolean, note?: string) => Promise<void>;
   setPoints: (id: string, points: number) => void;
-  addTask: (title: string, member: string | null, points: number, due?: string) => string;
-  approve: (s: Suggestion) => void;
+  addTask: (title: string, member: string | null, points: number, due?: string, notes?: string) => Promise<string>;
+  /** A move a person said yes to; in a real project it resolves once the server made it. */
+  approve: (s: Suggestion) => Promise<void>;
   undoLast: () => void;
-  setRubric: (name: string, criteria: Criterion[], sample?: boolean) => void;
+  setRubric: (name: string, criteria: Criterion[], sample?: boolean) => Promise<void>;
+  addDecision: (text: string) => Promise<void>;
   say: (text: string, tone?: Note['tone'], undo?: () => void) => void;
   clearNote: () => void;
   setTouring: (on: boolean) => void;
@@ -128,7 +169,10 @@ const demo = (): Omit<State, 'lang'> => ({
   people: demoPeople,
   tasks: seed,
   open: null,
+  openPart: null,
   kalem: false,
+  kalemTab: null,
+  composing: false,
   member: 'omar',
   rubric: SAMPLE_RUBRIC,
   approved: [],
@@ -137,6 +181,7 @@ const demo = (): Omit<State, 'lang'> => ({
   fresh: null,
   live: null,
   backend: null,
+  saving: {},
 });
 
 let serial = 100;
@@ -158,31 +203,44 @@ export const useApp = create<State & Actions>((set, get) => ({
   ...demo(),
   lang: 'en',
   go: (view) => set({ view, open: null }),
-  openTask: (open) => set({ open }),
+  openTask: (open) => set({ open, openPart: null }),
   setKalem: (kalem) => set({ kalem }),
   setMember: (member) => set({ member }),
-  start: (id) => {
+  setSaving: (id, on) => {
+    const saving = { ...get().saving };
+    if (on) saving[id] = true;
+    else delete saving[id];
+    set({ saving });
+  },
+  start: async (id) => {
     const b = get().backend;
     if (b) return b.start(id);
     set({ tasks: patch(get().tasks, id, (t) => ({ ...t, status: 'doing', progress: t.progress ?? 0.1 })) });
   },
-  putBack: (id) => {
+  putBack: async (id) => {
     const b = get().backend;
     if (b) return b.putBack(id);
     set({ tasks: patch(get().tasks, id, (t) => ({ ...t, status: 'todo', progress: undefined })) });
+  },
+  claim: async (id) => {
+    const b = get().backend;
+    if (b) return b.claim(id);
+    // The sample has nobody signed in: the person the rooms talk about takes it.
+    const { member, team, lang } = get();
+    set({ tasks: handOver(get().tasks, id, member) });
+    get().say(translate(lang, 'demo.taken', { name: team.members.find((m) => m.id === member)?.first ?? '' }), 'good');
   },
   progress: (id, value) => {
     const b = get().backend;
     if (b) return b.progress(id, value);
     set({ tasks: patch(get().tasks, id, (t) => ({ ...t, progress: Math.max(0, Math.min(1, value)), status: value >= 0.95 ? 'review' : 'doing' })) });
   },
-  deliver: (id) => {
+  deliver: async (id) => {
     const { tasks, say, backend, team } = get();
     if (backend) return backend.deliver(id);
     const task = tasks.find((t) => t.id === id)!;
-    const confidence = evidenceConfidence(task);
-    if (confidence < PENDING_THRESHOLD) {
-      say(`Not yet. “${task.title}” has ${task.evidence.length ? 'too little proof' : 'no proof'}.`, 'warn');
+    if (task.evidence.length === 0) {
+      say(translate(get().lang, 'hand.needProof'), 'warn');
       return false;
     }
     set({
@@ -190,31 +248,52 @@ export const useApp = create<State & Actions>((set, get) => ({
       fresh: { id, at: Date.now() },
     });
     const after = proveTask(get().tasks.find((t) => t.id === id)!);
-    say(`${after.verified.toFixed(1)} points proven. It is in the picture.`, 'good');
+    say(translate(get().lang, 'demo.proven', { n: after.verified.toFixed(1) }), 'good');
     return true;
   },
-  give: (id, member) => {
+  reopen: async (id) => {
+    const b = get().backend;
+    if (b) return b.reopen(id);
+    set({ tasks: patch(get().tasks, id, (t) => ({ ...t, status: 'doing', completedAt: undefined, execution: {} })) });
+  },
+  give: async (id, member) => {
     const b = get().backend;
     if (b) return b.give(id, member);
     const { team } = get();
     const before = get().tasks;
+    if (!member) {
+      set({ tasks: patch(before, id, (t) => ({ ...t, assignees: [] })) });
+      return;
+    }
     const after = handOver(before, id, member);
     const who = team.members.find((m) => m.id === member)!;
     const balance = (tasks: Task[]) => forecast(team, tasks).balance;
     set({ tasks: after });
-    get().say(`${who.first} has it now. Balance ${balance(before)} to ${balance(after)}.`, 'plain', () => set({ tasks: before }));
+    get().say(translate(get().lang, 'own.given', { name: who.first, a: balance(before), b: balance(after) }), 'plain', () => set({ tasks: before }));
   },
-  findOwners: () => {
+  editTask: async (id, edit) => {
+    const b = get().backend;
+    if (b) return b.editTask(id, edit);
+    set({ tasks: patch(get().tasks, id, (t) => ({ ...t, title: edit.title ?? t.title, description: edit.notes ?? t.description, due: edit.due ?? t.due })) });
+  },
+  removeTask: async (id) => {
+    const b = get().backend;
+    if (b) return b.removeTask(id);
+    set({ tasks: get().tasks.filter((t) => t.id !== id), open: get().open === id ? null : get().open });
+  },
+  findOwners: async () => {
     const b = get().backend;
     if (b) return b.findOwners();
-    const { team } = get();
+    const { team, lang } = get();
     const before = get().tasks;
     const { ideas, tasks } = planOwners(team, before);
-    if (!ideas.length) return;
+    if (!ideas.length) return 0;
     const name = (id: string) => team.members.find((m) => m.id === id)!.first;
-    const who = ideas.map((i) => `${i.taskTitle} to ${name(i.member)}`);
+    const who = ideas.map((i) => translate(lang, 'home.foundTo', { task: i.taskTitle, name: name(i.member) }));
     set({ tasks });
-    get().say(`${who.slice(0, 2).join(', ')}${who.length > 2 ? ` and ${who.length - 2} more` : ''}. Everybody has the skills and the room.`, 'good', () => set({ tasks: before }));
+    const list = formatList(lang, who.slice(0, 2));
+    get().say(who.length > 2 ? translate(lang, 'home.foundMore', { list, n: who.length - 2 }) : translate(lang, 'home.found', { list }), 'good', () => set({ tasks: before }));
+    return ideas.length;
   },
   addEvidence: (id, e) => {
     const { team } = get();
@@ -226,26 +305,26 @@ export const useApp = create<State & Actions>((set, get) => ({
     const after = get().tasks.find((t) => t.id === id)!;
     if (before?.pending && !proveTask(after).pending) {
       set({ fresh: { id, at: Date.now() } });
-      get().say('That claim is proven now.', 'good');
+      get().say(translate(get().lang, 'demo.provenNow'), 'good');
     }
   },
-  addFile: (id, file) => {
+  addFile: async (id, file, onProgress) => {
     const b = get().backend;
-    if (b) return b.addFile(id, file);
+    if (b) return b.addFile(id, file, onProgress);
     const task = get().tasks.find((t) => t.id === id)!;
-    const c = classify(file.name, task);
+    const c = classify(file.name, task, get().lang);
     get().addEvidence(id, { kind: c.kind, title: c.title, source: c.source, relevance: c.relevance });
     get().say(c.why);
   },
-  addLink: (id, url) => {
+  addLink: async (id, url) => {
     const b = get().backend;
     if (b) return b.addLink(id, url);
     const task = get().tasks.find((t) => t.id === id)!;
-    const c = classify(url, task);
+    const c = classify(url, task, get().lang);
     get().addEvidence(id, { kind: c.kind, title: c.title, source: c.source, relevance: c.relevance });
     get().say(c.why);
   },
-  removeEvidence: (id, evidenceId) => {
+  removeEvidence: async (id, evidenceId) => {
     const b = get().backend;
     if (b) return b.removeEvidence(id, evidenceId);
     set({ tasks: patch(get().tasks, id, (t) => ({ ...t, evidence: t.evidence.filter((e) => e.id !== evidenceId) })) });
@@ -253,30 +332,39 @@ export const useApp = create<State & Actions>((set, get) => ({
   review: (id, by) => set({ tasks: patch(get().tasks, id, (t) => ({ ...t, execution: { ...t.execution, reviewedBy: by ?? undefined } })) }),
   accept: (id, on) => {
     const b = get().backend;
-    if (b) return b.review(id, on);
+    if (b) return void b.review(id, on).catch((e) => get().say(b.explain(e), 'warn'));
     set({ tasks: patch(get().tasks, id, (t) => ({ ...t, execution: { ...t.execution, accepted: on } })) });
+  },
+  check: async (id, accept, note) => {
+    const b = get().backend;
+    if (b) return b.review(id, accept, note);
+    set({
+      tasks: patch(get().tasks, id, (t) =>
+        accept ? { ...t, execution: { ...t.execution, accepted: true, reviewedBy: 'team' } } : { ...t, status: 'doing', completedAt: undefined, reviewNote: note, execution: {} },
+      ),
+    });
   },
   setPoints: (id, points) => {
     const b = get().backend;
     if (b) return b.setPoints(id, points);
     const old = get().tasks.find((t) => t.id === id)!.points;
     set({ tasks: patch(get().tasks, id, (t) => ({ ...t, points })) });
-    get().say(`Difficulty corrected by the team: ${old} to ${points}.`);
+    get().say(translate(get().lang, 'demo.resized', { a: old, b: points }));
   },
-  addTask: (title, member, points, due) => {
+  addTask: async (title, member, points, due, notes) => {
     const b = get().backend;
-    if (b) return b.addTask(title, member, points, due);
+    if (b) return b.addTask(title, member, points, due, notes);
     serial += 1;
     const id = `ATL-${serial}`;
     const task: Task = {
-      id, title, epic: 'Team', skills: [], status: 'todo', points,
+      id, title, epic: 'Team', skills: [], status: 'todo', points: points || 3,
       assignees: member ? [{ member, share: 1 }] : [],
-      due: due ?? get().team.deadline, evidence: [], execution: {},
+      due: due ?? get().team.deadline, evidence: [], execution: {}, description: notes || undefined,
     };
     set({ tasks: [task, ...get().tasks] });
     return id;
   },
-  approve: (suggestion) => {
+  approve: async (suggestion) => {
     const b = get().backend;
     if (b) return b.approve(suggestion);
     const before = get().tasks;
@@ -289,10 +377,14 @@ export const useApp = create<State & Actions>((set, get) => ({
     const last = approved[approved.length - 1];
     if (last) set({ tasks: last.before, approved: approved.slice(0, -1) });
   },
-  setRubric: (name, criteria, sample = false) => {
+  setRubric: async (name, criteria, sample = false) => {
     const b = get().backend;
     if (b) return b.setRubric(name, criteria, sample);
     set({ rubric: { name, criteria, sample } });
+  },
+  addDecision: async (text) => {
+    const b = get().backend;
+    if (b) return b.addDecision(text);
   },
   say: (text, tone = 'plain', undo) => {
     notes += 1;
@@ -347,7 +439,7 @@ export function useT(): (key: Key, vars?: Record<string, string | number>) => st
 export const planFor = (team: Team, tasks: Task[]) => planRebalance(team, tasks);
 
 /** What a file or link proves, from its name alone. The reason is always shown with the number. */
-export function classify(name: string, task: Task): { kind: EvidenceKind; title: string; source: string; relevance: number; why: string } {
+export function classify(name: string, task: Task, lang: Lang = 'en'): { kind: EvidenceKind; title: string; source: string; relevance: number; why: string } {
   const low = name.toLowerCase();
   let kind: EvidenceKind = 'file';
   let source = 'Upload';
@@ -363,8 +455,9 @@ export function classify(name: string, task: Task): { kind: EvidenceKind; title:
   const hits = [...words(name)].filter((w) => wanted.has(w) || [...wanted].some((x) => x.length > 4 && (x.startsWith(w) || w.startsWith(x))));
   const relevance = Math.min(0.95, 0.62 + hits.length * 0.12);
   const short = name.replace(/^https?:\/\/(www\.)?/, '').slice(0, 64);
+  const label = translate(lang, `kind.${kind}` as Key);
   return {
     kind, source, relevance, title: short,
-    why: hits.length ? `${EVIDENCE_LABEL[kind]}. Its name mentions ${hits.slice(0, 2).join(' and ')}.` : `${EVIDENCE_LABEL[kind]}. Its name does not mention this task.`,
+    why: hits.length ? translate(lang, 'proofWhy.mentions', { kind: label, words: formatList(lang, hits.slice(0, 2)) }) : translate(lang, 'proofWhy.none', { kind: label }),
   };
 }

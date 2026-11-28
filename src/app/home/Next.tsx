@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { forecast } from '../../engine/fairguard.ts';
 import type { Task } from '../../engine/types.ts';
-import { handOver, useApp, usePeople, usePerson, useTeam } from '../store.ts';
+import { formatList } from '../../i18n/index.ts';
+import { rightsOf } from '../rights.ts';
+import { handOver, useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
 import { dayOf, shortTitle, stateOf, weekOf } from './week.ts';
 
-/** Who does a task, and what everybody would carry if somebody else did. */
+/** Who does a task, and what everybody would carry if somebody else did. Only people who may give it away can. */
 function Owner({ task }: { task: Task }) {
-  const { tasks, give } = useApp();
+  const { tasks, give, say, live, backend, lang } = useApp();
+  const t = useT();
   const team = useTeam();
   const people = usePeople();
   const person = usePerson();
   const box = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const owners = task.assignees.map((a) => person(a.member)).filter((p) => p !== undefined);
+  const steers = rightsOf(task, live).steers;
   const loads = useMemo(
     () => (open ? people.map((p) => weekOf(team, people, handOver(tasks, task.id, p.id)).loads.find((l) => l.id === p.id)?.ratio ?? 0) : []),
     [open, team, people, tasks, task.id],
@@ -35,18 +40,41 @@ function Owner({ task }: { task: Task }) {
     };
   }, [open]);
 
-  const names = owners.map((p) => p.first).join(' and ');
+  const choose = async (member: string) => {
+    setOpen(false);
+    // The sample says what happened itself, with its own undo.
+    if (!live) return void give(task.id, member);
+    const before = forecast(team, tasks).balance;
+    try {
+      await give(task.id, member);
+      const after = forecast(team, useApp.getState().tasks).balance;
+      say(t('own.given', { name: person(member)?.first ?? '', a: before, b: after }), 'good');
+    } catch (e) {
+      say(backend ? backend.explain(e) : t('error.generic'), 'warn');
+    }
+  };
+
+  const names = formatList(lang, owners.map((p) => p.first));
+  const faces = owners.length ? owners.map((p) => <img key={p.id} src={p.portrait} alt="" width={190} height={252} style={{ '--c': p.hex } as React.CSSProperties} />) : <i>?</i>;
+  if (!steers)
+    return (
+      <div className="own">
+        <span className="own-now" data-static="true" title={owners.length ? names : t('task.nobody')}>
+          {faces}
+        </span>
+      </div>
+    );
   return (
     <div className="own" ref={box}>
-      <button type="button" className="own-now" aria-expanded={open} aria-haspopup="listbox" aria-label={owners.length ? `${names} does it. Give it to somebody else.` : 'Nobody does it yet. Give it to somebody.'} onClick={() => setOpen(!open)}>
-        {owners.length ? owners.map((p) => <img key={p.id} src={p.portrait} alt="" width={190} height={252} style={{ '--c': p.hex } as React.CSSProperties} />) : <i>?</i>}
+      <button type="button" className="own-now" aria-expanded={open} aria-haspopup="listbox" aria-label={owners.length ? t('own.is', { names }) : t('own.none')} onClick={() => setOpen(!open)}>
+        {faces}
         <svg viewBox="0 0 12 8" aria-hidden="true">
           <path d="M1.500 1.500L6 6l4.500-4.500" />
         </svg>
       </button>
       {open && (
-        <ul className="own-list" role="listbox" aria-label={`Who does ${shortTitle(task)}?`}>
-          <li className="own-ask">Who does it?</li>
+        <ul className="own-list" role="listbox" aria-label={t('own.list', { title: shortTitle(task) })}>
+          <li className="own-ask">{t('own.ask')}</li>
           {people.map((p, i) => {
             const mine = owners.some((o) => o.id === p.id);
             return (
@@ -57,13 +85,13 @@ function Owner({ task }: { task: Task }) {
                   aria-selected={mine}
                   data-full={loads[i] > 1}
                   onClick={() => {
-                    setOpen(false);
-                    if (!mine || owners.length > 1) give(task.id, p.id);
+                    if (!mine || owners.length > 1) void choose(p.id);
+                    else setOpen(false);
                   }}
                 >
                   <img src={p.portrait} alt="" width={190} height={252} style={{ '--c': p.hex } as React.CSSProperties} />
                   <b>{p.first}</b>
-                  <span>{mine && owners.length === 1 ? 'has it now' : `then at ${Math.round(loads[i] * 100)}%`}</span>
+                  <span>{mine && owners.length === 1 ? t('own.has') : t('own.then', { n: Math.round(loads[i] * 100) })}</span>
                 </button>
               </li>
             );
@@ -74,14 +102,17 @@ function Owner({ task }: { task: Task }) {
   );
 }
 
-/** One line of work: when, what, how far, and who. */
+/** One line of work: when, what, how far, and who. It shows that it is saving while the server has a change. */
 export function NextRow({ task, onOpen }: { task: Task; onOpen: (id: string) => void }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const saving = useApp((s) => s.saving[task.id] === true);
   return (
-    <li className="next-row">
+    <li className="next-row" data-saving={saving || undefined} aria-busy={saving || undefined}>
       <button type="button" className="next-open" onClick={() => onOpen(task.id)}>
-        <b>{dayOf(task)}</b>
-        <span>{shortTitle(task)}</span>
-        <small data-state={task.status}>{stateOf(task)}</small>
+        <b>{dayOf(lang, task)}</b>
+        <span dir="auto">{shortTitle(task)}</span>
+        <small data-state={task.status}>{stateOf(t, task)}</small>
       </button>
       <Owner task={task} />
     </li>

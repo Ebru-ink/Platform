@@ -1,9 +1,9 @@
 import type { Suggestion } from '../engine/fairguard.ts';
-import { evidenceConfidence, PENDING_THRESHOLD } from '../engine/fairproof.ts';
 import { planOwners } from '../engine/fairguard.ts';
 import type { Criterion } from '../engine/rubric.ts';
 import { translate, type Key, type Lang } from '../i18n/index.ts';
-import { classify, useApp, type BoardBackend, type LiveInfo } from '../app/store.ts';
+import { rightsOf } from '../app/rights.ts';
+import { classify, useApp, type BoardBackend, type LiveInfo, type TaskEdit } from '../app/store.ts';
 import { ApiError } from './errors.ts';
 import { toCriteria, toPeople, toTasks, toTeam, type MemberRow, type TaskRow } from './model.ts';
 import { board, projects, type TaskInput } from './services.ts';
@@ -13,12 +13,12 @@ import { APPWRITE } from './config.ts';
 
 /**
  * A real project on the board. It loads the rows, keeps them live through Realtime, and carries out the board's
- * actions: each change shows at once, goes to the server, and is put back (with the server's reason) if refused.
+ * actions. Every action waits for the server: the task being saved shows that it is saving (the store's `saving`), and
+ * the board changes only with what the server answered, so nothing appears twice and nothing claims success early.
  */
 export class LiveBoard implements BoardBackend {
   private rows!: Rows;
   private stopFollowing: (() => void) | null = null;
-  private progressTimers = new Map<string, number>();
   private history: { task: string; owners: string[]; shares: number[] }[] = [];
 
   constructor(
@@ -42,7 +42,6 @@ export class LiveBoard implements BoardBackend {
   close(): void {
     this.stopFollowing?.();
     this.stopFollowing = null;
-    for (const t of this.progressTimers.values()) window.clearTimeout(t);
   }
 
   private me(): MemberRow | undefined {
@@ -51,7 +50,10 @@ export class LiveBoard implements BoardBackend {
 
   private info(me: MemberRow, owner: boolean): LiveInfo {
     const p = this.rows.project;
-    return { project: p.$id, name: p.name, course: p.course, me: me.$id, userId: this.userId, owner, kalemOn: p.kalem, archived: p.archived, language: p.language };
+    return {
+      project: p.$id, name: p.name, course: p.course, me: me.$id, userId: this.userId, owner, kalemOn: p.kalem, archived: p.archived, language: p.language,
+      starts: p.starts, deadline: p.deadline, weekend: p.weekend ?? [5, 6], timezone: p.timezone,
+    };
   }
 
   private derive() {
@@ -104,39 +106,40 @@ export class LiveBoard implements BoardBackend {
     useApp.getState().say(text, tone);
   }
 
-  /** Explains a refusal: Appwrite's own errors by key, the backend's by its own sentence. */
-  private fail(e: unknown): void {
+  /** A refusal in words: Appwrite's own errors by key, the backend's by its own sentence. */
+  explain(e: unknown): string {
     const err = ApiError.from(e);
     const fields = Object.values(err.fields).filter((v) => !/^\d+(\.\d+)?$/.test(v));
-    const text = err.key ? this.t(err.key as Key) : fields.length && err.code === 'invalid' ? `${err.message} ${fields[0]}` : err.message;
-    this.say(text, 'warn');
+    if (err.key) return this.t(err.key as Key);
+    return fields.length && err.code === 'invalid' ? `${err.message} ${fields[0]}` : err.message;
   }
 
   private task(id: string): TaskRow | undefined {
     return this.rows.tasks.find((t) => t.$id === id);
   }
 
-  /** Shows a task change at once, sends it, and settles on what the server answers. */
-  private async change(id: string, local: Partial<TaskRow>, send: (row: TaskRow) => Promise<TaskRow>, done?: string): Promise<void> {
+  private keep(row: TaskRow): void {
+    this.rows = { ...this.rows, tasks: [...this.rows.tasks.filter((t) => t.$id !== row.$id), row] };
+    this.push();
+  }
+
+  /**
+   * Sends a change of one task and settles on the server's answer. While it is on its way the task shows that it is
+   * saving; nothing moves on the board until the server says yes. A refusal throws, for the caller to explain where
+   * the person is looking; a task someone changed a moment ago is read again first.
+   */
+  private async send(id: string, call: (row: TaskRow) => Promise<TaskRow>): Promise<void> {
     const before = this.task(id);
     if (!before) return;
-    this.rows = { ...this.rows, tasks: this.rows.tasks.map((t) => (t.$id === id ? { ...t, ...local } : t)) };
-    this.push();
+    useApp.getState().setSaving(id, true);
     try {
-      const after = await send(before);
-      this.rows = { ...this.rows, tasks: this.rows.tasks.map((t) => (t.$id === id ? after : t)) };
-      this.push();
-      if (done) this.say(done, 'good');
+      this.keep(await call(before));
     } catch (e) {
       const err = ApiError.from(e);
-      if (err.code === 'changed') {
-        await this.refresh(id);
-        this.say(this.t('live.changed'), 'warn');
-        return;
-      }
-      this.rows = { ...this.rows, tasks: this.rows.tasks.map((t) => (t.$id === id ? before : t)) };
-      this.push();
-      this.fail(err);
+      if (err.code === 'changed') await this.refresh(id);
+      throw err;
+    } finally {
+      useApp.getState().setSaving(id, false);
     }
   }
 
@@ -154,186 +157,181 @@ export class LiveBoard implements BoardBackend {
     return (row: TaskRow) => board.updateTask(id, { ...input, version: row.version });
   }
 
-  start(id: string): void {
-    const t = this.task(id);
-    void this.change(id, { status: 'doing', progress: Math.max(t?.progress ?? 0, 0.1) }, this.update(id, { status: 'doing', progress: Math.max(t?.progress ?? 0, 0.1) }));
+  /** Runs an action that has no one place to answer (a drag): its refusal becomes a note. */
+  private quietly(job: Promise<void>): void {
+    job.catch((e) => {
+      const err = ApiError.from(e);
+      this.say(err.code === 'changed' ? this.t('live.changed') : this.explain(err), 'warn');
+    });
   }
 
-  putBack(id: string): void {
-    void this.change(id, { status: 'todo', progress: 0 }, this.update(id, { status: 'todo', progress: 0 }));
+  start(id: string): Promise<void> {
+    return this.send(id, this.update(id, { status: 'doing' }));
   }
 
-  /** The slider moves freely; the server hears the value it settles on. */
+  putBack(id: string): Promise<void> {
+    return this.send(id, this.update(id, { status: 'todo', progress: 0 }));
+  }
+
+  /** Takes a task nobody owns: it becomes the caller's. */
+  claim(id: string): Promise<void> {
+    const me = this.me()?.$id;
+    if (!me) return Promise.resolve();
+    return this.send(id, this.update(id, { owners: [{ member: me, share: 1 }] }));
+  }
+
   progress(id: string, value: number): void {
-    const v = Math.max(0, Math.min(1, value));
-    const status = v >= 0.95 ? 'review' : 'doing';
-    this.rows = { ...this.rows, tasks: this.rows.tasks.map((t) => (t.$id === id ? { ...t, progress: v, status } : t)) };
-    this.push();
-    window.clearTimeout(this.progressTimers.get(id));
-    this.progressTimers.set(
-      id,
-      window.setTimeout(() => {
-        this.progressTimers.delete(id);
-        void this.change(id, {}, this.update(id, { progress: v, status }));
-      }, 700),
-    );
+    this.quietly(this.send(id, this.update(id, { progress: Math.max(0, Math.min(1, value)) })));
   }
 
-  deliver(id: string): boolean {
-    const task = useApp.getState().tasks.find((t) => t.id === id);
-    if (!task) return false;
-    if (evidenceConfidence(task) < PENDING_THRESHOLD) {
-      this.say(this.t('live.notYet', { title: task.title }), 'warn');
-      return false;
-    }
-    void this.change(id, { status: 'done', progress: 1, doneAt: new Date().toISOString() }, (row) => board.deliver(id, row.version), this.t('live.delivered'));
+  /** Hands the work in. The server checks the proof; its refusal comes back as words for the person. */
+  async deliver(id: string): Promise<boolean> {
+    await this.send(id, (row) => board.deliver(id, row.version));
     useApp.setState({ fresh: { id, at: Date.now() } });
     return true;
   }
 
-  give(id: string, member: string): void {
+  reopen(id: string): Promise<void> {
+    return this.send(id, (row) => board.reopen(id, row.version));
+  }
+
+  async give(id: string, member: string | null): Promise<void> {
     const t = this.task(id);
     if (!t) return;
+    await this.send(id, this.update(id, { owners: member ? [{ member, share: 1 }] : [] }));
     this.history.push({ task: id, owners: t.owners, shares: t.shares });
-    const name = this.rows.members.find((m) => m.$id === member)?.first ?? '';
-    void this.change(id, { owners: [member], shares: [1] }, this.update(id, { owners: [{ member, share: 1 }] }), this.t('live.gave', { name }));
   }
 
-  findOwners(): void {
-    const { team, tasks } = useApp.getState();
-    const { ideas } = planOwners(team, tasks);
-    for (const idea of ideas) this.give(idea.taskId, idea.member);
+  /** One task after the other, only the ones this person may give away; the first refusal stops it. */
+  async findOwners(): Promise<number> {
+    const { team, tasks, live } = useApp.getState();
+    if (!live) return 0;
+    // Tasks this person may not give away stay out of the plan, as if they were for later.
+    const plannable = tasks.map((t) => (t.assignees.length === 0 && !rightsOf(t, live).steers ? { ...t, status: 'backlog' as const } : t));
+    const { ideas } = planOwners(team, plannable);
+    let given = 0;
+    for (const idea of ideas) {
+      await this.give(idea.taskId, idea.member);
+      given += 1;
+    }
+    return given;
   }
 
-  addFile(id: string, file: File): void {
+  editTask(id: string, edit: TaskEdit): Promise<void> {
+    const input: TaskInput = {};
+    if (edit.title !== undefined) input.title = edit.title;
+    if (edit.notes !== undefined) input.notes = edit.notes;
+    if (edit.due !== undefined) input.due = edit.due;
+    return this.send(id, this.update(id, input));
+  }
+
+  async removeTask(id: string): Promise<void> {
+    const t = this.task(id);
+    if (!t) return;
+    useApp.getState().setSaving(id, true);
+    try {
+      await board.removeTask(id, t.version);
+      this.rows = { ...this.rows, tasks: this.rows.tasks.filter((x) => x.$id !== id) };
+      this.push();
+    } catch (e) {
+      const err = ApiError.from(e);
+      if (err.code === 'changed') await this.refresh(id);
+      throw err;
+    } finally {
+      useApp.getState().setSaving(id, false);
+    }
+  }
+
+  /** Uploads a file as proof, reporting how far it got; the proof appears once the server keeps it. */
+  async addFile(id: string, file: File, onProgress?: (percent: number) => void): Promise<void> {
     const task = useApp.getState().tasks.find((t) => t.id === id);
     if (!task) return;
     const c = classify(file.name, task);
-    this.say(this.t('live.uploading', { name: file.name }));
-    void (async () => {
-      try {
-        const fileId = await board.upload(file, this.userId);
-        const row = await board.addEvidence({ task: id, kind: c.kind, title: file.name.slice(0, 200), file: fileId, source: 'Upload' });
-        this.onChange({ table: 'evidence', row: row as unknown as Change['row'], deleted: false });
-        this.say(this.t('live.uploaded', { name: file.name }), 'good');
-      } catch (e) {
-        this.fail(e);
-      }
-    })();
+    const fileId = await board.upload(file, this.userId, onProgress);
+    const row = await board.addEvidence({ task: id, kind: c.kind, title: file.name.slice(0, 200), file: fileId, source: 'Upload' });
+    this.onChange({ table: 'evidence', row: row as unknown as Change['row'], deleted: false });
   }
 
-  addLink(id: string, url: string): void {
+  async addLink(id: string, url: string): Promise<void> {
     const task = useApp.getState().tasks.find((t) => t.id === id);
     if (!task) return;
     const href = /^https?:\/\//i.test(url) ? url : `https://${url}`;
     const c = classify(href, task);
-    void (async () => {
-      try {
-        const row = await board.addEvidence({ task: id, kind: c.kind, title: c.title, url: href, source: c.source });
-        this.onChange({ table: 'evidence', row: row as unknown as Change['row'], deleted: false });
-        this.say(this.t('live.linked'), 'good');
-      } catch (e) {
-        this.fail(e);
-      }
-    })();
+    const row = await board.addEvidence({ task: id, kind: c.kind, title: c.title, url: href, source: c.source });
+    this.onChange({ table: 'evidence', row: row as unknown as Change['row'], deleted: false });
   }
 
-  removeEvidence(_id: string, evidenceId: string): void {
-    const before = this.rows.evidence;
-    this.rows = { ...this.rows, evidence: before.filter((e) => e.$id !== evidenceId) };
+  async removeEvidence(_id: string, evidenceId: string): Promise<void> {
+    await board.removeEvidence(evidenceId);
+    this.rows = { ...this.rows, evidence: this.rows.evidence.filter((e) => e.$id !== evidenceId) };
     this.push();
-    board.removeEvidence(evidenceId).catch((e) => {
-      this.rows = { ...this.rows, evidence: before };
-      this.push();
-      this.fail(e);
-    });
   }
 
-  review(id: string, accept: boolean): void {
-    const me = this.me()?.$id ?? '';
-    const local: Partial<TaskRow> = accept ? { accepted: true, reviewer: me } : { accepted: false, reviewer: me, status: 'doing', doneAt: null };
-    void this.change(id, local, (row) => board.review(id, row.version, accept), this.t(accept ? 'live.reviewed' : 'live.sentBack'));
+  review(id: string, accept: boolean, note = ''): Promise<void> {
+    return this.send(id, (row) => board.review(id, row.version, accept, note));
   }
 
   setPoints(id: string, points: number): void {
-    void this.change(id, { points, pointsBy: 'team' }, this.update(id, { points }));
+    this.quietly(this.send(id, this.update(id, { points })));
   }
 
   /**
-   * A new task. Its points are not chosen here: the task starts pending and the effort function writes Kalem's
-   * estimate on it (Realtime brings it in); `points` only holds the place until then.
+   * A new task. Nothing is drawn until the server made it: then it appears once, and Realtime's copy of the same row
+   * only replaces it. Without points (0) Kalem estimates it (the effort function); points come only from a change Kalem
+   * prepared and the person confirmed.
    */
-  addTask(title: string, member: string | null, points: number, due?: string): string {
-    const temp = `new-${Date.now()}`;
+  async addTask(title: string, member: string | null, points: number, due?: string, notes?: string): Promise<string> {
     const p = this.rows.project;
-    const row = {
-      $id: temp, $createdAt: new Date().toISOString(), project: p.$id, title, notes: '', stage: '', skills: [], status: 'todo', points, pointsBy: 'pending',
-      owners: member ? [member] : [], shares: member ? [1] : [], starts: '', due: due ?? p.deadline, doneAt: null, progress: 0,
-      locked: false, dependsOn: [], reviewer: '', accepted: false, sortKey: Date.now(), version: 1, createdBy: this.me()?.$id ?? '', removed: false,
-    } as unknown as TaskRow;
-    this.rows = { ...this.rows, tasks: [...this.rows.tasks, row] };
-    this.push();
-    board
-      .createTask({ project: p.$id, title, due: due ?? p.deadline, owners: member ? [{ member }] : [] })
-      .then((created) => {
-        this.rows = { ...this.rows, tasks: [...this.rows.tasks.filter((t) => t.$id !== temp && t.$id !== created.$id), created] };
-        this.push();
-        const { open } = useApp.getState();
-        if (open === temp) useApp.setState({ open: created.$id });
-        this.say(this.t('live.added'), 'good');
-      })
-      .catch((e) => {
-        this.rows = { ...this.rows, tasks: this.rows.tasks.filter((t) => t.$id !== temp) };
-        this.push();
-        this.fail(e);
-      });
-    return temp;
+    const sized = points > 0 ? { points, pointsBy: 'kalem' as const } : {};
+    const created = await board.createTask({ project: p.$id, title, due: due ?? p.deadline, owners: member ? [{ member }] : [], notes: notes || undefined, ...sized });
+    this.keep(created);
+    return created.$id;
   }
 
-  approve(s: Suggestion): void {
+  async approve(s: Suggestion): Promise<void> {
     const t = this.task(s.taskId);
     if (!t) return;
-    this.history.push({ task: s.taskId, owners: t.owners, shares: t.shares });
     const owners = s.kind === 'move' ? [{ member: s.to, share: 1 }] : [{ member: s.from, share: 1 - s.share }, { member: s.to, share: s.share }];
-    void this.change(s.taskId, { owners: owners.map((o) => o.member), shares: owners.map((o) => o.share) }, this.update(s.taskId, { owners }));
+    await this.send(s.taskId, this.update(s.taskId, { owners }));
+    this.history.push({ task: s.taskId, owners: t.owners, shares: t.shares });
   }
 
   undoLast(): void {
     const last = this.history.pop();
     if (!last) return;
     const owners = last.owners.map((member, i) => ({ member, share: last.shares[i] ?? 0 }));
-    void this.change(last.task, { owners: last.owners, shares: last.shares }, this.update(last.task, { owners }));
+    this.quietly(this.send(last.task, this.update(last.task, { owners })));
   }
 
-  setRubric(name: string, criteria: Criterion[], sample = false): void {
-    projects
-      .setRubric(this.project, { name, sample, criteria: criteria.map((c) => ({ name: c.name, marks: c.marks, asks: c.asks })) })
-      .then((row) => {
-        this.onChange({ table: 'rubrics', row: row as unknown as Change['row'], deleted: false });
-        this.say(this.t('live.rubricSaved'), 'good');
-      })
-      .catch((e) => this.fail(e));
+  async setRubric(name: string, criteria: Criterion[], sample = false): Promise<void> {
+    const row = await projects.setRubric(this.project, { name, sample, criteria: criteria.map((c) => ({ name: c.name, marks: c.marks, asks: c.asks })) });
+    this.onChange({ table: 'rubrics', row: row as unknown as Change['row'], deleted: false });
+  }
+
+  async addDecision(text: string): Promise<void> {
+    const row = await board.addDecision(this.project, text);
+    this.onChange({ table: 'decisions', row: row as unknown as Change['row'], deleted: false });
   }
 
   /** Kalem's move cards. */
   async applyMove(id: string): Promise<void> {
-    try {
-      await board.applyMove(id);
-      this.rows = { ...this.rows, moves: this.rows.moves.filter((m) => m.$id !== id) };
-      this.push();
-      this.say(this.t('live.moveApplied'), 'good');
-    } catch (e) {
-      this.fail(e);
-    }
+    await board.applyMove(id);
+    this.rows = { ...this.rows, moves: this.rows.moves.filter((m) => m.$id !== id) };
+    this.push();
   }
 
   async dismissMove(id: string): Promise<void> {
-    try {
-      await board.dismissMove(id);
-      this.rows = { ...this.rows, moves: this.rows.moves.filter((m) => m.$id !== id) };
-      this.push();
-    } catch (e) {
-      this.fail(e);
-    }
+    await board.dismissMove(id);
+    this.rows = { ...this.rows, moves: this.rows.moves.filter((m) => m.$id !== id) };
+    this.push();
+  }
+
+  /** The current version of a task, for an action prepared elsewhere (Kalem's cards). */
+  version(id: string): number | undefined {
+    return this.task(id)?.version;
+  }
+
+  fileUrl(id: string): string {
+    return board.fileUrl(id);
   }
 }

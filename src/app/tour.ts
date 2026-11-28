@@ -2,6 +2,7 @@
  * The guided tour: a hand does what a person would do. It uses the real interface and the real
  * state, so it is also the backup when a live demonstration has to be skipped.
  */
+import { translate, type Key } from '../i18n/index.ts';
 import { gsap, reducedMotion } from './motion.ts';
 import { classify, useApp } from './store.ts';
 
@@ -47,6 +48,11 @@ class Tour {
   say(text: string) {
     this.hand.say = text;
     this.show();
+  }
+
+  /** A line of the tour in the open language. */
+  words(key: Key): string {
+    return translate(useApp.getState().lang, key);
   }
 
   away(on: boolean) {
@@ -130,16 +136,15 @@ class Tour {
   }
 }
 
-const boxOf = (sel: string) => find(sel)!.getBoundingClientRect();
 
 const STEPS: Step[] = [
   async (t) => {
-    t.say('One ring for each person. Omar’s is more than full.');
+    t.say(t.words('tour.rings'));
     await t.press('.mate[data-member="omar"] button', 0.24, 0.5);
     await t.wait(2.2);
   },
   async (t) => {
-    t.say('One decision. Come close, and see the week that follows.');
+    t.say(t.words('tour.decide'));
     const card = await t.over('[data-tour="decide"]', 0.2, 0.84);
     card?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
     await t.wait(2.8);
@@ -149,21 +154,14 @@ const STEPS: Step[] = [
     await t.wait(1.4);
   },
   async (t) => {
-    t.say('Work starts on paper. Pull a slip into the water.');
-    await t.drag('[data-tour="slip"]', () => {
-      const b = boxOf('.bath');
-      return [b.left + b.width * 0.24, b.top + b.height * 0.8];
-    });
-    await t.wait(1.2);
+    t.say(t.words('tour.board'));
+    await t.press('.kb-col[data-col="todo"] .kb-act');
+    await t.wait(1.6);
   },
   async (t) => {
-    t.say('A drop fills as the work grows. Try to finish one too early.');
-    await t.drag('[data-tour="floater"]', () => centre(find('[data-tour="picture"]')!));
-    await t.wait(1.8);
-  },
-  async (t) => {
-    t.say('It needs proof. Open it and add some.');
+    t.say(t.words('tour.proof'));
     useApp.getState().openTask('ATL-36');
+    useApp.setState({ openPart: 'hand' });
     await t.wait(1.1);
     await t.over('[data-tour="dropzone"]');
     for (const name of ['https://github.com/team-atlas/app/pull/52-event-tickets-ui', 'event-tickets-screens.png', 'event-tickets-test-report.html']) {
@@ -179,7 +177,7 @@ const STEPS: Step[] = [
     await t.wait(1.8);
   },
   async (t) => {
-    t.say('Every piece stays visible. Read one.');
+    t.say(t.words('tour.read'));
     useApp.getState().go('proof');
     await t.wait(1.6);
     const bars = find('[data-tour="bars"] .pf-bar');
@@ -199,25 +197,25 @@ const STEPS: Step[] = [
     await t.wait(0.6);
   },
   async (t) => {
-    t.say('The rubric, laid on the work. The dark part has no evidence yet.');
+    t.say(t.words('tour.rubric'));
     useApp.getState().go('rubric');
     await t.wait(2.4);
     await t.press('.rb-hit:nth-of-type(4)');
     await t.wait(2);
   },
   async (t) => {
-    t.say('And the week ahead. Somebody is going under.');
+    t.say(t.words('tour.week'));
     useApp.getState().go('guard');
     await t.wait(3);
     await t.over('[data-tour="move"]');
     find('[data-tour="move"]')?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
     await t.wait(1.4);
-    t.say('One move. A person says yes.');
+    t.say(t.words('tour.yes'));
     await t.press('.gd-yes');
     await t.wait(3.4);
   },
   async (t) => {
-    t.say('Or just ask. Kalem has read the whole board.');
+    t.say(t.words('tour.ask'));
     await t.press('.rail-eye');
     await t.wait(2);
     await t.press('.kp-asks li:last-child button');
@@ -229,7 +227,7 @@ const STEPS: Step[] = [
     await t.wait(0.6);
   },
   async (t) => {
-    t.say('One page for one person, with the reasons on it.');
+    t.say(t.words('tour.page'));
     useApp.getState().setMember('nour');
     useApp.getState().go('report');
     await t.wait(4);

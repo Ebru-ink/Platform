@@ -2,12 +2,17 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { App } from '../app/App.tsx';
 import { embedded } from '../app/embed.ts';
 import { useApp } from '../app/store.ts';
+import { Progress } from '../app/ui.tsx';
 import { applyLang } from '../i18n/index.ts';
 import { auth, readLanding, type User } from './auth.ts';
+import { client } from './client.ts';
 import { ApiError } from './errors.ts';
-import { Admin } from './screens/Admin.tsx';
+import { AdminPage } from './screens/AdminPage.tsx';
+import { NewProject } from './screens/NewProject.tsx';
 import { ProjectScreen } from './screens/ProjectScreen.tsx';
 import { Projects } from './screens/Projects.tsx';
+import { Shell } from './screens/Shell.tsx';
+import { UserSettings } from './screens/UserSettings.tsx';
 import { Welcome } from './screens/Welcome.tsx';
 import { goTo, readRoute, type Route } from './routes.ts';
 import './screens/live.css';
@@ -16,11 +21,11 @@ import './screens/live.css';
 const Preview = import.meta.env.DEV ? lazy(() => import('./dev/Preview.tsx')) : null;
 const devCase = () => (Preview ? /^#\/dev\/([\w-]+)/.exec(location.hash)?.[1] : undefined);
 
-type Session = { state: 'loading' } | { state: 'out'; problem?: ApiError } | { state: 'in'; user: User };
+type Session = { state: 'loading' } | { state: 'out'; problem?: ApiError; invited?: boolean } | { state: 'in'; user: User };
 
 /**
- * The real app: sign-in, the person's projects, a project on the board, the invitations page. The sample board needs no
- * account. A board inside a slide (embedded) is always the sample.
+ * The real app: sign-in, the person's projects, a project on the board, the settings, the admins' page. The sample
+ * board needs no account. A board inside a slide (embedded) is always the sample.
  */
 export function Root() {
   const [route, setRoute] = useState<Route>(readRoute);
@@ -32,6 +37,8 @@ export function Root() {
   const sample = embedded || route.name === 'demo';
   useEffect(() => {
     applyLang(sample ? 'en' : lang, !sample);
+    // Appwrite writes its own emails (the sign-in code) in this language; ebru's Arabic template is kept as ar-eg.
+    client.setLocale(lang === 'ar' ? 'ar-eg' : 'en');
   }, [lang, sample]);
 
   useEffect(() => {
@@ -46,26 +53,31 @@ export function Root() {
       setSession({ state: 'in', user });
       const preferred = (user.prefs as { lang?: string }).lang;
       if (preferred === 'en' || preferred === 'ar') setLang(preferred);
-    } else setSession({ state: 'out' });
+    } else setSession((s) => ({ state: 'out', invited: s.state === 'out' ? s.invited : undefined }));
   }, [setLang]);
 
-  // A sign-in link, an invitation or the end of a Google redirect lands here first; the URL is cleaned at once, so a
-  // secret never stays in the address bar or the history.
+  // A sign-in link, an invitation email or the end of a Google sign-in lands here first; the URL is cleaned at once, so
+  // a secret never stays in the address bar or the history.
   useEffect(() => {
     if (embedded) return;
     const url = new URL(location.href);
     const landing = readLanding(url);
-    const invitedTo = landing?.kind === 'invite' ? landing.teamId : null;
-    if (url.search || url.pathname !== '/') history.replaceState(null, '', `/${invitedTo ? `#/p/${invitedTo}` : location.hash || '#/'}`);
-    if (invitedTo) setRoute({ name: 'project', id: invitedTo });
+    const invited = url.searchParams.has('invited');
+    if (url.search || url.pathname !== '/') history.replaceState(null, '', `/${location.hash || '#/'}`);
     const failed = landing?.kind === 'failed' ? new ApiError(401, 'sign_in_failed', landing.reason) : undefined;
     auth
       .land(landing)
-      .catch((e) => setSession({ state: 'out', problem: ApiError.from(e) }))
+      .catch((e) => setSession({ state: 'out', problem: ApiError.from(e), invited }))
       .then(() => refresh())
-      .then(() => failed && setSession((s) => (s.state === 'out' ? { state: 'out', problem: failed } : s)))
-      .catch(() => setSession({ state: 'out' }));
+      .then(() => setSession((s) => (s.state === 'out' ? { state: 'out', problem: failed ?? s.problem, invited } : s)))
+      .catch(() => setSession({ state: 'out', invited }));
   }, [refresh]);
+
+  const signOut = useCallback(async () => {
+    await auth.signOut();
+    setSession({ state: 'out' });
+    goTo({ name: 'projects' });
+  }, []);
 
   const dev = devCase();
   if (Preview && dev) {
@@ -78,25 +90,41 @@ export function Root() {
   if (embedded || route.name === 'demo') return <App />;
   if (session.state === 'loading') {
     return (
-      <div className="lv-loading" role="status">
-        <span className="lv-spin" aria-hidden="true" />
+      <div className="app-boot" role="status">
+        <Progress />
       </div>
     );
   }
-  if (session.state === 'out') return <Welcome problem={session.problem} onSignedIn={refresh} />;
+  if (session.state === 'out') return <Welcome problem={session.problem} invited={session.invited} onSignedIn={refresh} />;
 
   const user = session.user;
-  const signOut = async () => {
-    await auth.signOut();
-    setSession({ state: 'out' });
-    goTo({ name: 'projects' });
-  };
+  const out = () => void signOut();
   switch (route.name) {
     case 'project':
-      return <ProjectScreen key={route.id} project={route.id} user={user} />;
+      return <ProjectScreen key={route.id} project={route.id} page={route.page} user={user} onSignOut={out} />;
+    case 'new':
+      return (
+        <Shell user={user} place="projects" onSignOut={out}>
+          <NewProject />
+        </Shell>
+      );
+    case 'settings':
+      return (
+        <Shell user={user} place="settings" onSignOut={out}>
+          <UserSettings user={user} onChanged={refresh} />
+        </Shell>
+      );
     case 'admin':
-      return <Admin user={user} onSignOut={signOut} />;
+      return (
+        <Shell user={user} place="admin" onSignOut={out}>
+          <AdminPage user={user} />
+        </Shell>
+      );
     default:
-      return <Projects user={user} onSignOut={signOut} />;
+      return (
+        <Shell user={user} place="projects" onSignOut={out}>
+          <Projects />
+        </Shell>
+      );
   }
 }

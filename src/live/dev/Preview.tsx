@@ -1,19 +1,22 @@
 import { useEffect, useMemo } from 'react';
 import { App } from '../../app/App.tsx';
-import { ChromeContext, type Chrome } from '../../app/chrome.ts';
-import { useApp, type BoardBackend } from '../../app/store.ts';
+import { ChromeContext, type Chrome, type Page } from '../../app/chrome.ts';
+import { useApp, type BoardBackend, type LiveInfo } from '../../app/store.ts';
+import { demoPeople } from '../../app/people.ts';
 import { HEX } from '../../brand/palette.ts';
-import type { Team } from '../../engine/types.ts';
+import { tasks as sample, team as atlas } from '../../data/atlas.ts';
+import type { Task, Team } from '../../engine/types.ts';
 import type { User } from '../auth.ts';
 import type { ProjectRow } from '../model.ts';
-import { Admin } from '../screens/Admin.tsx';
 import { KalemLive } from '../screens/KalemLive.tsx';
+import { Me } from '../screens/Me.tsx';
+import { NewProject } from '../screens/NewProject.tsx';
 import { ProjectsView } from '../screens/Projects.tsx';
 import { Shell } from '../screens/Shell.tsx';
 
 /**
  * Development only (never in a production build): the signed-in screens drawn with made-up data, so their design can
- * be checked without an account. Open #/dev/<case>: projects, projects-empty, new, admin, empty-board.
+ * be checked without an account. Open #/dev/<case>: projects, projects-empty, new, empty-board, board.
  */
 const user = { $id: 'dev', name: 'ebru test 1', email: 'ebru-1@example.com', labels: ['admin'], prefs: {} } as unknown as User;
 
@@ -23,25 +26,29 @@ const row = (id: string, name: string, course: string, deadline: string, archive
 const ROWS = [row('a1', 'Campus food survey', 'Technical English', day(5)), row('b2', 'Smart parking prototype', 'Intro to Engineering', day(19)), row('c3', 'Physics lab report', 'Physics I', day(-3), true)];
 
 const nothing = () => undefined;
+const NONE: Task[] = [];
+const later = async () => undefined;
 const backend: BoardBackend = {
-  start: nothing, putBack: nothing, progress: nothing, deliver: () => false, give: nothing, findOwners: nothing, addFile: nothing, addLink: nothing,
-  removeEvidence: nothing, review: nothing, setPoints: nothing, addTask: () => '', approve: nothing, undoLast: nothing, setRubric: nothing,
+  start: later, putBack: later, claim: later, progress: nothing, deliver: async () => true, reopen: later, give: later, findOwners: async () => 0, editTask: later, removeTask: later,
+  addFile: later, addLink: later, removeEvidence: later, review: later, setPoints: nothing, addTask: async () => '', approve: later, undoLast: nothing, setRubric: later,
+  addDecision: later, explain: (e) => String(e), fileUrl: () => '#',
 };
 
-function EmptyBoard() {
+const info = (team: Team, me: string): LiveInfo => ({
+  project: 'dev', name: team.name, course: 'Technical English', me, userId: 'dev', owner: true, kalemOn: true, archived: false, language: 'en',
+  starts: day(-10), deadline: team.deadline, weekend: team.weekend, timezone: 'Africa/Cairo',
+});
+
+/** A real-looking project: the sample team's tasks, or none, drawn as a signed-in member sees them. */
+function LiveCase({ tasks }: { tasks: Task[] }) {
   useEffect(() => {
-    const team: Team = {
-      id: 'dev', name: 'Campus food survey', project: 'dev', today: day(0), deadline: day(18), weekend: [5, 6],
-      members: [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', skills: [], capacity: 2, color: HEX.blue, tint: '#dfe3ff' }],
-    };
-    const people = [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', ink: 'blue' as const, hex: HEX.blue, text: HEX.bone, portrait: './ebru/show/cameo-3.webp' }];
-    useApp.getState().openLive(
-      { project: 'dev', name: 'Campus food survey', course: 'Technical English', me: 'm1', userId: 'dev', owner: true, kalemOn: true, archived: false, language: 'en' },
-      team, people, [], { name: 'Rubric', criteria: [], sample: false }, backend,
-    );
+    const team: Team = tasks.length ? { ...atlas, name: 'Atlas, the campus app' } : { id: 'dev', name: 'Campus food survey', project: 'dev', today: day(0), deadline: day(18), weekend: [5, 6], members: [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', skills: [], capacity: 2, color: HEX.blue, tint: HEX.bone }] };
+    const people = tasks.length ? demoPeople : [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', ink: 'blue' as const, hex: HEX.blue, text: HEX.bone, portrait: '' }];
+    useApp.getState().openLive(info(team, people[0].id), team, people, tasks, { name: 'Rubric', criteria: [], sample: false }, backend);
     return () => useApp.getState().openDemo();
-  }, []);
-  const chrome: Chrome = useMemo(() => ({ back: nothing, openTeam: nothing, openSettings: nothing, KalemPanel: KalemLive }), []);
+  }, [tasks]);
+  const view = useApp((s) => s.view);
+  const chrome: Chrome = useMemo(() => ({ page: view as Page, open: (p: Page) => (p === 'team' || p === 'settings' ? undefined : useApp.getState().go(p)), KalemPanel: KalemLive, Me: () => <Me user={user} onSignOut={nothing} /> }), [view]);
   const live = useApp((s) => s.live);
   return live ? (
     <ChromeContext.Provider value={chrome}>
@@ -59,17 +66,22 @@ export default function Preview({ which }: { which: string }) {
         </Shell>
       );
     case 'projects-empty':
+      return (
+        <Shell user={user} place="projects" onSignOut={nothing}>
+          <ProjectsView list={[]} error="" onRetry={nothing} />
+        </Shell>
+      );
     case 'new':
       return (
         <Shell user={user} place="projects" onSignOut={nothing}>
-          <ProjectsView key={which} list={[]} error="" onRetry={nothing} startOpen={which === 'new'} />
+          <NewProject />
         </Shell>
       );
-    case 'admin':
-      return <Admin user={user} onSignOut={async () => undefined} />;
     case 'empty-board':
-      return <EmptyBoard />;
+      return <LiveCase tasks={NONE} />;
+    case 'board':
+      return <LiveCase tasks={sample} />;
     default:
-      return <p style={{ padding: 40 }}>Cases: projects, projects-empty, new, admin, empty-board</p>;
+      return <p style={{ padding: 40 }}>Cases: projects, projects-empty, new, empty-board, board</p>;
   }
 }

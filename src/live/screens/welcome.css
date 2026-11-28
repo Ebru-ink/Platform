@@ -1,13 +1,13 @@
-/* Sign-in. Two halves: the ink (ebru's colours, moving, with the promise written over it) and the door (the form,
-   ink on bone). The page scrolls on its own, because the board keeps the document itself still (app.css). */
+/* Sign-in. Two halves on ink, like the website: the ink (ebru's colours, moving, with the promise written over it) and
+   the door (the form). The page scrolls on its own, because the board keeps the document itself still (app.css). */
 .wl {
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(380px, 1fr);
-  background: #f3eee6;
-  color: var(--ink);
+  background: var(--bg);
+  color: var(--fg);
 }
 
 /* The ink */
@@ -156,117 +156,91 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 16px;
   height: 92px;
 }
 
-.wl-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 34px;
-  margin-inline-end: auto;
-  padding: 0 14px 2px;
+.wl-lang {
+  padding: 8px 14px;
   border-radius: 12px;
-  box-shadow: inset 0 0 0 1.5px rgb(8 8 13 / 16%);
-  font-size: 14.5px;
-  font-weight: 600;
-}
-
-.wl-chip::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--verm);
-}
-
-.wl-lang,
-.wl-link {
   font-size: 15px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-thickness: 1.5px;
+  font-weight: 600;
+  color: var(--fg-2);
+  box-shadow: inset 0 0 0 1.5px var(--rule-2);
+  transition:
+    color 0.2s,
+    background 0.2s;
 }
 
-.wl-link {
-  align-self: center;
-  color: rgb(8 8 13 / 70%);
+.wl-lang:hover {
+  color: var(--fg);
+  background: var(--surface-2);
 }
 
-/* At most 400 px wide: Google draws its button at most that wide, and it must match the form. */
 .wl-stack {
   display: flex;
   flex-direction: column;
   gap: 18px;
   width: 100%;
-  max-width: 400px;
+  max-width: 420px;
   margin: auto;
   padding-block: 16px 40px;
 }
 
-.wl-stack h2 {
-  font: 700 clamp(38px, 3.4vw, 54px) / 1 var(--display);
-  letter-spacing: -0.02em;
+.wl-head .eyebrow {
+  color: var(--saff);
 }
 
-.wl-note {
-  margin-top: -6px;
-  font-size: 15.5px;
+.wl-head h2 {
+  font: 700 clamp(36px, 3.2vw, 50px) / 1.02 var(--display);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.wl-lead {
+  margin-top: 12px;
+  font-size: 16px;
   line-height: 1.5;
-  color: rgb(8 8 13 / 64%);
+  color: var(--fg-2);
 }
 
+/* ebru's own Google button, drawn by Google's sign-in guidelines (dark theme): the "G", the words, a hairline. */
 .wl-google {
-  position: relative;
-  display: grid;
-  min-height: 48px;
-  margin-top: 8px;
-}
-
-/* Google draws its button 40 px tall; the pill around it, in the same black, makes it as tall as our fields. */
-.wl-google-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 48px;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 6px;
+  padding: 0 18px;
   border-radius: 14px;
   background: #131314;
-  color-scheme: light;
-  overflow: hidden;
+  box-shadow: inset 0 0 0 1px #8e918f;
+  color: #e3e3e3;
+  font-size: 16px;
+  font-weight: 600;
+  transition:
+    background 0.18s,
+    box-shadow 0.18s;
 }
 
-.wl-google[data-state='loading'] .wl-google-button {
-  visibility: hidden;
+.wl-google:hover:not(:disabled) {
+  background: #1d1d1f;
+  box-shadow: inset 0 0 0 1px #c4c7c5;
 }
 
-.wl-google[data-state='unavailable'] .wl-google-button,
-.wl-google[data-state='busy'] .wl-google-button {
-  display: none;
+.wl-google:disabled {
+  cursor: progress;
 }
 
-/* Holds the button's place while Google's script arrives. */
-.wl-google-wait {
-  position: absolute;
-  inset: 0;
-  border-radius: 14px;
-  background: rgb(8 8 13 / 7%);
-  animation: wl-breathe 1.4s ease-in-out infinite;
+.wl-google[aria-busy='true'] span {
+  opacity: 0.6;
 }
 
-@keyframes wl-breathe {
-  50% {
-    opacity: 0.45;
-  }
-}
-
-.wl-status {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 48px;
-  font-size: 15px;
+.wl-google svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
 }
 
 .wl-or {
@@ -274,7 +248,7 @@
   align-items: center;
   gap: 14px;
   font-size: 13px;
-  color: rgb(8 8 13 / 50%);
+  color: var(--fg-3);
 }
 
 .wl-or::before,
@@ -282,7 +256,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: rgb(8 8 13 / 14%);
+  background: var(--rule);
 }
 
 .wl-form {
@@ -291,37 +265,13 @@
   gap: 14px;
 }
 
-.wl-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 650;
+.wl-form .field input {
+  min-height: 52px;
 }
 
-.wl-form input {
-  height: 48px;
-  padding: 0 14px;
-  border: 1.5px solid rgb(8 8 13 / 16%);
-  border-radius: 12px;
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
-  font-size: 16px;
-  font-weight: 400;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.wl-form input::placeholder {
-  color: rgb(8 8 13 / 34%);
-}
-
-.wl-form input:focus-visible {
-  outline: none;
-  border-color: var(--ink);
-  box-shadow: 0 0 0 4px rgb(42 61 240 / 16%);
+.wl-wide {
+  width: 100%;
+  min-height: 52px;
 }
 
 .wl-code {
@@ -331,65 +281,51 @@
   letter-spacing: 0.4em;
 }
 
-.wl-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
-  height: 48px;
-  padding-bottom: 2px;
-  border-radius: 14px;
-  background: var(--ink);
-  color: var(--bone);
-  font-size: 16px;
-  font-weight: 650;
-  transition:
-    background 0.2s ease,
-    color 0.2s ease,
-    transform 0.2s var(--ease-out);
-}
-
-.wl-button:hover:not(:disabled) {
-  background: var(--ink-3);
-  transform: translateY(-1px);
-}
-
-.wl-button:disabled {
-  background: rgb(8 8 13 / 10%);
-  color: rgb(8 8 13 / 40%);
-  cursor: default;
-}
-
-.wl-light {
-  background: #fff;
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px rgb(8 8 13 / 14%);
-}
-
-.wl-light:hover:not(:disabled) {
-  background: #fff;
-}
-
-.wl-problem {
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: rgb(255 90 60 / 12%);
-  color: #a3260f;
-  font-size: 14.5px;
-  line-height: 1.45;
-}
-
-.wl-fine {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 6px;
-  padding-top: 18px;
-  border-top: 1px solid rgb(8 8 13 / 10%);
-  font-size: 13.5px;
+.wl-sent {
+  font-size: 15px;
   line-height: 1.5;
-  color: rgb(8 8 13 / 58%);
+  color: var(--fg-2);
+}
+
+.wl-form .text-btn {
+  align-self: center;
+}
+
+/* The fine print, said once, plainly, each with its sign. */
+.wl-fine {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+
+.wl-fine li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+
+.wl-fine svg {
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  fill: none;
+  stroke: var(--fg-3);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.wl-link {
+  font-weight: 650;
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--saff);
+  text-decoration-thickness: 1.5px;
 }
 
 @media (max-width: 900px) {
@@ -401,7 +337,7 @@
     position: relative;
     top: 0;
     height: auto;
-    min-height: min(560px, 64svh);
+    min-height: min(520px, 60svh);
     margin: 10px 10px 0;
     border-radius: 26px;
   }
@@ -432,13 +368,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wl-button,
   .wl-sample,
   .wl-sample-go {
     transition: none;
-  }
-
-  .wl-google-wait {
-    animation: none;
   }
 }

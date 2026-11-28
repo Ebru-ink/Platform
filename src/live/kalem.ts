@@ -20,11 +20,30 @@ export interface Step {
 
 /** What a ref in an answer is, and where it opens. */
 export interface RefInfo {
-  kind: 'task' | 'person' | 'evidence' | 'decision' | 'criterion' | 'move';
+  kind: 'task' | 'person' | 'evidence' | 'decision' | 'criterion' | 'move' | 'action';
   id: string;
   title: string;
   /** The task a piece of evidence or a move belongs to. */
   task?: string;
+}
+
+/** A change Kalem prepared for the person to confirm, with real IDs (Backend shared/kalem/actions.go). */
+export interface KalemAction {
+  id: string;
+  kind: 'create_task' | 'edit_task' | 'start_task' | 'add_criteria' | 'record_decision';
+  task?: string;
+  taskTitle?: string;
+  title?: string;
+  notes?: string;
+  owner?: string;
+  ownerName?: string;
+  due?: string;
+  points?: number;
+  criteria?: { name: string; marks: number; asks?: string }[];
+  text?: string;
+  why?: string;
+  /** Empty until the person decides. */
+  state?: 'done' | 'skipped';
 }
 
 /** A question and Kalem's answer to it, live while Kalem works. */
@@ -32,6 +51,7 @@ export interface Run {
   question: string;
   questionId: string;
   answerId: string;
+  chat: string;
   status: 'working' | 'done' | 'failed';
   /** The answer so far; empty while Kalem only looks. */
   text: string;
@@ -39,14 +59,23 @@ export interface Run {
   refs: Record<string, RefInfo>;
   cited: string[];
   moves: string[];
+  actions: KalemAction[];
   /** Why it failed, as a code the app turns into words. */
   error?: string;
+  at: string;
+}
+
+/** A conversation with Kalem: its first question names it. */
+export interface Chat {
+  id: string;
+  title: string;
   at: string;
 }
 
 interface ThreadRow extends Models.Row {
   project: string;
   userId: string;
+  chat?: string | null;
   role: 'user' | 'kalem';
   body: string;
   cites?: string | null;
@@ -69,8 +98,8 @@ function parse<T>(raw: string | null | undefined, fallback: T): T {
 }
 
 /** Reads the answer's row into the parts of a run. */
-function answerOf(row: ThreadRow): Pick<Run, 'status' | 'text' | 'steps' | 'refs' | 'cited' | 'moves' | 'error'> {
-  const cites = parse<{ refs?: Record<string, RefInfo>; cited?: string[]; error?: string }>(row.cites, {});
+function answerOf(row: ThreadRow): Pick<Run, 'status' | 'text' | 'steps' | 'refs' | 'cited' | 'moves' | 'actions' | 'error'> {
+  const cites = parse<{ refs?: Record<string, RefInfo>; cited?: string[]; actions?: KalemAction[]; error?: string }>(row.cites, {});
   return {
     status: row.status ?? 'done',
     text: row.body === WORKING ? '' : row.body,
@@ -78,9 +107,13 @@ function answerOf(row: ThreadRow): Pick<Run, 'status' | 'text' | 'steps' | 'refs
     refs: cites.refs ?? {},
     cited: cites.cited ?? [],
     moves: row.moves ?? [],
+    actions: cites.actions ?? [],
     error: cites.error,
   };
 }
+
+/** Conversations before chats existed have no chat: they read as one, "earlier". */
+export const EARLIER = 'earlier';
 
 /** How long a run may stay silent before the app says Kalem stopped. The function's own limit is 150 seconds. */
 const PATIENCE_MS = 160_000;
@@ -90,32 +123,53 @@ const PATIENCE_MS = 160_000;
  * row through Realtime: each step, then the streamed text, then the citations and proposed moves.
  */
 export class KalemRuns {
-  /** The person's last questions in a project, oldest first, with their answers. */
-  async history(project: string, userId: string): Promise<Run[]> {
+  /** The person's conversations in a project, newest first (from their last 150 messages). */
+  async chats(project: string, userId: string): Promise<Chat[]> {
     const page = await tables.listRows<ThreadRow>({
       databaseId: APPWRITE.database,
       tableId: 'threads',
-      queries: [Query.equal('project', project), Query.equal('userId', userId), Query.orderDesc('at'), Query.limit(30)],
+      queries: [Query.equal('project', project), Query.equal('userId', userId), Query.equal('role', 'user'), Query.orderDesc('at'), Query.limit(150), Query.select(['$id', 'chat', 'body', 'at'])],
     });
+    const chats = new Map<string, Chat>();
+    // Newest first: the first row seen of a chat is its last message; its first question comes last.
+    for (const row of page.rows) {
+      const id = row.chat || EARLIER;
+      const known = chats.get(id);
+      chats.set(id, { id, title: row.body, at: known?.at ?? row.at });
+    }
+    return [...chats.values()];
+  }
+
+  /** One conversation, oldest first, with its answers. */
+  async history(project: string, userId: string, chat: string): Promise<Run[]> {
+    const queries = [Query.equal('project', project), Query.equal('userId', userId), Query.orderDesc('at'), Query.limit(40)];
+    queries.push(chat === EARLIER ? Query.isNull('chat') : Query.equal('chat', chat));
+    const page = await tables.listRows<ThreadRow>({ databaseId: APPWRITE.database, tableId: 'threads', queries });
     const rows = [...page.rows].reverse();
     const runs: Run[] = [];
     for (let i = 0; i < rows.length; i++) {
       const q = rows[i];
       const a = rows[i + 1];
       if (q.role !== 'user' || !a || a.role !== 'kalem') continue;
-      runs.push({ question: q.body, questionId: q.$id, answerId: a.$id, at: q.at, ...answerOf(a) });
+      runs.push({ question: q.body, questionId: q.$id, answerId: a.$id, chat, at: q.at, ...answerOf(a) });
       i++;
     }
     return runs;
   }
 
+  /** Keeps what the person did with a prepared change, so it is never offered twice. */
+  mark(answer: string, action: string, state: 'done' | 'skipped') {
+    return gateway.call<{ action: string; state: string }>(FUNCTIONS.kalem, 'POST', `/answers/${answer}/actions`, { action, state });
+  }
+
   /**
-   * Asks, then calls onUpdate with the run every time it changes, until it is done or failed. Returns a way to stop
-   * listening. Problems before the run starts (the budget, Kalem switched off) throw ApiError.
+   * Asks in a conversation (none starts a new one), then calls onUpdate with the run every time it changes, until it
+   * is done or failed. Returns a way to stop listening, and the conversation. Problems before the run starts (the
+   * budget, Kalem switched off, no AI for the person) throw ApiError.
    */
-  async ask(project: string, question: string, lang: string, onUpdate: (run: Run) => void): Promise<() => void> {
-    const ids = await gateway.call<{ question: string; answer: string }>(FUNCTIONS.kalem, 'POST', '/ask', { project, question });
-    let run: Run = { question, questionId: ids.question, answerId: ids.answer, at: new Date().toISOString(), status: 'working', text: '', steps: [], refs: {}, cited: [], moves: [] };
+  async ask(project: string, question: string, lang: string, chat: string | null, onUpdate: (run: Run) => void): Promise<{ stop: () => void; chat: string }> {
+    const ids = await gateway.call<{ question: string; answer: string; chat: string }>(FUNCTIONS.kalem, 'POST', '/ask', { project, question, chat: chat && chat !== EARLIER ? chat : undefined });
+    let run: Run = { question, questionId: ids.question, answerId: ids.answer, chat: ids.chat, at: new Date().toISOString(), status: 'working', text: '', steps: [], refs: {}, cited: [], moves: [], actions: [] };
     let closed = false;
     let lastHeard = Date.now();
     let sub: { close(): Promise<void> } | null = null;
@@ -162,7 +216,7 @@ export class KalemRuns {
       onUpdate(run);
       stop();
     }
-    return stop;
+    return { stop, chat: ids.chat };
   }
 }
 

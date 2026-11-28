@@ -1,16 +1,34 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { DIGITS } from '../../brand/digits.ts';
 import { HEX } from '../../brand/palette.ts';
+import { evidenceConfidence } from '../../engine/fairproof.ts';
 import { forecast } from '../../engine/fairguard.ts';
-import { checkRubric, parseRubric, SAMPLE_RUBRIC } from '../../engine/rubric.ts';
+import { checkRubric, parseRubric, SAMPLE_RUBRIC, type Criterion } from '../../engine/rubric.ts';
+import type { Task } from '../../engine/types.ts';
 import { useInk } from '../../ink/useInk.ts';
 import { RubricScene } from '../../site/sections/rubricScene.ts';
 import { plop } from '../../site/ui/sound.ts';
 import { gsap, reducedMotion, rise, useGSAP } from '../motion.ts';
+import { plain } from '../../i18n/index.ts';
 import { Empty } from '../Empty.tsx';
 import { useApp, usePerson, useT, useTeam } from '../store.ts';
-import { readText } from './read.ts';
+import { readText, RubricFileError } from './read.ts';
 import './rubric.css';
+
+type T = ReturnType<typeof useT>;
+
+/** How far a task the rubric still misses is, in the open language. */
+function whyMissing(t: T, task: Task | undefined): string {
+  if (!task) return '';
+  if (task.status === 'done') return t('rubric.whyDone');
+  if (evidenceConfidence(task) > 0) return t('rubric.whySome');
+  return task.status === 'todo' ? t('rubric.whyTodo') : t('rubric.whyDoing');
+}
+
+/** The first task a criterion asks for; a criterion ebru knows no first step for starts with its own name. */
+function firstStep(t: T, c: Criterion): string {
+  return c.start === `Start: ${c.name}` ? plain(t('rubric.start', { name: c.name })) : c.start;
+}
 
 /** One or two of our own numerals as one outline, 1000 units tall. */
 function numeral(n: number): { w: number; parts: { d: string; x: number }[] } {
@@ -26,8 +44,9 @@ function numeral(n: number): { w: number; parts: { d: string; x: number }[] } {
 
 /** The teacher's own rubric, cut out of paper and laid on the team's ink. */
 export function Rubric() {
-  const { tasks, rubric, setRubric, openTask, addTask, say } = useApp();
+  const { tasks, rubric, setRubric, openTask, addTask, say, backend } = useApp();
   const realProject = useApp((s) => s.live !== null);
+  const [adding, setAdding] = useState(false);
   const tr = useT();
   const team = useTeam();
   const person = usePerson();
@@ -78,27 +97,46 @@ export function Rubric() {
 
   useGSAP(() => rise(root.current!.querySelector('.room-title'), 0.2), { scope: root });
 
-  const take = (name: string, raw: string) => {
+  /** The rubric is kept only once the server has it; until then the button that sent it shows that it works. */
+  const take = async (name: string, raw: string) => {
     const criteria = parseRubric(raw);
     if (criteria.length < 2) {
-      setError(`No criteria with marks were found in ${name}. Paste the rubric as lines such as “Prototype 6”.`);
+      setError(tr('rubric.noCriteria', { name }));
       setPasting(true);
       return;
     }
     setError(null);
+    try {
+      await setRubric(name, criteria);
+    } catch (e) {
+      setError(backend ? backend.explain(e) : tr('error.generic'));
+      return;
+    }
     setPasting(false);
-    setRubric(name, criteria);
-    say(`${criteria.length} criteria and ${criteria.reduce((s, c) => s + c.marks, 0)} marks found.`, 'good');
+    say(tr('rubric.found', { n: criteria.length, marks: criteria.reduce((s, c) => s + c.marks, 0) }), 'good');
   };
   const load = async (f: File) => {
     setBusy(f.name);
     setError(null);
     try {
-      take(f.name.replace(/\.[^.]+$/, ''), await readText(f));
+      await take(f.name.replace(/\.[^.]+$/, ''), await readText(f));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'This file could not be read.');
+      setError(tr(e instanceof RubricFileError ? e.key : 'rubric.unreadable'));
     } finally {
       setBusy(null);
+    }
+  };
+  const addFirst = async (c: Criterion) => {
+    if (adding) return;
+    setAdding(true);
+    try {
+      // A real project lets Kalem size the new task; the sample gives it the usual three points.
+      await addTask(firstStep(tr, c), helper.member.id, realProject ? 0 : 3);
+      say(tr('rubric.added', { name: helper.member.first }), 'good');
+    } catch (e) {
+      say(backend ? backend.explain(e) : tr('error.generic'), 'warn');
+    } finally {
+      setAdding(false);
     }
   };
   const onDrop = (e: DragEvent) => {
@@ -127,22 +165,33 @@ export function Rubric() {
       onDrop={onDrop}
     >
       <header>
-        <h2 className="room-title">Done. The way they asked.</h2>
+        <h2 className="room-title">{tr('rubric.title')}</h2>
         <div className="rb-load" data-tour="upload">
-          <button type="button" className="rb-upload" disabled={busy !== null} onClick={() => file.current?.click()}>
-            {busy ? `Reading ${busy}` : 'Upload a rubric'}
+          <button type="button" className="rb-upload" disabled={busy !== null} aria-busy={busy !== null || undefined} onClick={() => file.current?.click()}>
+            {busy ? tr('rubric.reading', { name: busy }) : tr('rubric.upload')}
           </button>
           <button type="button" className="rb-paste" onClick={() => setPasting(!pasting)}>
-            or paste it
+            {tr('rubric.paste')}
           </button>
           {/* The sample rubric belongs to the sample board; a real project has only its own. */}
           {!rubric.sample && !realProject && (
-            <button type="button" className="rb-paste" onClick={() => setRubric(SAMPLE_RUBRIC.name, SAMPLE_RUBRIC.criteria, true)}>
-              back to the sample
+            <button type="button" className="rb-paste" onClick={() => void setRubric(SAMPLE_RUBRIC.name, SAMPLE_RUBRIC.criteria, true)}>
+              {tr('rubric.backToSample')}
             </button>
           )}
-          <input ref={file} type="file" accept=".pdf,.docx,.txt,.md,.csv" hidden onChange={(e) => e.target.files?.[0] && void load(e.target.files[0])} />
-          <small>PDF, Word or text. It is read in this browser and never uploaded.</small>
+          <input
+            ref={file}
+            type="file"
+            accept=".pdf,.docx,.txt,.md,.csv"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              // The same file can be chosen again after a fix.
+              e.target.value = '';
+              if (f) void load(f);
+            }}
+          />
+          <small>{tr('rubric.local')}</small>
         </div>
       </header>
       {error && (
@@ -155,12 +204,13 @@ export function Rubric() {
           className="rb-pasted"
           onSubmit={(e) => {
             e.preventDefault();
-            take('Pasted rubric', text);
+            setBusy(tr('rubric.pasted'));
+            void take(tr('rubric.pasted'), text).finally(() => setBusy(null));
           }}
         >
-          <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={'Problem and user research 5\nPrototype and testing 6\nTechnical English 6'} aria-label="Rubric text" rows={4} />
-          <button type="submit" disabled={!text.trim()}>
-            Read it
+          <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={tr('rubric.placeholder')} aria-label={tr('rubric.textLabel')} rows={4} dir="auto" />
+          <button type="submit" disabled={!text.trim() || busy !== null} aria-busy={busy !== null || undefined}>
+            {tr('rubric.read')}
           </button>
         </form>
       )}
@@ -169,12 +219,10 @@ export function Rubric() {
       <div className="rb-sheet" data-tour="stencil" hidden={rubric.criteria.length === 0}>
         <div className="rb-top">
           <span>
-            <b>{rubric.name}</b>
-            {rubric.sample ? ', our own midterm' : ''}. {rubric.criteria.length} criteria, {total} marks
+            <b dir="auto">{rubric.name}</b>
+            {rubric.sample ? tr('rubric.ours') : ''}. {tr('rubric.summary', { n: rubric.criteria.length, marks: total })}
           </span>
-          <span>
-            <b>{found.toFixed(1)}</b> of {total - live} checkable marks have evidence
-          </span>
+          <span>{tr('rubric.evidence', { found: found.toFixed(1), n: total - live })}</span>
         </div>
         <div className="rb-windows" ref={windows}>
           <canvas ref={canvas} aria-hidden="true" />
@@ -210,7 +258,7 @@ export function Rubric() {
             </svg>
           )}
           {checks.map((c, i) => (
-            <button key={c.criterion.id} type="button" className="rb-hit" aria-pressed={picked === i} aria-label={`${c.criterion.name}, ${c.criterion.marks} marks`} style={{ left: cw * i, width: cw }} onClick={() => (setPicked(i), plop(0.35, 0.5))} />
+            <button key={c.criterion.id} type="button" className="rb-hit" aria-pressed={picked === i} aria-label={tr('rubric.hit', { name: c.criterion.name, n: c.criterion.marks })} style={{ left: cw * i, width: cw }} onClick={() => (setPicked(i), plop(0.35, 0.5))} />
           ))}
         </div>
         <ul className="rb-names" style={{ gridTemplateColumns: `repeat(${checks.length}, minmax(0, 1fr))` }}>
@@ -218,7 +266,7 @@ export function Rubric() {
             <li key={c.criterion.id} data-on={picked === i}>
               <button type="button" tabIndex={-1} onClick={() => setPicked(i)}>
                 {c.criterion.name}
-                <small>{c.criterion.live ? 'judged live' : `${Math.round(c.cover * 100)}%`}</small>
+                <small>{c.criterion.live ? tr('rubric.live') : `${Math.round(c.cover * 100)}%`}</small>
               </button>
             </li>
           ))}
@@ -228,11 +276,11 @@ export function Rubric() {
       {current && (
         <div className="rb-detail" key={current.criterion.id} aria-live="polite">
           <div>
-            <h3>{current.criterion.name}</h3>
-            <p>{current.criterion.live ? 'People award these marks on the day. ebru never scores how somebody speaks.' : current.criterion.asks || 'Matched with the board by its words.'}</p>
+            <h3 dir="auto">{current.criterion.name}</h3>
+            <p dir="auto">{current.criterion.live ? tr('rubric.liveLine') : current.criterion.asks || tr('rubric.matched')}</p>
           </div>
           <div>
-            <h3>Found on the board</h3>
+            <h3>{tr('rubric.foundTitle')}</h3>
             {current.found.length ? (
               <ul>
                 {current.found.slice(0, 4).map((f) => (
@@ -246,11 +294,11 @@ export function Rubric() {
                 ))}
               </ul>
             ) : (
-              <p>{current.criterion.live ? 'Nothing to look for.' : 'Nothing yet.'}</p>
+              <p>{current.criterion.live ? tr('rubric.lookNone') : tr('rubric.none')}</p>
             )}
           </div>
           <div>
-            <h3>Still missing</h3>
+            <h3>{tr('rubric.missing')}</h3>
             {current.missing.length ? (
               <ul>
                 {current.missing.slice(0, 4).map((f) => (
@@ -258,33 +306,26 @@ export function Rubric() {
                     <button type="button" onClick={() => openTask(f.id)}>
                       <i />
                       {f.title.replace(' — ', ', ')}
-                      <em>{f.why}</em>
+                      <em>{whyMissing(tr, tasks.find((x) => x.id === f.id))}</em>
                     </button>
                   </li>
                 ))}
               </ul>
             ) : current.criterion.live ? (
-              <p>Nothing that can be checked beforehand.</p>
+              <p>{tr('rubric.notBefore')}</p>
             ) : current.found.length ? (
-              <p>Nothing. Everything related is proven.</p>
-            ) : (
-              <button
-                type="button"
-                className="rb-add"
-                onClick={() => {
-                  addTask(current.criterion.start, helper.member.id, 3);
-                  say(`On ${helper.member.first}’s list, who has the most room.`, 'good');
-                }}
-              >
+              <p>{tr('rubric.allProven')}</p>
+            ) : helper ? (
+              <button type="button" className="rb-add" disabled={adding} aria-busy={adding || undefined} onClick={() => void addFirst(current.criterion)}>
                 <i style={{ background: person(helper.member.id)?.hex }} />
-                {current.criterion.start}. {helper.member.first} has room, at {Math.round(helper.peak.ratio * 100)}% load
+                {tr('rubric.addFor', { task: firstStep(tr, current.criterion), name: helper.member.first, n: Math.round(helper.peak.ratio * 100) })}
               </button>
-            )}
+            ) : null}
           </div>
         </div>
       )}
       <div className="rb-drop" aria-hidden="true">
-        <p>Let it fall.</p>
+        <p>{tr('rubric.drop')}</p>
       </div>
     </div>
   );

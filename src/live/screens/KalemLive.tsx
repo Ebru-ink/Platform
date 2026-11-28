@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Key } from '../../i18n/index.ts';
-import { useApp, useT } from '../../app/store.ts';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { makeCriterion } from '../../engine/rubric.ts';
+import { formatDay, type Key } from '../../i18n/index.ts';
+import { useApp, useT, type TaskEdit } from '../../app/store.ts';
+import { openAt } from '../../app/board/Board.tsx';
+import { Button } from '../../app/ui.tsx';
 import { ApiError } from '../errors.ts';
-import { namesFromSteps, runs, splitCitations, type RefInfo, type Run, type Step } from '../kalem.ts';
+import { EARLIER, namesFromSteps, runs, splitCitations, type Chat, type KalemAction, type RefInfo, type Run, type Step } from '../kalem.ts';
 import { board, kalem, type CapturedTask } from '../services.ts';
 import './kalem-live.css';
 
@@ -10,12 +13,19 @@ type Tab = 'ask' | 'today' | 'meeting' | 'log';
 
 /**
  * Kalem in a real project. Every answer is a run the person watches: the steps Kalem takes (what it opened, searched,
- * checked), then the answer, each fact linked to the task, person or proof it came from, then the changes it proposes.
+ * checked), then the answer, each fact linked to the task, person or proof it came from, then the changes it prepared,
+ * which the person confirms with one press. Conversations are separate: a new chat starts fresh.
  */
 export function KalemLive() {
-  const { kalem: open, setKalem, live } = useApp();
+  const { kalem: open, setKalem, live, kalemTab } = useApp();
   const t = useT();
   const [tab, setTab] = useState<Tab>('ask');
+  useEffect(() => {
+    if (kalemTab) {
+      setTab(kalemTab);
+      useApp.setState({ kalemTab: null });
+    }
+  }, [kalemTab]);
   if (!live) return null;
   const tabs: [Tab, Key][] = [
     ['ask', 'kalem.chat'],
@@ -30,7 +40,7 @@ export function KalemLive() {
           <i />
         </span>
         <h2>{t('kalem.title')}</h2>
-        <button type="button" className="kl-close" aria-label="Close" onClick={() => setKalem(false)}>
+        <button type="button" className="kl-close" aria-label={t('ui.close')} onClick={() => setKalem(false)}>
           ×
         </button>
       </header>
@@ -55,27 +65,58 @@ export function KalemLive() {
   );
 }
 
+function failText(t: ReturnType<typeof useT>, code: string, fallback: string) {
+  const key = `kalem.fail.${code}` as Key;
+  const text = t(key);
+  return text === key ? fallback || t('error.generic') : text;
+}
+
 function Ask({ project, userId }: { project: string; userId: string }) {
   const { lang } = useApp();
   const t = useT();
+  const [chats, setChats] = useState<Chat[] | null>(null);
+  const [chat, setChat] = useState<string | null>(null);
   const [list, setList] = useState<Run[]>([]);
+  const [loading, setLoading] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [showChats, setShowChats] = useState(false);
   const stops = useRef<(() => void)[]>([]);
   const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  const loadChats = useCallback(() => {
+    runs
+      .chats(project, userId)
+      .then(setChats)
+      .catch(() => setChats([]));
+  }, [project, userId]);
 
   useEffect(() => {
-    let gone = false;
-    runs
-      .history(project, userId)
-      .then((h) => !gone && setList(h))
-      .catch(() => undefined);
+    loadChats();
     return () => {
-      gone = true;
       stops.current.forEach((s) => s());
     };
-  }, [project, userId]);
+  }, [loadChats]);
+
+  const openChat = async (id: string | null) => {
+    setShowChats(false);
+    setChat(id);
+    setProblem('');
+    if (!id) {
+      setList([]);
+      box.current?.focus();
+      return;
+    }
+    setLoading(true);
+    try {
+      setList(await runs.history(project, userId, id));
+    } catch (e) {
+      setProblem(ApiError.from(e).message);
+    }
+    setLoading(false);
+  };
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
@@ -88,7 +129,7 @@ function Ask({ project, userId }: { project: string; userId: string }) {
     setProblem('');
     setText('');
     try {
-      const stop = await runs.ask(project, q, lang, (run) => {
+      const started = await runs.ask(project, q, lang, chat, (run) => {
         setList((all) => {
           const i = all.findIndex((r) => r.answerId === run.answerId);
           if (i < 0) return [...all, run];
@@ -98,7 +139,11 @@ function Ask({ project, userId }: { project: string; userId: string }) {
         });
         if (run.status !== 'working') setBusy(false);
       });
-      stops.current.push(stop);
+      stops.current.push(started.stop);
+      if (!chat) {
+        setChat(started.chat);
+        loadChats();
+      }
     } catch (e) {
       const err = ApiError.from(e);
       setProblem(failText(t, err.code, err.message));
@@ -107,16 +152,44 @@ function Ask({ project, userId }: { project: string; userId: string }) {
     }
   };
 
+  const current = chats?.find((c) => c.id === chat);
   return (
     <section className="kl-ask">
-      <div className="kl-thread" aria-live="polite">
-        {list.length === 0 && <p className="kl-empty">{t('kalem.empty')}</p>}
+      <div className="kl-chatbar">
+        <button type="button" className="kl-chats-toggle" aria-expanded={showChats} onClick={() => setShowChats(!showChats)} disabled={!chats?.length}>
+          <span dir="auto">{current ? current.title : t('kalem.newChat')}</span>
+          <small>{t('kalem.chats', { n: chats?.length ?? 0 })}</small>
+        </button>
+        <Button small tone="secondary" onClick={() => void openChat(null)} disabled={busy || (!chat && list.length === 0)}>
+          {t('kalem.newChatGo')}
+        </Button>
+      </div>
+      {showChats && chats && (
+        <ul className="kl-chats" role="listbox" aria-label={t('kalem.chatsTitle')}>
+          {chats.map((c) => (
+            <li key={c.id}>
+              <button type="button" role="option" aria-selected={c.id === chat} onClick={() => void openChat(c.id)}>
+                <span dir="auto">{c.id === EARLIER ? t('kalem.earlier') : c.title}</span>
+                <small>{formatDay(lang, c.at.slice(0, 10))}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="kl-thread" aria-live="polite" aria-busy={loading}>
+        {loading && <div className="progress" role="progressbar" aria-label={t('live.loading')} />}
+        {!loading && list.length === 0 && (
+          <div className="kl-empty">
+            <p>{t('kalem.empty')}</p>
+            <p className="kl-can">{t('kalem.canDo')}</p>
+          </div>
+        )}
         {list.map((run) => (
           <RunView key={run.answerId} run={run} />
         ))}
         <div ref={end} />
       </div>
-      {list.length === 0 && (
+      {list.length === 0 && !loading && (
         <ul className="kl-starts">
           {(['kalem.start1', 'kalem.start2', 'kalem.start3', 'kalem.start4'] as Key[]).map((k) => (
             <li key={k}>
@@ -130,6 +203,11 @@ function Ask({ project, userId }: { project: string; userId: string }) {
       {problem && (
         <p className="kl-problem" role="alert">
           {problem}
+          {problem === t('kalem.fail.ai_off') && (
+            <a href="#/settings" className="kl-link">
+              {t('kalem.toSettings')}
+            </a>
+          )}
         </p>
       )}
       <form
@@ -140,6 +218,7 @@ function Ask({ project, userId }: { project: string; userId: string }) {
         }}
       >
         <textarea
+          ref={box}
           value={text}
           rows={2}
           maxLength={1000}
@@ -158,20 +237,12 @@ function Ask({ project, userId }: { project: string; userId: string }) {
           {busy ? <span className="kl-spin" aria-hidden="true" /> : t('kalem.send')}
         </button>
       </form>
-      <p className="kl-note">
-        {t('kalem.privateThread')} {t('kalem.decide')}
-      </p>
+      <p className="kl-note">{t('kalem.privateThread')}</p>
     </section>
   );
 }
 
-function failText(t: ReturnType<typeof useT>, code: string, fallback: string) {
-  const key = `kalem.fail.${code}` as Key;
-  const text = t(key);
-  return text === key ? fallback || t('error.generic') : text;
-}
-
-/** One question and its run: the steps, the answer with its sources, and the proposed changes. */
+/** One question and its run: the steps, the answer with its sources, the changes to confirm, the proposed moves. */
 function RunView({ run }: { run: Run }) {
   const t = useT();
   const working = run.status === 'working';
@@ -218,9 +289,157 @@ function RunView({ run }: { run: Run }) {
           {working && <span className="kl-caret" aria-hidden="true" />}
         </div>
       )}
-      {run.status === 'failed' && <p className="kl-problem">{failText(t, run.error ?? 'kalem_unavailable', '')}</p>}
+      {run.status === 'failed' && (
+        <p className="kl-problem">
+          {failText(t, run.error ?? 'kalem_unavailable', '')}
+          {run.error === 'ai_off' && (
+            <a href="#/settings" className="kl-link">
+              {t('kalem.toSettings')}
+            </a>
+          )}
+        </p>
+      )}
+      {run.actions.length > 0 && <Actions run={run} />}
       {run.moves.length > 0 && <Moves ids={run.moves} refs={run.refs} />}
     </article>
+  );
+}
+
+/** One line that says what a prepared change will do. */
+function describe(t: ReturnType<typeof useT>, lang: 'en' | 'ar', a: KalemAction): { what: string; detail: string } {
+  const bits = (xs: (string | false | undefined)[]) => xs.filter(Boolean).join(' · ');
+  switch (a.kind) {
+    case 'create_task':
+      return { what: t('action.create', { title: a.title ?? '' }), detail: bits([a.ownerName, a.due && t('action.due', { day: formatDay(lang, a.due) }), a.points ? t('task.points', { n: a.points }) : undefined]) };
+    case 'edit_task':
+      return {
+        what: t('action.edit', { title: a.taskTitle ?? '' }),
+        detail: bits([a.title && t('action.newTitle', { title: a.title }), a.ownerName && t('action.to', { name: a.ownerName }), a.due && t('action.due', { day: formatDay(lang, a.due) }), a.points ? t('task.points', { n: a.points }) : undefined, a.notes && t('action.notes')]),
+      };
+    case 'start_task':
+      return { what: t('action.start', { title: a.taskTitle ?? '' }), detail: '' };
+    case 'add_criteria':
+      return { what: t('action.criteria', { n: a.criteria?.length ?? 0 }), detail: (a.criteria ?? []).map((c) => `${c.name} (${c.marks})`).join(' · ') };
+    case 'record_decision':
+      return { what: t('action.decision'), detail: a.text ?? '' };
+  }
+}
+
+/** Carries out a prepared change through the board's own functions, with the person's rights; the task it touched. */
+async function carryOut(a: KalemAction): Promise<string | undefined> {
+  const s = useApp.getState();
+  switch (a.kind) {
+    case 'create_task':
+      return s.addTask(a.title ?? '', a.owner ?? null, a.points ?? 0, a.due, a.notes);
+    case 'edit_task': {
+      const id = a.task!;
+      const edit: TaskEdit = {};
+      if (a.title) edit.title = a.title;
+      if (a.notes) edit.notes = a.notes;
+      if (a.due) edit.due = a.due;
+      if (Object.keys(edit).length) await s.editTask(id, edit);
+      if (a.owner) await s.give(id, a.owner);
+      if (a.points) s.setPoints(id, a.points);
+      return id;
+    }
+    case 'start_task':
+      await s.start(a.task!);
+      return a.task;
+    case 'add_criteria': {
+      const now = s.rubric;
+      const added = (a.criteria ?? []).map((c, i) => makeCriterion(c.name, c.marks, c.asks ?? '', now.criteria.length + i));
+      await s.setRubric(now.criteria.length ? now.name : 'Rubric', [...now.criteria, ...added]);
+      return undefined;
+    }
+    case 'record_decision':
+      await s.addDecision(a.text ?? '');
+      return undefined;
+  }
+}
+
+/** The changes Kalem prepared: each confirmed (or skipped) with one press, or all at once. */
+function Actions({ run }: { run: Run }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const [state, setState] = useState<Record<string, 'busy' | 'done' | 'skipped'>>(() => Object.fromEntries(run.actions.filter((a) => a.state).map((a) => [a.id, a.state!])));
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const [opened, setOpened] = useState<Record<string, string>>({});
+  const open = run.actions.filter((a) => !state[a.id]);
+
+  const act = async (a: KalemAction, yes: boolean) => {
+    setState((s) => ({ ...s, [a.id]: 'busy' }));
+    setProblems((p) => ({ ...p, [a.id]: '' }));
+    try {
+      if (yes) {
+        const task = await carryOut(a);
+        if (task) setOpened((o) => ({ ...o, [a.id]: task }));
+      }
+      setState((s) => ({ ...s, [a.id]: yes ? 'done' : 'skipped' }));
+      void runs.mark(run.answerId, a.id, yes ? 'done' : 'skipped').catch(() => undefined);
+    } catch (e) {
+      const b = useApp.getState().backend;
+      setProblems((p) => ({ ...p, [a.id]: b ? b.explain(e) : ApiError.from(e).message }));
+      setState((s) => {
+        const next = { ...s };
+        delete next[a.id];
+        return next;
+      });
+    }
+  };
+  const all = async () => {
+    for (const a of open) await act(a, true);
+  };
+
+  return (
+    <div className="kl-actions">
+      <p className="kl-actions-head">
+        <span>{t('action.title')}</span>
+        {open.length > 1 && (
+          <Button small onClick={() => void all()}>
+            {t('action.all', { n: open.length })}
+          </Button>
+        )}
+      </p>
+      {run.actions.map((a) => {
+        const s = state[a.id];
+        const d = describe(t, lang, a);
+        return (
+          <div key={a.id} className="kl-action" data-state={s ?? 'open'}>
+            <div className="kl-action-words" dir="auto">
+              <b>{d.what}</b>
+              {d.detail && <small>{d.detail}</small>}
+              {a.why && <q>{a.why}</q>}
+            </div>
+            {s === 'done' ? (
+              <span className="kl-action-done">
+                {t('action.done')}
+                {opened[a.id] && (
+                  <button type="button" className="text-btn" onClick={() => openAt(opened[a.id])}>
+                    {t('action.open')}
+                  </button>
+                )}
+              </span>
+            ) : s === 'skipped' ? (
+              <em>{t('action.skipped')}</em>
+            ) : (
+              <span className="kl-action-act">
+                <Button small tone="ghost" disabled={s === 'busy'} onClick={() => void act(a, false)}>
+                  {t('action.skip')}
+                </Button>
+                <Button small busy={s === 'busy'} onClick={() => void act(a, true)}>
+                  {t('action.do')}
+                </Button>
+              </span>
+            )}
+            {problems[a.id] && (
+              <p className="inline-note" data-tone="bad" role="alert">
+                {problems[a.id]}
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -235,6 +454,7 @@ const TOOL_INK: Record<string, string> = {
   check_rubric: 'var(--teal)',
   list_decisions: 'var(--bone-2)',
   propose_move: 'var(--saff)',
+  propose_action: 'var(--teal)',
 };
 
 function StepView({ step, refs }: { step: Step; refs: Record<string, RefInfo> }) {
@@ -285,6 +505,7 @@ function Chip({ refName, info, fallback }: { refName: string; info?: RefInfo; fa
         break;
       case 'evidence':
       case 'move':
+      case 'action':
         if (info.task) openTask(info.task);
         break;
       case 'person':
@@ -297,12 +518,12 @@ function Chip({ refName, info, fallback }: { refName: string; info?: RefInfo; fa
         setKalem(false);
         break;
       case 'decision':
-        go('board');
+        go('home');
         break;
     }
   };
   return (
-    <button type="button" className="kl-chip" data-kind={kind} disabled={!info} title={title} onClick={openIt}>
+    <button type="button" className="kl-chip" data-kind={kind} disabled={!info || (info.kind === 'action' && !info.task)} title={title} onClick={openIt}>
       <b>{refName.replace(/\d+$/, '')}</b>
       {title.length > 38 ? `${title.slice(0, 36)}…` : title}
     </button>
@@ -310,29 +531,29 @@ function Chip({ refName, info, fallback }: { refName: string; info?: RefInfo; fa
 }
 
 function kindOf(ref: string): RefInfo['kind'] {
-  return ({ T: 'task', P: 'person', E: 'evidence', D: 'decision', C: 'criterion', M: 'move' } as const)[ref[0] as 'T'] ?? 'task';
+  return ({ T: 'task', P: 'person', E: 'evidence', D: 'decision', C: 'criterion', M: 'move', A: 'action' } as const)[ref[0] as 'T'] ?? 'task';
 }
 
-/** The changes Kalem proposed in an answer. People decide: each is applied by the board function, or dismissed. */
+/** The moves Kalem proposed to the team. People decide: each is applied by the board function, or dismissed. */
 function Moves({ ids, refs }: { ids: string[]; refs: Record<string, RefInfo> }) {
   const t = useT();
-  const { say } = useApp();
   const [done, setDone] = useState<Record<string, 'applied' | 'dismissed' | 'busy'>>({});
+  const [problem, setProblem] = useState('');
   const moveRefs = Object.entries(refs).filter(([, r]) => r.kind === 'move');
   const act = async (id: string, apply: boolean) => {
     setDone((d) => ({ ...d, [id]: 'busy' }));
+    setProblem('');
     try {
       if (apply) await board.applyMove(id);
       else await board.dismissMove(id);
       setDone((d) => ({ ...d, [id]: apply ? 'applied' : 'dismissed' }));
-      say(t(apply ? 'live.moveApplied' : 'live.moveDismissed'), apply ? 'good' : 'plain');
     } catch (e) {
       setDone((d) => {
         const next = { ...d };
         delete next[id];
         return next;
       });
-      say(ApiError.from(e).message, 'warn');
+      setProblem(ApiError.from(e).message);
     }
   };
   return (
@@ -348,17 +569,22 @@ function Moves({ ids, refs }: { ids: string[]; refs: Record<string, RefInfo> }) 
               <em>{t(state === 'applied' ? 'live.moveApplied' : 'live.moveDismissed')}</em>
             ) : (
               <span className="kl-move-act">
-                <button type="button" disabled={state === 'busy'} onClick={() => void act(id, true)}>
-                  {t('kalem.apply')}
-                </button>
-                <button type="button" disabled={state === 'busy'} onClick={() => void act(id, false)}>
+                <Button small tone="ghost" disabled={state === 'busy'} onClick={() => void act(id, false)}>
                   {t('kalem.dismiss')}
-                </button>
+                </Button>
+                <Button small busy={state === 'busy'} onClick={() => void act(id, true)}>
+                  {t('kalem.apply')}
+                </Button>
               </span>
             )}
           </div>
         );
       })}
+      {problem && (
+        <p className="inline-note" data-tone="bad" role="alert">
+          {problem}
+        </p>
+      )}
     </div>
   );
 }
@@ -389,6 +615,7 @@ function Today({ project }: { project: string }) {
   };
   return (
     <section className="kl-pane">
+      <p className="kl-lead">{t('kalem.briefLead')}</p>
       {body ? (
         <div className="kl-brief" dir="auto">
           <h3>{body.headline}</h3>
@@ -405,9 +632,9 @@ function Today({ project }: { project: string }) {
         <p className="kl-empty">{t('kalem.briefNone')}</p>
       )}
       {state === 'failed' && <p className="kl-problem">{problem}</p>}
-      <button type="button" className="kl-primary" disabled={state === 'busy'} aria-busy={state === 'busy'} onClick={() => void make()}>
-        {state === 'busy' ? <span className="kl-spin" aria-hidden="true" /> : t('kalem.briefMake')}
-      </button>
+      <Button busy={state === 'busy'} onClick={() => void make()}>
+        {body ? t('kalem.briefAgain') : t('kalem.briefMake')}
+      </Button>
     </section>
   );
 }
@@ -417,10 +644,10 @@ function Meeting({ project }: { project: string }) {
   const t = useT();
   const [text, setText] = useState('');
   const [found, setFound] = useState<{ tasks: CapturedTask[]; decisions: { body: string; quote: string }[]; questions: string[] } | null>(null);
-  const [state, setState] = useState<'idle' | 'busy'>('idle');
+  const [state, setState] = useState<'idle' | 'reading' | 'adding'>('idle');
   const [problem, setProblem] = useState('');
   const read = async () => {
-    setState('busy');
+    setState('reading');
     setProblem('');
     try {
       setFound(await kalem.capture(project, text, lang));
@@ -432,7 +659,8 @@ function Meeting({ project }: { project: string }) {
   };
   const add = async () => {
     if (!found) return;
-    setState('busy');
+    setState('adding');
+    setProblem('');
     try {
       const fresh = found.tasks.filter((x) => !x.matches);
       const res = await board.import(
@@ -455,9 +683,9 @@ function Meeting({ project }: { project: string }) {
       {!found ? (
         <>
           <textarea className="kl-paste" value={text} dir="auto" rows={9} maxLength={20000} placeholder={t('kalem.capturePlaceholder')} onChange={(e) => setText(e.target.value)} />
-          <button type="button" className="kl-primary" disabled={state === 'busy' || text.trim().length < 10} aria-busy={state === 'busy'} onClick={() => void read()}>
-            {state === 'busy' ? <span className="kl-spin" aria-hidden="true" /> : t('kalem.read')}
-          </button>
+          <Button busy={state === 'reading'} disabled={text.trim().length < 10} onClick={() => void read()}>
+            {t('kalem.read')}
+          </Button>
         </>
       ) : (
         <div className="kl-found" dir="auto">
@@ -497,14 +725,16 @@ function Meeting({ project }: { project: string }) {
               </ul>
             </>
           )}
-          {newTasks.length + found.decisions.length > 0 && (
-            <button type="button" className="kl-primary" disabled={state === 'busy'} onClick={() => void add()}>
-              {t('kalem.import', { n: newTasks.length + found.decisions.length })}
-            </button>
-          )}
-          <button type="button" className="kl-quiet" onClick={() => setFound(null)}>
-            {t('new.cancel')}
-          </button>
+          <div className="kl-found-act">
+            <Button tone="ghost" onClick={() => setFound(null)} disabled={state === 'adding'}>
+              {t('new.cancel')}
+            </Button>
+            {newTasks.length + found.decisions.length > 0 && (
+              <Button busy={state === 'adding'} onClick={() => void add()}>
+                {t('kalem.import', { n: newTasks.length + found.decisions.length })}
+              </Button>
+            )}
+          </div>
         </div>
       )}
       {problem && <p className="kl-problem">{problem}</p>}
@@ -513,10 +743,11 @@ function Meeting({ project }: { project: string }) {
 }
 
 function Log({ project }: { project: string }) {
-  const { lang, say } = useApp();
+  const { lang } = useApp();
   const t = useT();
   const [log, setLog] = useState<Awaited<ReturnType<typeof kalem.log>> | null>(null);
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [problem, setProblem] = useState('');
   const draft = async () => {
     setBusy(true);
@@ -549,21 +780,21 @@ function Log({ project }: { project: string }) {
             </div>
           ))}
           <p className="kl-note">{log.note}</p>
-          <button
-            type="button"
-            className="kl-quiet"
+          <Button
+            tone="secondary"
+            small
             onClick={() => {
-              void navigator.clipboard.writeText(plain).then(() => say(t('kalem.copied'), 'good'));
+              void navigator.clipboard.writeText(plain).then(() => setCopied(true));
             }}
           >
-            {t('kalem.copy')}
-          </button>
+            {copied ? t('kalem.copied') : t('kalem.copy')}
+          </Button>
         </div>
       )}
       {problem && <p className="kl-problem">{problem}</p>}
-      <button type="button" className="kl-primary" disabled={busy} aria-busy={busy} onClick={() => void draft()}>
-        {busy ? <span className="kl-spin" aria-hidden="true" /> : t('kalem.logMake')}
-      </button>
+      <Button busy={busy} onClick={() => void draft()}>
+        {log ? t('kalem.logAgain') : t('kalem.logMake')}
+      </Button>
     </section>
   );
 }

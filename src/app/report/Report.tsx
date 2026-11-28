@@ -1,13 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { HEX, tints } from '../../brand/palette.ts';
-import { dayMonth, shortDate } from '../../engine/calendar.ts';
-import { contributionReport, EVIDENCE_LABEL, executionLabel, proveTask, round1 } from '../../engine/fairproof.ts';
+import { contributionReport, proveTask, round1 } from '../../engine/fairproof.ts';
 import { forecast } from '../../engine/fairguard.ts';
+import type { Task } from '../../engine/types.ts';
+import { formatDay, formatDayMonth, type Key } from '../../i18n/index.ts';
 import { inkState, type Drop } from '../../ink/Marble.ts';
 import { inkTexture } from '../../ink/texture.ts';
 import { gsap, rise, useGSAP } from '../motion.ts';
-import { useApp, usePeople, usePerson, useTeam } from '../store.ts';
+import { useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
 import './report.css';
+
+/** Where a piece of finished work stands, in the open language. */
+function stateKey(task: Task): Key {
+  if (task.status !== 'done') return 'report.notHanded';
+  if (task.execution.accepted) return 'report.accepted';
+  return task.execution.reviewedBy ? 'report.reviewed' : 'report.waiting';
+}
 
 /** One person's share as a print: every proven task is a drop of their ink. */
 function print(id: string, hex: string, areas: number[]): Promise<string> {
@@ -27,7 +35,9 @@ function print(id: string, hex: string, areas: number[]): Promise<string> {
 
 /** What a teacher can keep: one page for one person, with the reasons on it. */
 export function Report() {
-  const { tasks, member, setMember, openTask, live } = useApp();
+  const { tasks, member, setMember, openTask, live, lang } = useApp();
+  const t = useT();
+  const comma = lang === 'ar' ? '، ' : ', ';
   const team = useTeam();
   const people = usePeople();
   const person = usePerson();
@@ -63,7 +73,7 @@ export function Report() {
 
   return (
     <div className="rp scroll" ref={root}>
-      <div className="rp-pick" role="radiogroup" aria-label="Person" data-tour="people">
+      <div className="rp-pick" role="radiogroup" aria-label={t('report.person')} data-tour="people">
         {people.map((x) => (
           <button key={x.id} type="button" role="radio" aria-checked={x.id === member} style={{ '--c': x.hex } as React.CSSProperties} onClick={() => setMember(x.id)}>
             <img src={x.portrait} alt="" />
@@ -71,7 +81,7 @@ export function Report() {
           </button>
         ))}
         <button type="button" className="rp-print" onClick={() => window.print()}>
-          Print or save as PDF
+          {t('report.print')}
         </button>
       </div>
       <article className="rp-page" style={{ '--c': p.hex } as React.CSSProperties} data-tour="page">
@@ -84,45 +94,48 @@ export function Report() {
               {p.name}
             </h2>
             <p>
-              {live ? live.name : `${p.role}, ${team.name}`}. {dayMonth(live ? (tasks.map((t) => t.start ?? t.due).sort()[0] ?? team.today) : '2026-11-03')} to {shortDate(team.today)}
+              {live ? live.name : `${p.role}, ${team.name}`}.{' '}
+              {t('report.period', { from: formatDayMonth(lang, live ? (tasks.map((x) => x.start ?? x.due).sort()[0] ?? team.today) : '2026-11-03'), to: formatDay(lang, team.today) })}
             </p>
           </div>
           <dl>
             <div>
               <dd>{m.vcs.toFixed(1)}</dd>
-              <dt>points proven of {round1(m.claimed)} claimed</dt>
+              <dt>{t('report.proven', { n: round1(m.claimed) })}</dt>
             </div>
             <div>
               <dd>{Math.round(m.share * 100)}%</dd>
-              <dt>of the team’s proven work</dt>
+              <dt>{t('report.share')}</dt>
             </div>
             <div>
               <dd>{Math.round(load.ratio * 100)}%</dd>
-              <dt>on the hardest day ahead</dt>
+              <dt>{t('report.hardest')}</dt>
             </div>
           </dl>
         </header>
         <table>
-          <caption className="sr-only">Finished work</caption>
+          <caption className="sr-only">{t('report.work')}</caption>
           <thead>
             <tr>
-              <th>Finished work</th>
-              <th>Evidence</th>
-              <th>Why this number</th>
-              <th>Proven</th>
+              <th>{t('report.work')}</th>
+              <th>{t('report.evidence')}</th>
+              <th>{t('report.why')}</th>
+              <th>{t('report.provenCol')}</th>
             </tr>
           </thead>
           <tbody>
             {lines.map((l) => (
               <tr key={l.taskId} data-empty={l.pending} onClick={() => openTask(l.taskId)}>
                 <td>
-                  <button type="button">{l.title.replace(' — ', ', ')}</button>
-                  <small>{executionLabel(l.task).replace(' · ', ', ')}</small>
+                  <button type="button" dir="auto">
+                    {l.title.replace(' — ', ', ')}
+                  </button>
+                  <small>{t(stateKey(l.task))}</small>
                 </td>
-                <td>{l.task.evidence.length ? l.task.evidence.map((e) => EVIDENCE_LABEL[e.kind]).join(', ') : 'none'}</td>
+                <td>{l.task.evidence.length ? [...new Set(l.task.evidence.map((e) => t(`kind.${e.kind}` as Key)))].join(comma) : t('report.none')}</td>
                 <td>
-                  {l.pending ? 'too little proof to count' : `${l.points} × ${l.confidence.toFixed(2)} × ${l.execution.toFixed(2)}`}
-                  {l.share < 1 && `, ${Math.round(l.share * 100)}% share`}
+                  {l.pending ? t('report.tooLittle') : `${l.points} × ${l.confidence.toFixed(2)} × ${l.execution.toFixed(2)}`}
+                  {l.share < 1 && `${comma}${t('report.shareOf', { n: Math.round(l.share * 100) })}`}
                 </td>
                 <td>
                   <b>{l.verified.toFixed(1)}</b>
@@ -133,12 +146,15 @@ export function Report() {
         </table>
         {open.length > 0 && (
           <p className="rp-open">
-            <b>Still open:</b> {open.map((t) => t.title.replace(' — ', ', ')).join('; ')}.
+            <b>{t('report.open')}</b> {open.map((x) => x.title.replace(' — ', ', ')).join(lang === 'ar' ? '؛ ' : '; ')}.
           </p>
         )}
         <footer>
-          <p>Difficulty × evidence × delivery. Every number can be challenged with new evidence, and every correction is visible. ebru never scores people, only work, and a person gives the mark.</p>
-          <p>{live ? '' : 'Fictional sample team. '}{tasks.filter((t) => t.status === 'done' && proveTask(t).verified > 0).length} proven tasks in this project.</p>
+          <p>{t('report.method')}</p>
+          <p>
+            {live ? '' : `${t('report.sample')} `}
+            {t('report.count', { n: tasks.filter((x) => x.status === 'done' && proveTask(x).verified > 0).length })}
+          </p>
         </footer>
       </article>
       <span className="sr-only" style={{ color: HEX.ink }}>

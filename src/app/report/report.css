@@ -27,29 +27,30 @@
 }
 
 .rp-pick button[aria-checked='true'] {
-  background: var(--ink);
-  color: var(--bone);
+  background: var(--fg);
+  color: var(--ink);
 }
 
 .rp-pick button:not([aria-checked='true']):hover {
-  background: rgb(8 8 13 / 10%);
+  background: var(--surface-2);
 }
 
 .rp-pick .rp-print {
-  margin-left: auto;
-  height: 50px;
+  margin-inline-start: auto;
+  height: 46px;
   padding: 0 24px;
   border-radius: 17px;
-  box-shadow: inset 0 0 0 2px var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--rule-2);
 }
 
 .rp-page {
   max-width: 1120px;
   margin: 22px auto 0;
-  border-radius: 10px;
+  border-radius: 14px;
   overflow: hidden;
   background: var(--bone);
-  box-shadow: 0 30px 70px rgb(120 20 70 / 26%);
+  color: var(--ink);
+  box-shadow: 0 30px 70px rgb(0 0 0 / 45%);
 }
 
 .rp-art {

@@ -1,399 +1,403 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { HEX } from '../../brand/palette.ts';
-import { shortDate, weekdayName } from '../../engine/calendar.ts';
-import { contributionReport, evidenceConfidence, proveTask, round1 } from '../../engine/fairproof.ts';
-import { forecast } from '../../engine/fairguard.ts';
+import { daysBetween } from '../../engine/calendar.ts';
+import { contributionReport, round1 } from '../../engine/fairproof.ts';
+import { alerts, forecast } from '../../engine/fairguard.ts';
 import type { Task } from '../../engine/types.ts';
-import { plop } from '../../site/ui/sound.ts';
-import { gsap, reducedMotion, useGSAP } from '../motion.ts';
-import { Empty } from '../Empty.tsx';
+import { formatDay, formatWeekday, type Key } from '../../i18n/index.ts';
 import { useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
-import { Water } from './water.ts';
+import { rightsOf, stageOf, type Stage } from '../rights.ts';
+import { Avatar, Badge, Button, EmptyState } from '../ui.tsx';
 import './board.css';
 
-const title = (t: Task) => t.title.replace(' — ', ', ');
+type Column = 'todo' | 'doing' | 'done';
+type Filter = 'all' | 'mine' | 'nobody';
 
-function Slip({ task, risky, onGrab }: { task: Task; risky: boolean; onGrab: (task: Task, e: ReactPointer) => void }) {
+const COLUMN_OF: Record<Stage, Column> = { todo: 'todo', doing: 'doing', handed: 'done', accepted: 'done' };
+
+/** The board's task panel opens on a part of the task: the hand-in, or the check. */
+export function openAt(id: string, part?: 'hand' | 'check') {
+  useApp.setState({ open: id, openPart: part ?? null });
+}
+
+/**
+ * The board: every task in one of three columns, To do, Doing and Done, in plain words. A task moves along with its
+ * owner (a button on the card, or a drag), and is done only when it is handed in with proof. The forecast's warning
+ * sits above the columns, never on top of them.
+ */
+export function Board() {
+  const { tasks, live, go, lang } = useApp();
+  const team = useTeam();
+  const t = useT();
   const person = usePerson();
-  const openTask = useApp((s) => s.openTask);
-  const who = task.assignees.map((a) => person(a.member)!).filter(Boolean);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [adding, setAdding] = useState(false);
+  const [over, setOver] = useState<Column | null>(null);
+  const [problem, setProblem] = useState('');
+  const dragged = useRef<string | null>(null);
+  const me = live?.me;
+  const composing = useApp((s) => s.composing);
+  useEffect(() => {
+    if (!composing) return;
+    setAdding(true);
+    useApp.setState({ composing: false });
+  }, [composing]);
+
+  const f = useMemo(() => forecast(team, tasks), [team, tasks]);
+  const worst = useMemo(() => alerts(f)[0], [f]);
+  const risky = useMemo(() => new Set(f.members.flatMap((m) => m.atRisk)), [f]);
+  const report = useMemo(() => contributionReport(team, tasks), [team, tasks]);
+
+  const shown = tasks.filter((x) => (filter === 'mine' ? x.assignees.some((a) => a.member === me) : filter === 'nobody' ? x.assignees.length === 0 && x.status !== 'done' : true));
+  const columns: Record<Column, Task[]> = { todo: [], doing: [], done: [] };
+  const later: Task[] = [];
+  for (const x of shown) {
+    if (x.status === 'backlog') later.push(x);
+    else columns[COLUMN_OF[stageOf(x)]].push(x);
+  }
+  columns.todo.sort((a, b) => a.due.localeCompare(b.due));
+  columns.doing.sort((a, b) => a.due.localeCompare(b.due));
+  columns.done.sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
+  const nothing = tasks.length === 0;
+
+  // A card dropped on a column asks for the same thing its buttons do; done always goes through the hand-in.
+  const drop = (column: Column) => (e: DragEvent) => {
+    e.preventDefault();
+    setOver(null);
+    const id = dragged.current ?? e.dataTransfer.getData('text/x-ebru-task');
+    dragged.current = null;
+    const task = tasks.find((x) => x.id === id);
+    if (!task) return;
+    const from = COLUMN_OF[stageOf(task)];
+    if (from === column) return;
+    const rights = rightsOf(task, live);
+    const s = useApp.getState();
+    const fail = (err: unknown) => setProblem(s.backend ? s.backend.explain(err) : String(err));
+    setProblem('');
+    if (column === 'done') {
+      if (rights.works || rights.claims) openAt(task.id, 'hand');
+      else setProblem(t('board.onlyOwners', { title: task.title }));
+      return;
+    }
+    if (from === 'done') {
+      if (rights.works) void s.reopen(task.id).catch(fail);
+      else setProblem(t('board.onlyOwners', { title: task.title }));
+      return;
+    }
+    if (rights.claims && column === 'doing') {
+      void s
+        .claim(task.id)
+        .then(() => s.start(task.id))
+        .catch(fail);
+      return;
+    }
+    if (!rights.works) {
+      setProblem(t('board.onlyOwners', { title: task.title }));
+      return;
+    }
+    void (column === 'doing' ? s.start(task.id) : s.putBack(task.id)).catch(fail);
+  };
+
+  const zone = (column: Column) => ({
+    onDragOver: (e: DragEvent) => {
+      if (!dragged.current) return;
+      e.preventDefault();
+      if (over !== column) setOver(column);
+    },
+    onDragLeave: (e: DragEvent) => {
+      if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setOver(null);
+    },
+    onDrop: drop(column),
+  });
+
+  const card = (x: Task) => <Card key={x.id} task={x} risky={risky.has(x.id)} onDrag={(id) => (dragged.current = id)} />;
+
   return (
-    <li className="slip" data-id={task.id} data-tour={task.id === 'ATL-28' ? 'slip' : undefined}>
-      <button type="button" onPointerDown={(e) => onGrab(task, e)} onClick={() => openTask(task.id)}>
-        <i className="slip-drop" style={{ '--s': `${13 + Math.sqrt(task.points) * 8}px`, background: who[0]?.hex ?? 'transparent' } as React.CSSProperties} title={`Difficulty ${task.points}`}>
-          <u>{task.points}</u>
-        </i>
-        <span>
-          <b>{title(task)}</b>
-          <small>
-            {who.length ? who.map((w) => w.first).join(' and ') : 'Nobody yet'}, {weekdayName(task.due, 'short')} {Number(task.due.slice(8))}
-            {risky && <em>at risk</em>}
-          </small>
+    <div className="kb scroll">
+      <div className="kb-bar">
+        <div className="toggles" role="group" aria-label={t('board.filter')}>
+          {(['all', 'mine', 'nobody'] as const).map((v) => (
+            <button key={v} type="button" className="toggle" aria-pressed={filter === v} onClick={() => setFilter(v)} disabled={!live && v === 'mine'}>
+              {t(`board.filter.${v}` as Key)}
+            </button>
+          ))}
+        </div>
+        {!live?.archived && (
+          <Button small onClick={() => setAdding(true)} disabled={adding}>
+            {t('board.newTask')}
+          </Button>
+        )}
+      </div>
+
+      {worst && !nothing && (
+        <button type="button" className="kb-alert" onClick={() => go('guard')}>
+          <i style={{ background: person(worst.member.id)?.hex ?? HEX.saff }} aria-hidden="true" />
+          <span>
+            <b>{t('board.alert', { name: worst.member.first, day: formatWeekday(lang, worst.day) })}</b> {t('board.alertLoad', { n: Math.round(worst.ratio * 100) })}
+          </span>
+          <em>{t('board.alertGo')}</em>
+        </button>
+      )}
+
+      {problem && (
+        <p className="inline-note kb-problem" data-tone="bad" role="alert">
+          {problem}
+          <button type="button" className="inline-x" aria-label={t('ui.close')} onClick={() => setProblem('')}>
+            ×
+          </button>
+        </p>
+      )}
+
+      <div className="kb-cols">
+        <section className="kb-col" data-col="todo" data-over={over === 'todo' || undefined} aria-labelledby="col-todo" {...zone('todo')}>
+          <header>
+            <h2 id="col-todo">{t('board.todo')}</h2>
+            <span className="kb-count">{columns.todo.length}</span>
+          </header>
+          {adding && <Composer onClose={() => setAdding(false)} />}
+          {nothing && !adding ? (
+            <EmptyState title={t('board.emptyTitle')} line={t('board.emptyLine')} color={HEX.verm}>
+              <Button onClick={() => setAdding(true)}>{t('board.addFirst')}</Button>
+              {live && (
+                <Button tone="secondary" onClick={() => useApp.setState({ kalem: true, kalemTab: 'meeting' })}>
+                  {t('board.pasteNotes')}
+                </Button>
+              )}
+            </EmptyState>
+          ) : (
+            <ul className="kb-list">
+              {columns.todo.map(card)}
+              {columns.todo.length === 0 && !adding && <li className="kb-hint">{filter === 'all' ? t('board.todoEmpty') : t('board.filterEmpty')}</li>}
+            </ul>
+          )}
+          {later.length > 0 && (
+            <details className="kb-later">
+              <summary>{t('board.later', { n: later.length })}</summary>
+              <ul className="kb-list">{later.map(card)}</ul>
+            </details>
+          )}
+        </section>
+
+        <section className="kb-col" data-col="doing" data-over={over === 'doing' || undefined} aria-labelledby="col-doing" {...zone('doing')}>
+          <header>
+            <h2 id="col-doing">{t('board.doing')}</h2>
+            <span className="kb-count">{columns.doing.length}</span>
+          </header>
+          <ul className="kb-list">
+            {columns.doing.map(card)}
+            {columns.doing.length === 0 && <li className="kb-hint">{t('board.doingEmpty')}</li>}
+          </ul>
+        </section>
+
+        <section className="kb-col" data-col="done" data-over={over === 'done' || undefined} aria-labelledby="col-done" {...zone('done')}>
+          <header>
+            <h2 id="col-done">{t('board.done')}</h2>
+            <span className="kb-count">{columns.done.length}</span>
+          </header>
+          {report.totalClaimed > 0 && (
+            <p className="kb-proven" title={t('board.provenWhy')}>
+              <b>{round1(report.totalVerified)}</b> {t('board.provenOf', { n: round1(report.totalClaimed) })}
+            </p>
+          )}
+          <ul className="kb-list">
+            {columns.done.map(card)}
+            {columns.done.length === 0 && <li className="kb-hint">{t('board.doneEmpty')}</li>}
+          </ul>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/** One task on the board: what it is, who does it, when it is due, how big it is, its proof, and the next step. */
+function Card({ task, risky, onDrag }: { task: Task; risky: boolean; onDrag: (id: string) => void }) {
+  const live = useApp((s) => s.live);
+  const busy = useApp((s) => Boolean(s.saving[task.id]));
+  const lang = useApp((s) => s.lang);
+  const team = useTeam();
+  const people = usePeople();
+  const t = useT();
+  const owners = task.assignees.map((a) => people.find((p) => p.id === a.member)).filter((p) => p !== undefined);
+  const stage = stageOf(task);
+  const rights = rightsOf(task, live);
+  const left = daysBetween(team.today, task.due);
+  const late = stage !== 'handed' && stage !== 'accepted' && left < 0;
+  const s = useApp.getState();
+  const fail = (err: unknown) => s.say(s.backend ? s.backend.explain(err) : String(err), 'warn');
+
+  let action: { label: string; run: () => void; tone?: 'primary' | 'secondary' } | null = null;
+  if (!live?.archived) {
+    if (rights.claims && stage === 'todo') action = { label: t('task.take'), run: () => void s.claim(task.id).catch(fail), tone: 'secondary' };
+    else if (rights.works && stage === 'todo') action = { label: t('task.start'), run: () => void s.start(task.id).catch(fail), tone: 'secondary' };
+    else if (rights.works && stage === 'doing') action = { label: t('task.handIn'), run: () => openAt(task.id, 'hand') };
+    else if (rights.checks && live) action = { label: t('task.check'), run: () => openAt(task.id, 'check') };
+  }
+
+  const estimate = task.estimate;
+  return (
+    <li
+      className="kb-card"
+      data-stage={stage}
+      data-saving={busy || undefined}
+      data-late={late || undefined}
+      draggable={!busy && !live?.archived}
+      onDragStart={(e) => {
+        onDrag(task.id);
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/x-ebru-task', task.id);
+      }}
+      style={{ '--c': owners[0]?.hex ?? 'var(--fg-3)' } as React.CSSProperties}
+    >
+      <button type="button" className="kb-open" onClick={() => openAt(task.id)} aria-label={t('task.open', { title: task.title })} />
+      <h3 dir="auto">{task.title}</h3>
+      <p className="kb-meta">
+        {owners.length ? (
+          <span className="kb-who">
+            {owners.map((o) => (
+              <Avatar key={o.id} person={o} size={22} />
+            ))}
+            <span>{owners.map((o) => o.first).join(', ')}</span>
+          </span>
+        ) : (
+          <span className="kb-who kb-nobody">{t('task.nobody')}</span>
+        )}
+        <span className="kb-due" data-late={late || undefined} data-risk={(risky && !late) || undefined}>
+          {late ? t('task.late', { n: -left }) : left === 0 ? t('task.today') : formatDay(lang, task.due)}
         </span>
-      </button>
+      </p>
+      <p className="kb-foot">
+        {estimate === 'estimating' ? (
+          <Badge tone="info" pulse>
+            {t('task.estimating')}
+          </Badge>
+        ) : estimate === 'failed' || estimate === 'off' ? (
+          <Badge tone="warn">{t('task.pickPoints')}</Badge>
+        ) : (
+          <span className="kb-points" title={t('task.pointsWhy')}>
+            {t('task.points', { n: task.points })}
+          </span>
+        )}
+        {task.evidence.length > 0 && (
+          <span className="kb-proof" title={t('task.proofCount', { n: task.evidence.length })}>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M10.5 4.5 5.8 9.2a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5.2 5.2a4.2 4.2 0 0 0 6 6l4-4" />
+            </svg>
+            {task.evidence.length}
+          </span>
+        )}
+        {stage === 'handed' && <Badge tone="warn">{t('task.waitingCheck')}</Badge>}
+        {stage === 'accepted' && <Badge tone="good">{t('task.accepted')}</Badge>}
+        {stage === 'doing' && task.reviewNote && <Badge tone="bad">{t('task.sentBack')}</Badge>}
+        {risky && stage !== 'handed' && stage !== 'accepted' && !late && <Badge tone="warn">{t('task.atRisk')}</Badge>}
+      </p>
+      {action && (
+        <Button small tone={action.tone ?? 'primary'} className="kb-act" busy={busy} onClick={action.run}>
+          {action.label}
+        </Button>
+      )}
+      {busy && <span className="kb-saving" role="status" aria-label={t('task.saving')} />}
     </li>
   );
 }
 
-/** Tasks go from paper, into the water, into the picture. */
-export function Board() {
-  const { tasks, openTask, start, putBack, deliver, addTask, say, fresh, go, setMember } = useApp();
+/**
+ * A new task, written right where it will appear. The button keeps its place and shows it is saving until the server
+ * made the task; the task then appears once, and Kalem estimates it. The composer stays open for the next one.
+ */
+function Composer({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const { live, addTask, lang } = useApp();
   const team = useTeam();
-  const tr = useT();
   const people = usePeople();
-  const person = usePerson();
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const bath = useRef<HTMLDivElement>(null);
-  const water = useRef<Water | null>(null);
-  const labels = useRef(new Map<string, HTMLButtonElement>());
-  const ghost = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<{ id: string; kind: 'slip' | 'float' } | null>(null);
-  const [over, setOver] = useState<'water' | 'picture' | 'paper' | null>(null);
-  const [reading, setReading] = useState<{ id: string; x: number; y: number } | null>(null);
-  const [lit, setLit] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState('');
-  const [draftFor, setDraftFor] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [owner, setOwner] = useState<string | null>(live?.me ?? null);
+  const [due, setDue] = useState(team.deadline);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [added, setAdded] = useState('');
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => input.current?.focus(), []);
 
-  const todo = tasks.filter((t) => t.status === 'todo').sort((a, b) => a.due.localeCompare(b.due));
-  const later = tasks.filter((t) => t.status === 'backlog');
-  const floating = tasks.filter((t) => t.status === 'doing' || t.status === 'review');
-  const empty = tasks.filter((t) => t.status === 'done' && proveTask(t).pending);
-  const report = useMemo(() => contributionReport(team, tasks), [team, tasks]);
-  const risk = useMemo(() => new Set(forecast(team, tasks).members.flatMap((m) => m.atRisk)), [team, tasks]);
-  const byShare = [...report.members].sort((a, b) => b.share - a.share);
-
-  // One bath for everything that floats and everything that is proven
-  useEffect(() => {
-    let w: Water;
+  const add = async () => {
+    const text = title.trim();
+    if (!text || busy) return;
+    setBusy(true);
+    setProblem('');
     try {
-      w = new Water(canvas.current!);
-    } catch {
-      bath.current!.dataset.inkFailed = '';
-      return;
+      await addTask(text, owner, 0, due);
+      setTitle('');
+      setAdded(text);
+      input.current?.focus();
+    } catch (e) {
+      const b = useApp.getState().backend;
+      setProblem(b ? b.explain(e) : String(e));
     }
-    water.current = w;
-    const measure = () => {
-      const box = bath.current!;
-      const W = box.clientWidth;
-      const H = box.clientHeight;
-      const narrow = W < 820;
-      const side = narrow ? W : Math.min(W * 0.42, 560);
-      // The picture takes the room that the count and the list under it leave.
-      const below = box.querySelector<HTMLElement>('.proven')?.offsetHeight ?? 240;
-      const r = narrow ? Math.min(W * 0.36, 150) : Math.max(84, Math.min(side * 0.4, (H - below - 92 - 148) / 2));
-      w.layout = {
-        width: W,
-        height: H,
-        picture: narrow ? { x: W / 2, y: H - r - 400, r } : { x: W - side / 2 - 6, y: 92 + r, r },
-        tray: narrow ? { left: 20, top: 84, right: W - 20, bottom: H - r * 2 - 450 } : { left: 26, top: 96, right: W - side - 14, bottom: H - 96 },
-      };
-      box.style.setProperty('--px', `${w.layout.picture.x}px`);
-      box.style.setProperty('--py', `${w.layout.picture.y}px`);
-      box.style.setProperty('--pr', `${r}px`);
-      box.style.setProperty('--side', `${side}px`);
-      w.arrange();
-    };
-    const ro = new ResizeObserver(measure);
-    ro.observe(bath.current!);
-    measure();
-    w.sync(useApp.getState().tasks);
-    const tick = (_t: number, deltaMs: number) => {
-      w.frame(deltaMs);
-      for (const f of w.floats) {
-        const el = labels.current.get(f.id);
-        if (!el) continue;
-        const [x, y] = w.toPixels(f.x, f.y);
-        const r = f.r * w.layout.height;
-        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-        el.style.setProperty('--r', `${r.toFixed(1)}px`);
-      }
-    };
-    gsap.ticker.add(tick);
-    return () => {
-      gsap.ticker.remove(tick);
-      ro.disconnect();
-      w.dispose();
-      water.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    water.current?.sync(tasks);
-  }, [tasks]);
-  useEffect(() => {
-    if (water.current) water.current.focus = lit;
-  }, [lit]);
-
-  // A drop that has just been proven lands in the picture.
-  useEffect(() => {
-    const w = water.current;
-    if (!fresh || !w || Date.now() - fresh.at > 900) return;
-    w.pulse(w.layout.picture.x, w.layout.picture.y, 0.5);
-    plop(0.8, 0.9);
-    const el = document.querySelector('.proven-sum b');
-    if (el && !reducedMotion()) gsap.fromTo(el, { scale: 1.25 }, { scale: 1, duration: 0.9, ease: 'elastic.out(1, 0.4)' });
-  }, [fresh]);
-
-  useGSAP(() => {
-    if (reducedMotion()) return;
-    gsap.from('.slip', { x: -60, opacity: 0, stagger: 0.04, duration: 0.8, delay: 0.25, clearProps: 'all' });
-    gsap.from('.floater > span', { opacity: 0, stagger: 0.06, duration: 0.7, delay: 0.6, clearProps: 'opacity' });
-  }, []);
-
-  const local = (e: { clientX: number; clientY: number }): [number, number] => {
-    const box = bath.current!.getBoundingClientRect();
-    return [e.clientX - box.left, e.clientY - box.top];
-  };
-  const place = (px: number, py: number): 'water' | 'picture' | 'paper' => {
-    const w = water.current!;
-    if (px < 0) return 'paper';
-    const p = w.layout.picture;
-    return Math.hypot(px - p.x, py - p.y) < p.r * 1.25 ? 'picture' : 'water';
-  };
-
-  /** Dragging, for paper slips and floating drops alike. A press without a move is a click. */
-  const grab = (task: Task, kind: 'slip' | 'float') => (e: ReactPointer) => {
-    if (e.button !== 0) return;
-    const w = water.current;
-    if (!w) return;
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const target = e.currentTarget as HTMLElement;
-    let moved = false;
-    let lx = startX;
-    let ly = startY;
-    const move = (ev: PointerEvent) => {
-      if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
-      if (!moved) {
-        moved = true;
-        setDrag({ id: task.id, kind });
-        document.body.style.userSelect = 'none';
-      }
-      const [px, py] = local(ev);
-      setOver(place(px, py));
-      if (kind === 'slip') {
-        const g = ghost.current;
-        if (g) g.style.transform = `translate3d(${ev.clientX}px, ${ev.clientY}px, 0)`;
-      } else {
-        const f = w.floats.find((x) => x.id === task.id);
-        if (f) {
-          f.held = true;
-          const [x, y] = w.toUnits(px, py);
-          f.vx = (ev.clientX - lx) / 16;
-          f.vy = (ev.clientY - ly) / 16;
-          f.x = x;
-          f.y = y;
-        }
-      }
-      lx = ev.clientX;
-      ly = ev.clientY;
-    };
-    const up = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
-      document.body.style.userSelect = '';
-      const f = w.floats.find((x) => x.id === task.id);
-      if (f) {
-        f.held = false;
-        f.vx = f.vy = 0;
-      }
-      setDrag(null);
-      setOver(null);
-      if (!moved) return;
-      // The click that follows a drag is not a click.
-      target.addEventListener('click', (c) => c.stopPropagation(), { capture: true, once: true });
-      window.setTimeout(() => target.removeEventListener('click', () => undefined, { capture: true }), 0);
-      const [px, py] = local(ev);
-      const where = place(px, py);
-      if (kind === 'slip' && where === 'water') {
-        start(task.id);
-        window.setTimeout(() => {
-          const g = w.floats.find((x) => x.id === task.id);
-          if (g) [g.x, g.y] = w.toUnits(px, py);
-        }, 0);
-        w.pulse(px, py, 0.6);
-        plop(0.7);
-      } else if (kind === 'slip' && where === 'picture') {
-        say('First into the water. A picture needs proof.', 'warn');
-        plop(0.95, 0.4);
-      } else if (kind === 'float' && where === 'picture') {
-        if (evidenceConfidence(task) < 0.3) deliver(task.id);
-        else w.fly([px, py], [w.layout.picture.x, w.layout.picture.y], task.assignees[0]?.member, 0.55, () => deliver(task.id));
-        plop(0.5);
-      } else if (kind === 'float' && where === 'paper') {
-        putBack(task.id);
-        plop(0.9, 0.5);
-      }
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
-  };
-
-  const readPicture = (e: ReactPointer) => {
-    const w = water.current;
-    if (!w || drag) return;
-    const [px, py] = local(e);
-    const id = w.pieceAt(px, py);
-    setReading(id ? { id, x: px, y: py } : null);
-  };
-  const piece = reading ? tasks.find((t) => t.id === reading.id) : null;
-  const dragged = drag ? tasks.find((t) => t.id === drag.id) : null;
-
-  const add = () => {
-    if (!draft.trim()) return;
-    addTask(draft.trim(), draftFor, 3);
-    setDraft('');
-    setAdding(false);
-    plop(0.4);
+    setBusy(false);
   };
 
   return (
-    <div className="board" data-drag={drag?.kind} data-over={over}>
-      <section className="paper" data-tour="todo" aria-label="To do">
-        <header>
-          <h2>To do</h2>
-          <span>{todo.length}</span>
-          <button type="button" className="plus" aria-label="Add a task" aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            +
+    <form
+      className="kb-composer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void add();
+      }}
+    >
+      <label className="sr-only" htmlFor="new-task">
+        {t('board.taskTitle')}
+      </label>
+      <textarea
+        id="new-task"
+        ref={input}
+        rows={2}
+        dir="auto"
+        maxLength={160}
+        placeholder={t('board.taskPlaceholder')}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            void add();
+          } else if (e.key === 'Escape') onClose();
+        }}
+      />
+      <div className="kb-composer-row">
+        <div className="kb-owners" role="radiogroup" aria-label={t('board.who')}>
+          {people.map((p) => (
+            <button key={p.id} type="button" role="radio" aria-checked={owner === p.id} title={p.id === live?.me ? t('board.me') : p.first} onClick={() => setOwner(p.id)}>
+              <Avatar person={p} size={26} />
+              {p.id === live?.me && <span>{t('board.me')}</span>}
+            </button>
+          ))}
+          <button type="button" role="radio" aria-checked={owner === null} onClick={() => setOwner(null)} className="kb-owner-none">
+            {t('board.nobody')}
           </button>
-        </header>
-        {adding && (
-          <form
-            className="draft"
-            onSubmit={(e) => {
-              e.preventDefault();
-              add();
-            }}
-          >
-            <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="What has to be done?" aria-label="Task title" />
-            <div>
-              {people.map((p) => (
-                <button key={p.id} type="button" aria-pressed={draftFor === p.id} aria-label={p.first} style={{ '--c': p.hex } as React.CSSProperties} onClick={() => setDraftFor(draftFor === p.id ? null : p.id)}>
-                  <i />
-                </button>
-              ))}
-              <button type="submit" className="draft-go" disabled={!draft.trim()}>
-                Add
-              </button>
-            </div>
-          </form>
-        )}
-        {tasks.length === 0 && !adding ? (
-          <Empty title={tr('empty.boardTitle')} line={tr('empty.boardLine')} act={tr('empty.boardAct')} onAct={() => setAdding(true)} color={HEX.verm} />
-        ) : (
-          <ul>
-            {todo.map((t) => (
-              <Slip key={t.id} task={t} risky={risk.has(t.id)} onGrab={(task, e) => grab(task, 'slip')(e)} />
-            ))}
-          </ul>
-        )}
-        {later.length > 0 && (
-          <details>
-            <summary>Later, {later.length}</summary>
-            <ul>
-              {later.map((t) => (
-                <Slip key={t.id} task={t} risky={false} onGrab={(task, e) => grab(task, 'slip')(e)} />
-              ))}
-            </ul>
-          </details>
-        )}
-      </section>
-
-      <section className="bath" ref={bath} aria-label="In the water, and proven">
-        <canvas ref={canvas} aria-hidden="true" />
-        <header className="bath-head" data-tour="water">
-          <h2>In the water</h2>
-          <p>{floating.length === 0 ? 'Pull a slip in to start it.' : 'Pull a drop into the picture when it is proven.'}</p>
-        </header>
-        {floating.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className="floater"
-            data-held={drag?.id === t.id}
-            data-tour={t.id === 'ATL-36' ? 'floater' : undefined}
-            ref={(el) => {
-              if (el) labels.current.set(t.id, el);
-              else labels.current.delete(t.id);
-            }}
-            onPointerDown={grab(t, 'float')}
-            onClick={() => openTask(t.id)}
-            aria-label={`${title(t)}, ${Math.round((t.progress ?? 0) * 100)} percent, due ${shortDate(t.due)}`}
-          >
-            <i />
-            <span>
-              <b>{title(t)}</b>
-              <small>
-                {t.status === 'review' ? 'in review' : `${Math.round((t.progress ?? 0) * 100)}%`}, {t.evidence.length} {t.evidence.length === 1 ? 'proof' : 'proofs'}
-                {risk.has(t.id) && <em>at risk</em>}
-              </small>
-            </span>
-          </button>
-        ))}
-        <div className="picture" data-tour="picture" onPointerMove={readPicture} onPointerLeave={() => setReading(null)} onClick={() => piece && openTask(piece.id)} />
-        {piece && reading && (
-          <div className="piece" style={{ left: reading.x, top: reading.y }}>
-            <b>{title(piece)}</b>
-            <span>
-              {person(piece.assignees[0]?.member)?.first}, {round1(proveTask(piece).verified)} proven
-            </span>
-          </div>
-        )}
-        <div className="proven">
-          <p className="proven-sum" data-tour="sum">
-            <b>{report.totalVerified.toFixed(1)}</b>
-            <span>
-              of {round1(report.totalClaimed)} points
-              <br />
-              are proven
-            </span>
-          </p>
-          <ul onPointerLeave={() => setLit(null)}>
-            {byShare.map((m) => (
-              <li key={m.member.id}>
-                <button
-                  type="button"
-                  data-off={lit !== null && lit !== m.member.id}
-                  onPointerEnter={() => setLit(m.member.id)}
-                  onFocus={() => setLit(m.member.id)}
-                  onBlur={() => setLit(null)}
-                  onClick={() => {
-                    setMember(m.member.id);
-                    go('report');
-                  }}
-                >
-                  <i style={{ background: person(m.member.id)?.hex ?? HEX.bone }} />
-                  {m.member.first}
-                  <span>{Math.round(m.share * 100)}%</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {empty.length > 0 && (
-            <div className="hollow" data-tour="hollow">
-              <p>
-                {empty.length} finished {empty.length === 1 ? 'task has' : 'tasks have'} no proof yet
-              </p>
-              {empty.map((t) => (
-                <button key={t.id} type="button" onClick={() => openTask(t.id)} style={{ '--c': person(t.assignees[0]?.member)?.hex ?? HEX.bone } as React.CSSProperties}>
-                  <i />
-                  {title(t)}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
-      </section>
-
-      {dragged && drag?.kind === 'slip' && (
-        <div className="ghost" ref={ghost}>
-          <i style={{ background: person(dragged.assignees[0]?.member)?.hex ?? HEX.bone }} />
-          <b>{title(dragged)}</b>
-        </div>
+        <label className="kb-due-pick">
+          <span>{t('board.due')}</span>
+          <input type="date" value={due} max={team.deadline} onChange={(e) => setDue(e.target.value || team.deadline)} />
+        </label>
+      </div>
+      {problem && (
+        <p className="inline-note" data-tone="bad" role="alert">
+          {problem}
+        </p>
       )}
-    </div>
+      {added && !problem && (
+        <p className="inline-note" data-tone="good" role="status">
+          {t('board.added', { title: added })}
+        </p>
+      )}
+      <div className="kb-composer-act">
+        <span className="fine">{live ? t('board.kalemEstimates') : t('board.sampleNote', { day: formatDay(lang, team.deadline) })}</span>
+        <Button tone="ghost" small onClick={onClose} disabled={busy}>
+          {t('board.close')}
+        </Button>
+        <Button type="submit" small busy={busy} disabled={!title.trim()}>
+          {t('board.add')}
+        </Button>
+      </div>
+    </form>
   );
 }

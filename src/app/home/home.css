@@ -1,15 +1,12 @@
 /*
- * The dashboard, for every day: calm paper, white cards, ink for words. Colour is kept for the
- * people and for what needs a decision.
+ * The dashboard, for every day: ink, surfaces on a hairline, bone for words. Colour is kept for the people and for what
+ * needs a decision.
  */
 .stage[data-view='home'] {
-  --room: #f3eee6;
-  --on-room: var(--ink);
-  --card: #fffdf9;
-  --rule: rgb(8 8 13 / 9%);
-  --quiet: rgb(8 8 13 / 62%);
-  --over: #c8371b;
-  --room-ok: #0b7d71;
+  --card: var(--surface);
+  --quiet: var(--fg-2);
+  --over: var(--bad);
+  --room-ok: var(--good);
 }
 
 .home {
@@ -26,7 +23,7 @@
   border: 1px solid var(--rule);
   border-radius: 22px;
   background: var(--card);
-  box-shadow: 0 1px 2px rgb(8 8 13 / 4%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
 }
 
 /* The sentence, and how even the week is */
@@ -63,8 +60,8 @@
 }
 
 .hm-balance:hover {
-  border-color: rgb(8 8 13 / 22%);
-  box-shadow: 0 6px 20px rgb(8 8 13 / 8%);
+  border-color: rgb(244 236 224 / 22%);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 24%);
 }
 
 .hm-balance b {
@@ -88,7 +85,7 @@
   height: 6px;
   margin-top: 12px;
   border-radius: 3px;
-  background: rgb(8 8 13 / 8%);
+  background: rgb(244 236 224 / 8%);
   overflow: hidden;
 }
 
@@ -136,12 +133,12 @@
 }
 
 .mate > button:hover {
-  background: rgb(8 8 13 / 4%);
+  background: rgb(244 236 224 / 4%);
 }
 
 .mate > button[aria-pressed='true'] {
-  border-color: rgb(8 8 13 / 20%);
-  background: rgb(8 8 13 / 5%);
+  border-color: rgb(244 236 224 / 20%);
+  background: rgb(244 236 224 / 5%);
 }
 
 .mate-ring {
@@ -152,7 +149,7 @@
 }
 
 .hm-team .ring-track {
-  stroke: #ece5da;
+  stroke: var(--surface-3);
 }
 
 .hm-team .ring-rim {
@@ -263,13 +260,13 @@
   min-height: 0;
   padding: clamp(18px, 2.6vh, 26px) clamp(20px, 1.8vw, 28px) clamp(18px, 2.6vh, 24px);
   border-color: rgb(255 180 58 / 55%);
-  background: #fff7e6;
+  background: rgb(255 180 58 / 10%);
   box-shadow: inset 5px 0 0 var(--saff);
 }
 
 .hm-decide[data-calm='true'] {
   border-color: rgb(15 157 143 / 35%);
-  background: #eef7f4;
+  background: rgb(15 157 143 / 12%);
   box-shadow: inset 5px 0 0 var(--teal);
 }
 
@@ -304,7 +301,7 @@
   width: 34px;
   height: 16px;
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--fg-2);
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -370,8 +367,8 @@
 
 .hm-act .hm-yes {
   padding-inline: 24px;
-  background: var(--ink);
-  color: var(--bone);
+  background: var(--fg);
+  color: var(--ink);
 }
 
 .hm-act .hm-yes:hover {
@@ -383,12 +380,12 @@
 }
 
 .hm-act .hm-no {
-  border: 1.5px solid rgb(8 8 13 / 18%);
+  border: 1.5px solid rgb(244 236 224 / 18%);
 }
 
 .hm-act .hm-no:hover {
-  border-color: rgb(8 8 13 / 38%);
-  background: rgb(8 8 13 / 4%);
+  border-color: rgb(244 236 224 / 38%);
+  background: rgb(244 236 224 / 4%);
 }
 
 .hm-act .hm-why {
@@ -397,7 +394,7 @@
 }
 
 .hm-act .hm-why:hover {
-  background: rgb(8 8 13 / 5%);
+  background: rgb(244 236 224 / 5%);
 }
 
 .hm-next {
@@ -453,12 +450,12 @@
   min-height: 52px;
   padding: 8px;
   border-radius: 12px;
-  text-align: left;
+  text-align: start;
   transition: background 0.18s;
 }
 
 .next-open:hover {
-  background: rgb(8 8 13 / 4%);
+  background: rgb(244 236 224 / 4%);
 }
 
 .next-open b {
@@ -481,7 +478,7 @@
 .next-open small {
   padding: 4px 10px 5px;
   border-radius: 999px;
-  background: rgb(8 8 13 / 6%);
+  background: rgb(244 236 224 / 6%);
   font-size: 13px;
   font-weight: 550;
   white-space: nowrap;
@@ -490,12 +487,12 @@
 
 .next-open small[data-state='review'] {
   background: rgb(42 61 240 / 10%);
-  color: #2433c4;
+  color: var(--info);
 }
 
 .next-open small[data-state='doing'] {
   background: rgb(255 180 58 / 22%);
-  color: #8a5a00;
+  color: var(--warn);
 }
 
 /* Who does it */
@@ -507,15 +504,40 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  margin-left: 6px;
+  margin-inline-start: 6px;
   padding: 5px 8px;
   border-radius: 14px;
   transition: background 0.18s;
 }
 
-.own-now:hover,
+button.own-now:hover,
 .own-now[aria-expanded='true'] {
-  background: rgb(8 8 13 / 6%);
+  background: rgb(244 236 224 / 6%);
+}
+
+/* someone who may not give the task away sees who has it, nothing to press */
+.own-now[data-static] {
+  cursor: default;
+}
+
+/* a change on its way to the server */
+.next-row[data-saving]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 8px;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--fg) 40%, var(--fg) 60%, transparent) no-repeat;
+  background-size: 50% 100%;
+  animation: busy 1.1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .next-row[data-saving]::after {
+    animation: none;
+    background: var(--fg);
+    opacity: 0.4;
+  }
 }
 
 .own-now img,
@@ -528,7 +550,7 @@
 }
 
 .own-now img + img {
-  margin-left: -12px;
+  margin-inline-start: -12px;
 }
 
 .own-now i {
@@ -555,14 +577,16 @@
 .own-list {
   position: absolute;
   z-index: 40;
-  right: 0;
+  inset-inline-end: 0;
   bottom: calc(100% + 8px);
   width: 252px;
   padding: 10px;
   border-radius: 20px;
-  background: var(--ink);
-  color: var(--bone);
-  box-shadow: 0 20px 60px rgb(8 8 13 / 35%);
+  background: var(--surface-2);
+  color: var(--fg);
+  box-shadow:
+    0 0 0 1px var(--rule-2),
+    0 20px 60px rgb(0 0 0 / 60%);
   animation: own 0.35s var(--ease-spring);
   transform-origin: 92% 100%;
 }
@@ -586,10 +610,11 @@
   align-items: center;
   gap: 11px;
   width: 100%;
-  padding: 7px 12px 7px 10px;
+  padding-block: 7px;
+  padding-inline: 10px 12px;
   border-radius: 14px;
   font-size: 16px;
-  text-align: left;
+  text-align: start;
   transition: background 0.16s;
 }
 
@@ -737,55 +762,73 @@
   }
 }
 
-/* A real project with nothing on it yet: its first steps, as cards of the dashboard. */
+/* A real project with nothing on it yet: a checklist, each step done right where it is. */
 .fs {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+
+.fs-progress {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 420px;
+  margin-top: 18px;
+}
+
+.fs-progress::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0 auto;
+  width: calc(100% - 96px);
+  height: 6px;
+  border-radius: 6px;
+  background: var(--surface-3);
+}
+
+.fs-progress i {
+  position: relative;
+  display: block;
+  height: 6px;
+  max-width: calc(100% - 96px);
+  border-radius: 6px;
+  background: var(--good);
+  transition: width 0.6s var(--ease-out);
+}
+
+.fs-progress span {
+  margin-inline-start: auto;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg-2);
 }
 
 .fs-steps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  align-content: start;
   gap: 14px;
 }
 
 .fs-step {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 270px;
-  padding: 22px 22px 20px;
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
-}
-
-.fs-step:hover {
-  border-color: rgb(8 8 13 / 18%);
-  box-shadow: 0 6px 20px rgb(8 8 13 / 7%);
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 16px;
+  padding: clamp(18px, 2.4vw, 26px);
 }
 
 .fs-drop {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  margin-bottom: 8px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: var(--c);
   color: var(--ink);
-  font: 700 19px/1 var(--display);
-}
-
-.fs-step:nth-child(1) .fs-drop,
-.fs-step:nth-child(4) .fs-drop {
-  color: var(--bone);
+  font-weight: 700;
 }
 
 .fs-drop svg {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.4;
@@ -793,17 +836,38 @@
   stroke-linejoin: round;
 }
 
-.fs-step h3 {
-  font: 700 clamp(21px, 1.7vw, 26px) / 1.12 var(--display);
+.fs-words h2 {
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 550;
   letter-spacing: -0.02em;
 }
 
-.fs-step p {
-  font-size: 15px;
-  line-height: 1.45;
-  color: var(--quiet);
+.fs-words p {
+  margin-top: 4px;
+  max-width: 62ch;
+  color: var(--fg-2);
+  line-height: 1.5;
 }
 
-.fs-step[data-done] h3 {
-  color: var(--quiet);
+.fs-body {
+  margin-top: 14px;
+}
+
+.fs-body .invite {
+  margin-top: 0;
+}
+
+.fs-people {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.fs-step[data-done] {
+  background: var(--surface);
+}
+
+.fs-step[data-done] .fs-words h2 {
+  color: var(--fg-2);
 }

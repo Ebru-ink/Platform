@@ -1,4 +1,4 @@
-import { ID, IdTokenProvider, OAuthProvider, type Models } from 'appwrite';
+import { ID, OAuthProvider, type Models } from 'appwrite';
 import { account, teams } from './client.ts';
 import { HERE } from './config.ts';
 import { ApiError } from './errors.ts';
@@ -14,12 +14,11 @@ export type Landing =
   | null;
 
 /**
- * Signing in without passwords: Google, or a six-digit code by email. Invitations and admins' sign-in links land here
- * too. While ebru is invite-only, Appwrite refuses new accounts and AuthService turns that into a clear message.
+ * Signing in without passwords: Google, or a six-digit code by email. While ebru is invite-only, Appwrite refuses new
+ * accounts and AuthService turns that into a clear message.
  *
- * Google is native first: Google's account picker (google.ts) hands over an ID token and Appwrite exchanges it for a
- * session in one request, so nobody leaves the page. The redirect through Appwrite stays only as the fallback for
- * browsers where Google's picker cannot load.
+ * Google goes through Appwrite's OAuth: ebru's own button leaves for Google's account page, and Appwrite brings the
+ * person back with a one-time secret that becomes the session (the landing below), on any domain and in any browser.
  */
 export class AuthService {
   async current(): Promise<User | null> {
@@ -30,18 +29,9 @@ export class AuthService {
     }
   }
 
-  /** Native sign-in: the ID token from Google's account picker becomes an Appwrite session. */
-  async googleToken(idToken: string): Promise<void> {
-    try {
-      await account.createIdTokenSession({ provider: IdTokenProvider.Google, idToken });
-    } catch (e) {
-      throw ApiError.from(e);
-    }
-  }
-
-  /** The fallback: leaves for Google, and Appwrite brings the person back here. */
-  googleRedirect(): void {
-    account.createOAuth2Session({ provider: OAuthProvider.Google, success: `${HERE}/?signed-in`, failure: `${HERE}/?sign-in-failed` });
+  /** Leaves for Google's account page; Appwrite brings the person back here with a one-time secret. */
+  google(): void {
+    account.createOAuth2Token({ provider: OAuthProvider.Google, success: `${HERE}/`, failure: `${HERE}/?sign-in-failed` });
   }
 
   /** Emails a code. The answer carries the account the code belongs to, needed to check it. */

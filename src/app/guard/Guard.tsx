@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { weekdayName } from '../../engine/calendar.ts';
-import { forecast, type Forecast, type Suggestion } from '../../engine/fairguard.ts';
-import type { Task } from '../../engine/types.ts';
+import { applySuggestion, forecast, type Forecast, type Suggestion } from '../../engine/fairguard.ts';
+import type { Task, Team } from '../../engine/types.ts';
+import { formatShortDay } from '../../i18n/index.ts';
 import { clamp, lerp, smooth } from '../../ink/random.ts';
 import { pixelRatio, reducedMotion } from '../../ink/quality.ts';
 import { GuardStage, type Pour } from '../../site/sections/guardStage.ts';
@@ -9,9 +9,12 @@ import { plop, settle } from '../../site/ui/sound.ts';
 import { gsap, rise, useGSAP } from '../motion.ts';
 import type { Person } from '../people.ts';
 import { Empty } from '../Empty.tsx';
+import { rightsOf } from '../rights.ts';
 import { planFor, useApp, usePerson, useT, useTeam } from '../store.ts';
+import { Button } from '../ui.tsx';
 import './guard.css';
 
+type T = ReturnType<typeof useT>;
 
 /** Busiest day of each person when `day` is null, otherwise the load on that day. */
 const loadsOf = (ids: string[], f: Forecast, day: number | null) =>
@@ -21,16 +24,35 @@ const loadsOf = (ids: string[], f: Forecast, day: number | null) =>
     return day === null ? m.peak.ratio : (m.points[day]?.ratio ?? 0);
   });
 
-const word = (person: (id: string) => Person | undefined, s: Suggestion) => {
+const word = (t: T, person: (id: string) => Person | undefined, s: Suggestion) => {
   const from = person(s.from)?.first ?? '';
   const to = person(s.to)?.first ?? '';
-  return s.kind === 'move' ? `Move ${s.taskTitle} from ${from} to ${to}` : `Share ${s.taskTitle} between ${from} and ${to}`;
+  return t(s.kind === 'move' ? 'guard.move' : 'guard.share', { task: s.taskTitle, from, to });
 };
 
-/** Five jars of the week ahead. A move is poured only after a person has said yes. */
+/** Why each move, in the open language: who can take it, and what it does to both people, one move after the other. */
+function reasonsOf(t: T, team: Team, tasks: Task[], suggestions: Suggestion[], person: (id: string) => Person | undefined): string[][] {
+  const peak = (f: Forecast, id: string) => Math.round((f.members.find((m) => m.member.id === id)?.peak.ratio ?? 0) * 100);
+  let current = tasks;
+  return suggestions.map((s) => {
+    const before = forecast(team, current);
+    current = applySuggestion(current, s);
+    const after = forecast(team, current);
+    const from = person(s.from)?.first ?? '';
+    const to = person(s.to)?.first ?? '';
+    return [
+      t(s.kind === 'move' ? 'guard.skills' : 'guard.pair', { name: to, task: s.taskTitle }),
+      t('guard.load', { name: from, a: peak(before, s.from), b: peak(after, s.from) }),
+      t('guard.load', { name: to, a: peak(before, s.to), b: peak(after, s.to) }),
+    ];
+  });
+}
+
+/** Five jars of the week ahead. A move is poured only after a person has said yes, and the server made it. */
 export function Guard() {
-  const { tasks, approve, undoLast, approved, openTask, say, go } = useApp();
+  const { tasks, approve, undoLast, approved, openTask, say, go, live: project, backend, lang } = useApp();
   const tr = useT();
+  const [busy, setBusy] = useState(false);
   const team = useTeam();
   const person = usePerson();
   const IDS = useMemo(() => team.members.map((m) => m.id), [team]);
@@ -109,23 +131,37 @@ export function Guard() {
     { scope: root },
   );
 
-  const yes = (s: Suggestion) => {
+  const yes = async (s: Suggestion) => {
+    if (busy) return;
     const before = loadsOf(IDS, f, day);
-    approve(s);
+    setBusy(true);
+    try {
+      await approve(s);
+    } catch (e) {
+      say(backend ? backend.explain(e) : tr('error.generic'), 'warn');
+      return;
+    } finally {
+      setBusy(false);
+    }
     const after = loadsOf(IDS, forecast(team, useApp.getState().tasks), day);
     pour.current = { from: IDS.indexOf(s.from), to: IDS.indexOf(s.to), at: clock.current, before, after };
     setPreview(null);
     settle();
     gsap.delayedCall(1.1, () => plop(0.6, 0.9));
-    say(`${word(person, s)}. Done, and everybody can see it.`, 'good', undoLast);
+    say(tr('guard.done', { what: word(tr, person, s) }), 'good', undoLast);
   };
 
+  const reasons = useMemo(() => reasonsOf(tr, team, tasks, plan.suggestions, person), [tr, team, tasks, plan, person]);
+  const steers = (s: Suggestion) => {
+    const task = tasks.find((x) => x.id === s.taskId);
+    return !project || (task !== undefined && rightsOf(task, project).steers);
+  };
   const worst = [...f.members].sort((a, b) => b.peak.ratio - a.peak.ratio)[0];
 
   return (
     <div className="gd" ref={root}>
       <section className="gd-left">
-        <h2 className="room-title">Spread it before it spills.</h2>
+        <h2 className="room-title">{tr('guard.title')}</h2>
         {tasks.length === 0 && <Empty title={tr('empty.guardTitle')} line={tr('empty.guardLine')} act={tr('empty.toBoard')} onAct={() => go('board')} />}
         <div className="gd-jars" data-tour="jars">
           <canvas ref={canvas} aria-hidden="true" />
@@ -145,18 +181,18 @@ export function Guard() {
               <img src={person(id)!.portrait} alt="" style={{ boxShadow: `0 0 0 3px ${person(id)!.hex}` }} />
               <b>{person(id)!.first}</b>
               <span>
-                {loads[i]}%{ghost && Math.round(ghost[i] * 100) !== loads[i] ? <em> to {Math.round(ghost[i] * 100)}%</em> : null}
+                {loads[i]}%{ghost && Math.round(ghost[i] * 100) !== loads[i] ? <em> {tr('guard.to', { n: Math.round(ghost[i] * 100) })}</em> : null}
               </span>
             </li>
           ))}
         </ul>
-        <div className="gd-days" role="radiogroup" aria-label="Day" data-tour="days">
+        <div className="gd-days" role="radiogroup" aria-label={tr('guard.day')} data-tour="days">
           <button type="button" role="radio" aria-checked={day === null} onClick={() => setDay(null)}>
-            Hardest day
+            {tr('guard.hardest')}
           </button>
           {f.days.map((d, i) => (
             <button key={d} type="button" role="radio" aria-checked={day === i} onClick={() => setDay(i)} data-storm={f.members.some((m) => m.points[i].ratio > 1)}>
-              {weekdayName(d, 'short')} {Number(d.slice(8))}
+              {formatShortDay(lang, d)}
             </button>
           ))}
         </div>
@@ -167,17 +203,15 @@ export function Guard() {
             {previewed ? previewed.balance : f.balance}
           </b>
           <span>
-            team balance,
+            {tr('home.balance')}
             <br />
-            out of 100
+            {tr('home.outOf')}
           </span>
         </div>
         {plan.suggestions.length === 0 ? (
           <div className="gd-calm">
-            <h3>Nobody goes under.</h3>
-            <p>
-              {worst.member.first} is the busiest, at {Math.round(worst.peak.ratio * 100)}%. No move would make the team noticeably fairer.
-            </p>
+            <h3>{tr('home.fine')}</h3>
+            {worst && <p>{tr('guard.calmLine', { name: worst.member.first, n: Math.round(worst.peak.ratio * 100) })}</p>}
           </div>
         ) : (
           plan.suggestions.map((s, i) => (
@@ -189,24 +223,27 @@ export function Guard() {
                 </svg>
                 <img src={person(s.to)!.portrait} alt="" style={{ boxShadow: `0 0 0 3px ${person(s.to)!.hex}` }} />
               </div>
-              <h3>{word(person, s)}</h3>
+              <h3>{word(tr, person, s)}</h3>
               <ul>
-                {s.reasons.map((r) => (
-                  <li key={r}>{r.replace('→', 'to')}</li>
+                {reasons[i]?.map((r) => (
+                  <li key={r}>
+                    {r}
+                  </li>
                 ))}
               </ul>
+              {!steers(s) && <p className="gd-after">{tr('home.onlySteer', { name: person(s.from)?.first ?? '' })}</p>}
               <div className="gd-act">
-                <button type="button" className="gd-yes" disabled={i > 0} onClick={() => yes(s)}>
-                  Yes, move it
-                </button>
+                {steers(s) && (
+                  <Button className="gd-yes" disabled={i > 0} busy={busy && i === 0} onClick={() => void yes(s)}>
+                    {s.kind === 'move' ? tr('home.yesMove') : tr('home.yesShare')}
+                  </Button>
+                )}
                 <button type="button" onClick={() => openTask(s.taskId)}>
-                  Look at the task
+                  {tr('guard.look')}
                 </button>
-                <span>
-                  {s.balanceBefore} to {s.balanceAfter}
-                </span>
+                <span>{tr('guard.balance', { a: s.balanceBefore, b: s.balanceAfter })}</span>
               </div>
-              {i > 0 && <p className="gd-after">Possible after the first one.</p>}
+              {i > 0 && <p className="gd-after">{tr('guard.after')}</p>}
             </article>
           ))
         )}
@@ -215,15 +252,15 @@ export function Guard() {
             {approved.map(({ suggestion: s }) => (
               <p key={s.taskId}>
                 <i style={{ background: person(s.to)!.hex }} />
-                {word(person, s)}
+                {word(tr, person, s)}
               </p>
             ))}
             <button type="button" onClick={undoLast}>
-              Undo the last move
+              {tr('guard.undo')}
             </button>
           </div>
         )}
-        <p className="gd-note">A load above 100% means that the work due by that day does not fit into the hours before it. Only tasks that have not started can move, and only to somebody with the skills.</p>
+        <p className="gd-note">{tr('guard.note')}</p>
       </section>
     </div>
   );

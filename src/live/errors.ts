@@ -45,6 +45,6 @@ const KEYS: Record<string, string> = {
   user_auth_method_unsupported: 'error.methodOff',
   project_provider_disabled: 'error.googleOff',
   user_oauth2_token_invalid: 'error.googleToken',
-  google_unavailable: 'error.googleUnavailable',
+  sign_in_failed: 'error.signInFailed',
   general_bad_request: 'error.generic',
 };

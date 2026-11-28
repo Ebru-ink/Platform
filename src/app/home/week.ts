@@ -1,7 +1,10 @@
-import { toDay, weekdayName } from '../../engine/calendar.ts';
+import { toDay } from '../../engine/calendar.ts';
 import { alerts, forecast, type Alert } from '../../engine/fairguard.ts';
 import type { Task, Team } from '../../engine/types.ts';
+import { formatShortDay, type Key, type Lang } from '../../i18n/index.ts';
 import type { Person } from '../people.ts';
+
+type T = (key: Key, vars?: Record<string, string | number>) => string;
 
 /** What one person carries on their hardest day; 1 is all that one person can carry. */
 export interface Load {
@@ -34,19 +37,17 @@ export function nextUp(tasks: Task[], who: string | null): Task[] {
 }
 
 export const shortTitle = (t: Task) => t.title.replace(' — ', ', ');
-export const dayOf = (t: Task) => `${weekdayName(t.due, 'short')} ${Number(t.due.slice(8))}`;
+export const dayOf = (lang: Lang, t: Task) => formatShortDay(lang, t.due);
 
 /** How far a task is, in a word or two. */
-export function stateOf(t: Task): string {
-  if (t.status === 'review') return 'in review';
-  if (t.status === 'doing') return `${Math.round((t.progress ?? 0) * 100)}% done`;
-  return 'not started';
+export function stateOf(t: T, task: Task): string {
+  return task.status === 'doing' || task.status === 'review' ? t('week.doing') : t('week.todo');
 }
 
 /** How a load feels, in a word or two. */
-export function feel(ratio: number): string {
-  if (ratio > 1) return `${Math.round((ratio - 1) * 100)}% too much`;
-  if (ratio > 0.85) return 'a full week';
-  if (ratio < 0.5) return 'has room';
-  return 'all right';
+export function feel(t: T, ratio: number): string {
+  if (ratio > 1) return t('week.over', { n: Math.round((ratio - 1) * 100) });
+  if (ratio > 0.85) return t('week.full');
+  if (ratio < 0.5) return t('week.room');
+  return t('week.fine');
 }

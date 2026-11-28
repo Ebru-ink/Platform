@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { reducedMotion } from '../../ink/quality.ts';
 import { plop } from '../../site/ui/sound.ts';
-import { useApp, usePeople, useTeam } from '../store.ts';
+import { useApp, usePeople, useT, useTeam } from '../store.ts';
 import { answer, QUESTIONS, understand, type Answer } from './answers.ts';
 import { useSquid } from './useSquid.ts';
 import './panel.css';
 
-
-/** Kalem reads the board and answers. While it talks, the arms of the people concerned light up. */
+/** Kalem reads the sample board and answers. While it talks, the arms of the people concerned light up. */
 export function KalemPanel() {
-  const { kalem, setKalem, tasks, rubric, go, setMember } = useApp();
+  const { kalem, setKalem, tasks, rubric, go, setMember, lang } = useApp();
+  const t = useT();
   const team = useTeam();
   const people = usePeople();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -35,22 +35,24 @@ export function KalemPanel() {
   }, [said]);
 
   const ask = (id: string, label: string) => {
-    const a = answer(id, team, people, tasks, rubric.criteria);
+    const a = answer(id, t, lang, team, people, tasks, rubric.criteria);
     setAsked(label);
     setSaid(a);
     plop(0.5, 0.5);
   };
 
   return (
-    <aside className="kp" ref={host} data-on={kalem} data-said={said !== null} aria-hidden={!kalem} aria-label="Kalem" data-tour="kalem">
-      <button type="button" className="kp-close" aria-label="Close" onClick={() => setKalem(false)}>
+    <aside className="kp" ref={host} data-on={kalem} data-said={said !== null} aria-hidden={!kalem} aria-label={t('kp.label')} data-tour="kalem">
+      <button type="button" className="kp-close" aria-label={t('ui.close')} onClick={() => setKalem(false)}>
         ×
       </button>
       <canvas ref={canvas} style={{ width: 420, height: 340 }} aria-hidden="true" />
       <div className="kp-talk" aria-live="polite">
         {said ? (
           <>
-            <p className="kp-asked">{asked}</p>
+            <p className="kp-asked" dir="auto">
+              {asked}
+            </p>
             <p className="kp-said">
               {said.text.split(' ').map((w, i) => (
                 <span key={i} data-on={i < shown}>
@@ -74,15 +76,15 @@ export function KalemPanel() {
           </>
         ) : (
           <p className="kp-said">
-            <span data-on>I have read the whole board. What would you like to know?</span>
+            <span data-on>{t('kp.hello')}</span>
           </p>
         )}
       </div>
       <ul className="kp-asks">
         {QUESTIONS.map((q) => (
           <li key={q.id}>
-            <button type="button" onClick={() => ask(q.id, q.ask)}>
-              {q.ask}
+            <button type="button" onClick={() => ask(q.id, t(q.ask))}>
+              {t(q.ask)}
             </button>
           </li>
         ))}
@@ -95,12 +97,12 @@ export function KalemPanel() {
           setText('');
         }}
       >
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about this team" aria-label="Ask Kalem" />
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('kp.placeholder')} aria-label={t('kp.label')} dir="auto" />
         <button type="submit" disabled={!text.trim()}>
-          Ask
+          {t('kp.send')}
         </button>
       </form>
-      <p className="kp-note">Answers are written from the board by rules, without a language model.</p>
+      <p className="kp-note">{t('kp.note')}</p>
     </aside>
   );
 }

@@ -51,6 +51,8 @@ export interface TaskRow extends Models.Row {
   dependsOn: string[];
   reviewer: string;
   accepted: boolean;
+  /** What the reviewer asked to change when they sent the work back. */
+  reviewNote?: string | null;
   sortKey: number;
   version: number;
   createdBy: string;
@@ -69,6 +71,7 @@ export interface EvidenceRow extends Models.Row {
   author: string;
   at: string;
   relevance: number | null;
+  /** llm: Kalem read it; none: Kalem did not (findings.skipped says why); empty while it reads. */
   judgedBy: string;
   concrete: number | null;
   /** What Kalem saw in it, and (JSON) what it shows and misses. */
@@ -77,16 +80,20 @@ export interface EvidenceRow extends Models.Row {
   removed: boolean;
 }
 
-/** What Kalem saw in a piece of proof, or 'reading' while the proof function reads it. */
+/** How long the proof function may take before the app stops saying Kalem is reading. */
+const READ_WAIT_MS = 4 * 60_000;
+
+/** What Kalem saw in a piece of proof, 'reading' while the proof function reads it, or why it did not read it. */
 function seenOf(e: EvidenceRow): Evidence['seen'] {
-  if (!e.judgedBy) return 'reading';
-  if (!e.summary) return undefined;
-  let found: { shows?: string[]; missing?: string[]; read?: EvidenceSeen['how'] } = {};
+  let found: { shows?: string[]; missing?: string[]; read?: EvidenceSeen['how']; skipped?: string } = {};
   try {
     found = e.findings ? JSON.parse(e.findings) : {};
   } catch {
     // A row from before findings existed: the summary alone.
   }
+  if (!e.judgedBy) return Date.now() - Date.parse(e.$createdAt) < READ_WAIT_MS ? 'reading' : { unread: 'failed' };
+  if (e.judgedBy === 'none') return { unread: found.skipped === 'ai_off' || found.skipped === 'kalem_off' ? found.skipped : 'failed' };
+  if (!e.summary) return undefined;
   return { summary: e.summary, shows: found.shows ?? [], missing: found.missing ?? [], how: found.read ?? 'none' };
 }
 
@@ -170,7 +177,10 @@ export function toTasks(rows: TaskRow[], evidence: EvidenceRow[], members: Membe
   for (const e of evidence) {
     if (e.removed) continue;
     const list = proof.get(e.task) ?? [];
-    list.push({ id: e.$id, kind: e.kind, title: e.title, source: e.source || 'Link', author: e.author, at: e.at.slice(0, 10), relevance: e.relevance ?? UNJUDGED_RELEVANCE, seen: seenOf(e) });
+    list.push({
+      id: e.$id, kind: e.kind, title: e.title, source: e.source || 'Link', author: e.author, at: e.at.slice(0, 10), relevance: e.relevance ?? UNJUDGED_RELEVANCE, seen: seenOf(e),
+      file: e.file || undefined, url: e.url || undefined,
+    });
     proof.set(e.task, list);
   }
   return rows
@@ -195,6 +205,8 @@ export function toTasks(rows: TaskRow[], evidence: EvidenceRow[], members: Membe
         locked: t.locked,
         dependsOn: t.dependsOn,
         description: t.notes || undefined,
+        createdBy: t.createdBy || undefined,
+        reviewNote: t.reviewNote || undefined,
       }),
     );
 }
@@ -210,7 +222,9 @@ function estimateOf(t: TaskRow): Pick<Task, 'estimate' | 'difficulty'> {
   }
   if (!t.effort) return {};
   try {
-    const e = JSON.parse(t.effort) as { difficulty?: number; hours?: [number, number]; confidence?: string; why?: string; split?: string | null; factors?: { label: string; value: number }[] };
+    const e = JSON.parse(t.effort) as { difficulty?: number; hours?: [number, number]; confidence?: string; why?: string; split?: string | null; factors?: { label: string; value: number }[]; failed?: boolean; skipped?: string };
+    // The effort function settled the task without an estimate; once a person sets the points, it is theirs.
+    if (e.failed || e.skipped) return t.pointsBy === 'team' && t.version > 1 ? {} : { estimate: e.failed ? 'failed' : 'off' };
     const confidence = e.confidence === 'low' || e.confidence === 'high' ? e.confidence : 'medium';
     return {
       estimate: { difficulty: Math.min(5, Math.max(1, Math.round(e.difficulty ?? 3))), hours: e.hours ?? [0, 0], confidence, why: e.why ?? '', split: e.split ?? undefined },

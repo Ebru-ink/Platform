@@ -1,571 +1,650 @@
-.veil {
-  position: fixed;
-  z-index: 40;
-  inset: 0;
-  background: rgb(8 8 13 / 58%);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.4s;
-}
-
-.veil[data-on='true'] {
-  opacity: 1;
-  pointer-events: auto;
-}
+/* The task, beside the board: a panel that takes its own column on wide screens (the board makes room), and the whole
+   screen on phones. It never darkens or covers the board. */
 
 .sheet {
   position: fixed;
   z-index: 45;
-  right: 14px;
-  top: 14px;
-  bottom: 14px;
-  width: min(500px, calc(100vw - 28px));
-  border-radius: 30px 12px 30px 30px;
-  background: var(--bone);
-  color: var(--ink);
-  transform: translateX(calc(100% + 30px)) rotate(2deg);
+  top: 0;
+  bottom: 0;
+  inset-inline-end: 0;
+  width: var(--sheet);
+  max-width: 100vw;
+  background: var(--surface);
+  box-shadow: -1px 0 0 var(--rule);
+  transform: translateX(105%);
   visibility: hidden;
   transition:
-    transform 0.8s var(--ease-out),
-    visibility 0.8s;
+    transform 0.35s var(--ease-out),
+    visibility 0s 0.35s;
+}
+
+[dir='rtl'] .sheet {
+  box-shadow: 1px 0 0 var(--rule);
+  transform: translateX(-105%);
 }
 
 .sheet[data-on='true'] {
   transform: none;
   visibility: visible;
+  transition: transform 0.35s var(--ease-out);
+}
+
+@media (max-width: 1179px) {
+  .sheet {
+    box-shadow:
+      -1px 0 0 var(--rule),
+      -30px 0 80px rgb(0 0 0 / 45%);
+  }
 }
 
 .sheet-in {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
   height: 100%;
-  padding: 24px 28px 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(8 8 13 / 24%) transparent;
+  overflow-y: auto;
+  padding: 18px 24px 40px;
 }
 
-.sheet header {
+.sheet-head {
+  position: sticky;
+  top: -18px;
+  z-index: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 10px;
+  margin: -18px -24px 0;
+  padding: 16px 24px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
 }
 
-.sheet-who {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 14.5px;
-  line-height: 1.25;
-}
-
-.sheet-who img,
-.sheet-who > i {
-  width: 42px;
-  height: 54px;
-  border-radius: 50%;
-  object-fit: cover;
-  box-shadow: 0 0 0 3px var(--c);
-}
-
-.sheet-who > i {
-  background: #e3d9c9;
-}
-
-.sheet-who img + img {
-  margin-left: -22px;
-}
-
-.sheet-who b {
-  display: block;
-  font-size: 16px;
-  font-weight: 600;
+.sheet-saving {
+  font-size: 13px;
+  color: var(--fg-3);
 }
 
 .sheet-close {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  font-size: 26px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin-inline-start: auto;
+  border-radius: 12px;
+  font-size: 24px;
   line-height: 1;
-  transition: background 0.2s;
+  color: var(--fg-2);
 }
 
 .sheet-close:hover {
-  background: rgb(8 8 13 / 10%);
+  background: var(--surface-3);
+  color: var(--fg);
 }
 
-.sheet h2 {
-  margin-top: 18px;
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: 38px;
-  letter-spacing: -0.045em;
-  line-height: 1;
-  text-wrap: balance;
-}
-
-.sheet-about {
-  margin-top: 12px;
-  line-height: 1.45;
-}
-
-.sum {
+.sheet-title {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  margin-top: 24px;
-  padding: 22px 22px 18px;
-  border-radius: 24px;
-  background: var(--ink);
-  color: var(--bone);
-}
-
-.sum dd {
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: 42px;
-  letter-spacing: -0.05em;
-  line-height: 0.9;
-  font-variant-numeric: tabular-nums;
-}
-
-.sum dt {
-  margin-top: 9px;
-  font-size: 13.5px;
-  color: var(--bone-2);
-}
-
-.sum > i {
-  padding-top: 6px;
-  font-style: normal;
-  font-size: 24px;
-  line-height: 1;
-  color: var(--bone-3);
-}
-
-.sum-total dd {
-  color: var(--saff);
-}
-
-.fill {
-  position: relative;
-  height: 18px;
-  margin-top: 12px;
-  border-radius: 10px;
-  background: rgb(8 8 13 / 9%);
-  overflow: hidden;
-}
-
-.fill i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 10px;
-  background: var(--c);
-  transition: width 0.9s var(--ease-spring);
-}
-
-.fill u {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--ink);
-}
-
-.sum-note {
-  margin-top: 6px;
-  font-size: 14px;
-  color: #5d574e;
-}
-
-.sheet section {
-  margin-top: 26px;
-}
-
-.sheet h3 {
-  margin-bottom: 10px;
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: 23px;
-  letter-spacing: -0.035em;
-}
-
-.proofs li {
-  display: grid;
-  grid-template-columns: 42px 1fr auto 30px;
-  align-items: center;
   gap: 10px;
-  padding: 8px 0;
-  border-top: 1.5px solid rgb(8 8 13 / 10%);
-  line-height: 1.25;
 }
 
-.proofs i {
-  justify-self: center;
-  width: calc(12px + var(--w) * 46px);
-  height: calc(12px + var(--w) * 46px);
-  border-radius: 50% 50% 50% 12%;
-  background: var(--c);
-  rotate: 135deg;
-}
-
-.proofs b {
-  display: block;
-  font-size: 15.5px;
-  font-weight: 600;
-}
-
-.proofs small {
-  font-size: 13.5px;
-  color: #6d665c;
-}
-
-.proofs em {
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-}
-
-.proofs button {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  opacity: 0.5;
-  transition:
-    opacity 0.2s,
-    background 0.2s;
-}
-
-.proofs button:hover {
-  opacity: 1;
-  background: rgb(8 8 13 / 10%);
-}
-
-.dropzone {
-  margin-top: 10px;
-  padding: 16px;
-  border-radius: 22px;
-  border: 2.5px dashed rgb(8 8 13 / 30%);
-  transition:
-    background 0.25s,
-    border-color 0.25s;
-}
-
-.dropzone[data-over='true'] {
-  border-color: var(--ink);
-  background: var(--c);
-}
-
-.dropzone > button {
-  width: 100%;
-  padding: 10px 0 14px;
+.sheet-title h2 {
+  flex: 1;
+  font-family: var(--display);
   font-weight: 550;
+  font-size: 25px;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
-.dropzone form {
-  display: flex;
+.sheet-title .text-btn {
+  margin-top: 4px;
+}
+
+.sheet-edit {
+  display: grid;
   gap: 8px;
 }
 
-.dropzone form input {
-  flex: 1;
-  min-width: 0;
-  height: 42px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 13px;
-  background: #fffaf2;
+.sheet-edit-act {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.dropzone form button {
-  padding: 0 18px;
-  border-radius: 13px;
-  background: var(--ink);
-  color: var(--bone);
-  font-weight: 550;
+.sheet-note {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgb(255 90 60 / 10%);
+  box-shadow: inset 0 0 0 1px rgb(255 90 60 / 35%);
 }
 
-.dropzone form button:disabled {
-  opacity: 0.35;
-}
-
-.fine {
-  margin-top: 8px;
+.sheet-note b {
   font-size: 14px;
-  color: #6d665c;
+  color: var(--bad);
 }
 
-.chips {
+.sheet-note p {
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+/* Who, when, how big */
+
+.facts {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 4px 0;
+  border-block: 1px solid var(--rule);
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 0;
+}
+
+.facts dt {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--fg-3);
+}
+
+.facts dd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
 }
 
-.chips button {
+.facts select {
+  min-height: 40px;
+  padding: 6px 10px;
+  width: auto;
+  max-width: 100%;
+}
+
+.facts input[type='date'] {
+  min-height: 40px;
+  padding: 6px 10px;
+  width: auto;
+  color-scheme: dark;
+}
+
+.facts dd small {
+  color: var(--fg-3);
+}
+
+.facts [data-late] {
+  color: var(--bad);
+}
+
+.facts-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.facts-who > span {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
+}
+
+.facts-size {
+  align-items: start !important;
+}
+
+.facts .inline-note {
+  grid-column: 1 / -1;
+  margin: 4px 0;
+}
+
+.size,
+.size-pick {
+  display: grid;
   gap: 8px;
-  padding: 5px 13px 7px 8px;
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 1.5px rgb(8 8 13 / 18%);
-  font-size: 15px;
-}
-
-.chips i {
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: var(--c);
-}
-
-.chips button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--bone);
-}
-
-.switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 14px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.switch input {
-  position: absolute;
-  opacity: 0;
-}
-
-.switch i {
-  position: relative;
-  width: 50px;
-  height: 30px;
-  border-radius: 16px;
-  background: rgb(8 8 13 / 18%);
-  transition: background 0.3s;
-}
-
-.switch i::after {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 4px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #fffaf2;
-  transition: transform 0.45s var(--ease-spring);
-}
-
-.switch input:checked + i {
-  background: var(--teal);
-}
-
-.switch input:checked + i::after {
-  transform: translateX(20px);
-}
-
-.switch input:focus-visible + i {
-  outline: 2.5px solid var(--ink);
-  outline-offset: 3px;
-}
-
-.factors li {
-  display: flex;
-  justify-content: space-between;
-  padding: 7px 0;
-  border-top: 1.5px solid rgb(8 8 13 / 10%);
-}
-
-.correct {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  font-size: 15px;
-}
-
-.correct button {
-  padding: 5px 14px 7px;
-  border-radius: 13px;
-  box-shadow: inset 0 0 0 1.5px rgb(8 8 13 / 22%);
-}
-
-.correct button:hover {
-  background: var(--ink);
-  color: var(--bone);
-}
-
-.sheet footer {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  margin: 30px -28px 0;
-  padding: 16px 28px 20px;
-  background: var(--bone);
-  border-top: 1.5px solid rgb(8 8 13 / 12%);
-}
-
-.primary {
-  flex: 1;
-  height: 54px;
-  border-radius: 18px;
-  background: var(--ink);
-  color: var(--bone);
-  font-weight: 600;
-  font-size: 17px;
-  transition: transform 0.4s var(--ease-spring);
-}
-
-.primary:hover {
-  transform: translateY(-3px);
-}
-
-.range {
-  flex: 1;
-  font-size: 14.5px;
-}
-
-.range input {
-  display: block;
   width: 100%;
-  margin-top: 4px;
-  accent-color: var(--ink);
 }
 
-.sheet-done {
-  margin: 26px 0;
-  padding: 14px 18px 16px;
-  border-radius: 18px;
-  background: rgb(8 8 13 / 7%);
-  font-size: 15px;
-}
-
-@media (max-width: 860px) {
-  .sheet {
-    left: 0;
-    right: 0;
-    top: 8vh;
-    bottom: 0;
-    width: auto;
-    border-radius: 30px 30px 0 0;
-    transform: translateY(102%);
-  }
-
-  .sum dd {
-    font-size: 32px;
-  }
-}
-
-/* What Kalem saw in a piece of proof (real projects). */
-.proof-seen {
+.size-line {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 8px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgb(8 8 13 / 5%);
-  font-size: 13.5px;
-  line-height: 1.45;
-  font-weight: 400;
-}
-
-.proof-seen b {
-  font-weight: 650;
-}
-
-.proof-seen p[data-missing] {
-  color: #9a3412;
-}
-
-.proof-seen small {
-  color: rgb(8 8 13 / 55%);
-}
-
-.proof-seen[data-reading] {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  color: rgb(8 8 13 / 60%);
-}
-
-.proof-seen[data-reading] i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--verm);
-  animation: proof-seen-pulse 1s ease-in-out infinite;
-}
-
-@keyframes proof-seen-pulse {
-  50% {
-    opacity: 0.3;
-  }
-}
-
-/* Kalem's estimate of a task (real projects): difficulty as five dots, the hours, why, how sure. */
-.estimate {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgb(8 8 13 / 5%);
-  font-size: 13.5px;
-  line-height: 1.45;
-}
-
-.estimate small {
-  color: rgb(8 8 13 / 55%);
-}
-
-.estimate p[data-split] {
-  font-weight: 600;
-}
-
-.estimate-head {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-bottom: 2px;
 }
 
-.estimate-head span:last-child {
-  margin-inline-start: auto;
-  color: rgb(8 8 13 / 55%);
+.size-line b {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 600;
 }
 
-.estimate-dots {
+.size-dots {
   display: inline-flex;
   gap: 3px;
 }
 
-.estimate-dots i {
+.size-dots i {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: rgb(8 8 13 / 14%);
+  background: var(--surface-3);
 }
 
-.estimate-dots i[data-on] {
-  background: var(--verm);
+.size-dots i[data-on] {
+  background: var(--warn);
 }
 
-.estimate[data-waiting] {
-  flex-direction: row;
+.size-why {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+
+.size-why small {
+  color: var(--fg-3);
+}
+
+.size-split {
+  color: var(--fg);
+}
+
+.size-fix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  color: var(--fg-3);
+}
+
+.size-wait {
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: rgb(8 8 13 / 60%);
+  font-size: 14px;
+  color: var(--info);
 }
 
-.estimate[data-waiting] i {
-  width: 8px;
-  height: 8px;
+.size-wait i,
+.seen-reading i {
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  background: var(--verm);
-  animation: proof-seen-pulse 1s ease-in-out infinite;
+  background: currentColor;
+  animation: pulse 1.1s ease-in-out infinite;
+}
+
+.sheet-notes {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.sheet-notes p {
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The next step for whoever is looking */
+
+.sheet-next {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 16px;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.sheet-next p {
+  line-height: 1.5;
+}
+
+.sheet-section {
+  display: grid;
+  gap: 10px;
+  scroll-margin-top: 80px;
+}
+
+.sheet-section h3 {
+  font-size: 16.5px;
+  font-weight: 650;
+}
+
+.sheet-section .section-lead {
+  margin: 0;
+  font-size: 14.5px;
+}
+
+/* Handing in: a drop zone, each upload with its own progress, a link, and the button */
+
+.drop {
+  border-radius: var(--r-m);
+  border: 1.5px dashed var(--rule-2);
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+
+.drop[data-over] {
+  border-color: var(--focus);
+  background: rgb(255 180 58 / 6%);
+}
+
+.drop-pick {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 20px 16px;
+  border-radius: inherit;
+  text-align: center;
+  color: var(--fg-2);
+}
+
+.drop-pick:hover {
+  background: var(--surface-2);
+}
+
+.drop-pick svg {
+  width: 28px;
+  height: 28px;
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.drop-pick b {
+  color: var(--fg);
+}
+
+.drop-pick small {
+  font-size: 12.5px;
+  color: var(--fg-3);
+}
+
+.uploads {
+  display: grid;
+  gap: 8px;
+}
+
+.uploads li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
+.uploads-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uploads li small {
+  color: var(--fg-3);
+}
+
+.uploads-bar {
+  grid-column: 1 / -1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--surface-3);
+}
+
+.uploads-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--saff);
+  transition: width 0.3s;
+}
+
+.uploads li[data-state='failed'] .field-problem {
+  grid-column: 1 / -1;
+}
+
+.link-form {
+  display: flex;
+  gap: 8px;
+}
+
+.link-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+}
+
+.hand-go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.check-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.check-back {
+  display: grid;
+  gap: 12px;
+}
+
+/* Proof, with what Kalem saw in it */
+
+.proofs {
+  display: grid;
+  gap: 10px;
+}
+
+.proof {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.proof-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.proof-kind {
+  flex: none;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-3);
+}
+
+.proof-head a,
+.proof-head b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.proof-head a {
+  text-decoration: underline;
+  text-decoration-color: var(--rule-2);
+  text-underline-offset: 3px;
+}
+
+.proof-head a:hover {
+  text-decoration-color: var(--fg);
+}
+
+.proof-x {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 18px;
+  color: var(--fg-3);
+}
+
+.proof-x:hover {
+  background: var(--surface-3);
+  color: var(--bad);
+}
+
+.proof-by {
+  font-size: 12.5px;
+  color: var(--fg-3);
+}
+
+.seen {
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.seen-reading,
+.seen-unread {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg-3);
+}
+
+.seen-reading {
+  color: var(--info);
+}
+
+.seen-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.seen-verdict span {
+  color: var(--fg);
+}
+
+.seen-list {
+  display: grid;
+  gap: 4px;
+}
+
+.seen-list li {
+  position: relative;
+  padding-inline-start: 20px;
+  color: var(--fg-2);
+}
+
+.seen-list li::before {
+  position: absolute;
+  inset-inline-start: 0;
+  font-weight: 700;
+}
+
+.seen-list[data-kind='shows'] li::before {
+  content: '✓';
+  color: var(--good);
+}
+
+.seen-list[data-kind='missing'] li::before {
+  content: '–';
+  color: var(--bad);
+}
+
+.seen small {
+  font-size: 12.5px;
+  color: var(--fg-3);
+}
+
+/* How it counts */
+
+.counts {
+  padding: 14px 16px;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+}
+
+.counts summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+
+.counts p {
+  margin-top: 10px;
+  line-height: 1.5;
+}
+
+.counts-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--fg-2);
+}
+
+.counts-sum i {
+  font-style: normal;
+  color: var(--fg-3);
+}
+
+.counts-sum b {
+  font-family: var(--display);
+  font-size: 20px;
+  color: var(--fg);
+}
+
+.counts small {
+  display: block;
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--fg-3);
+}
+
+.sheet-danger {
+  padding-top: 6px;
+}
+
+@media (max-width: 860px) {
+  .sheet {
+    width: 100vw;
+    z-index: 60;
+  }
+
+  .sheet-in {
+    padding-bottom: 100px;
+  }
 }

@@ -1,525 +1,461 @@
-.board {
-  display: grid;
-  grid-template-columns: 326px minmax(0, 1fr);
-  height: 100%;
-}
+/* The board: three columns in plain words, full width, cards that never move on top of each other. */
 
-/* Paper: what has not been touched yet */
-.paper {
-  position: relative;
-  z-index: 2;
+.kb {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  padding: 20px 14px 20px 26px;
-  background: var(--bone);
-  color: var(--ink);
+  gap: 14px;
+  padding: 18px clamp(16px, 2.4vw, 32px) 32px;
 }
 
-.paper header {
+.kb-bar {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding-right: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.paper h2,
-.bath-head h2 {
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: 34px;
-  letter-spacing: -0.045em;
-  line-height: 1;
-}
-
-.paper header span {
-  color: #6d665c;
-}
-
-.plus {
-  margin-left: auto;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--bone);
-  font-size: 22px;
-  line-height: 1;
-  transition: transform 0.4s var(--ease-spring);
-}
-
-.plus:hover {
-  transform: scale(1.1);
-}
-
-.plus[aria-expanded='true'] {
-  transform: rotate(45deg);
-}
-
-.draft {
-  margin: 14px 12px 4px 0;
-  padding: 12px;
-  border-radius: 18px;
-  background: #fffaf2;
-  box-shadow: 0 8px 22px rgb(60 40 10 / 14%);
-}
-
-.draft input {
-  width: 100%;
-  padding: 6px 4px 10px;
-  border: 0;
-  background: none;
-  font-weight: 550;
-}
-
-.draft input:focus-visible {
-  outline: none;
-}
-
-.draft div {
+.kb-alert {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.draft div button:not(.draft-go) {
-  width: 30px;
-  height: 30px;
-  padding: 4px;
-  border-radius: 50%;
-}
-
-.draft div button[aria-pressed='true'] {
-  box-shadow: 0 0 0 2.5px var(--ink);
-}
-
-.draft div i {
-  display: block;
-  height: 100%;
-  border-radius: 50%;
-  background: var(--c);
-}
-
-.draft-go {
-  margin-left: auto;
-  padding: 5px 16px 7px;
-  border-radius: 12px;
-  background: var(--ink);
-  color: var(--bone);
-  font-weight: 550;
-}
-
-.draft-go:disabled {
-  opacity: 0.35;
-}
-
-.paper > ul {
-  flex: 1;
-  min-height: 0;
-  margin-top: 14px;
-  padding: 2px 12px 20px 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(8 8 13 / 22%) transparent;
-}
-
-.slip button {
-  display: grid;
-  grid-template-columns: 46px 1fr;
-  align-items: center;
+  gap: 14px;
   width: 100%;
-  margin-bottom: 8px;
-  padding: 12px 12px 13px 8px;
-  border-radius: 16px;
-  background: #fffaf2;
-  text-align: left;
-  line-height: 1.25;
-  touch-action: none;
-  cursor: grab;
-  transition:
-    transform 0.4s var(--ease-out),
-    box-shadow 0.4s;
+  padding: 12px 16px;
+  border-radius: var(--r-m);
+  background: rgb(255 180 58 / 9%);
+  box-shadow: inset 0 0 0 1px rgb(255 180 58 / 32%);
+  text-align: start;
+  font-size: 15px;
+  line-height: 1.35;
+  transition: background 0.2s;
 }
 
-.slip:nth-child(3n) button {
-  border-radius: 16px 16px 16px 5px;
+.kb-alert:hover {
+  background: rgb(255 180 58 / 14%);
 }
 
-.slip:nth-child(3n + 1) button {
-  border-radius: 16px 5px 16px 16px;
-}
-
-.slip button:hover {
-  transform: translate(5px, -2px) rotate(-0.5deg);
-  box-shadow: 0 10px 24px rgb(60 40 10 / 16%);
-}
-
-.slip-drop {
-  justify-self: center;
-  display: grid;
-  place-items: center;
-  width: var(--s);
-  height: var(--s);
+.kb-alert i {
+  flex: none;
+  width: 18px;
+  height: 18px;
   border-radius: 50% 50% 50% 12%;
-  box-shadow: inset 0 0 0 1.5px rgb(8 8 13 / 20%);
-  font-style: normal;
   rotate: 135deg;
 }
 
-.slip-drop u {
-  rotate: -135deg;
-  font-size: 13px;
-  font-weight: 650;
-  text-decoration: none;
-  color: var(--ink);
+.kb-alert span {
+  flex: 1;
+  color: var(--fg-2);
 }
 
-.slip b {
-  display: block;
+.kb-alert b {
+  font-weight: 650;
+  color: var(--fg);
+}
+
+.kb-alert em {
+  flex: none;
+  font-style: normal;
+  font-weight: 650;
+  color: var(--warn);
+}
+
+.kb-problem {
+  margin: 0;
+  padding-inline-end: 40px;
+}
+
+.kb-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.kb-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 240px;
+  padding: 12px;
+  border-radius: var(--r-l);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  transition:
+    box-shadow 0.2s,
+    background 0.2s;
+}
+
+.kb-col[data-over] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 2px var(--rule-2);
+}
+
+.kb-col > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 2px;
+}
+
+.kb-col h2 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.kb-col h2::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-inline-end: 8px;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+
+.kb-col[data-col='todo'] h2::before {
+  background: var(--fg-3);
+}
+
+.kb-col[data-col='doing'] h2::before {
+  background: var(--blue);
+}
+
+.kb-col[data-col='done'] h2::before {
+  background: var(--teal);
+}
+
+.kb-count {
+  min-width: 24px;
+  padding: 1px 8px 2px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--fg-2);
+  font-size: 12.5px;
+  font-weight: 650;
+  text-align: center;
+}
+
+.kb-proven {
+  padding: 0 6px;
+  font-size: 13.5px;
+  color: var(--fg-2);
+}
+
+.kb-proven b {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--good);
+}
+
+.kb-list {
+  display: grid;
+  gap: 8px;
+}
+
+.kb-hint {
+  padding: 14px 10px;
+  border-radius: var(--r-m);
+  border: 1.5px dashed var(--rule-2);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+
+.kb-later summary {
+  cursor: pointer;
+  padding: 8px 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg-2);
+}
+
+.kb-later .kb-list {
+  margin-top: 6px;
+}
+
+/* A card: what, who, when, how big, its proof, and the next step. Hover lights it; it never grows over the others. */
+
+.kb-card {
+  position: relative;
+  display: grid;
+  gap: 9px;
+  padding: 13px 14px 12px;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  transition:
+    box-shadow 0.18s,
+    background 0.18s;
+}
+
+.kb-card::before {
+  content: '';
+  position: absolute;
+  inset-block: 12px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--c);
+}
+
+[dir='rtl'] .kb-card::before {
+  border-radius: 3px 0 0 3px;
+}
+
+.kb-card:hover {
+  background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+}
+
+.kb-card:has(.kb-open:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+.kb-card[draggable='true'] {
+  cursor: grab;
+}
+
+.kb-card[data-saving] {
+  opacity: 0.85;
+}
+
+.kb-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.kb-open:focus-visible {
+  outline: none;
+}
+
+.kb-card h3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.kb-meta,
+.kb-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13.5px;
+  color: var(--fg-2);
+}
+
+.kb-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.kb-who > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kb-who .ava + .ava {
+  margin-inline-start: -6px;
+}
+
+.kb-nobody {
+  font-style: italic;
+  color: var(--fg-3);
+}
+
+.kb-due {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.kb-due[data-late] {
+  color: var(--bad);
   font-weight: 600;
 }
 
-.slip small,
-.floater small {
-  font-size: 13.5px;
-  color: #6d665c;
+.kb-due[data-risk] {
+  color: var(--warn);
 }
 
-.slip em,
-.floater em {
-  margin-left: 8px;
-  padding: 1px 7px 2px;
-  border-radius: 7px;
-  background: var(--verm);
-  color: var(--ink);
-  font-style: normal;
+.kb-points {
+  padding: 1px 8px 2px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--fg);
+}
+
+.kb-proof {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 12.5px;
   font-weight: 600;
 }
 
-.paper details {
-  padding: 12px 12px 0 0;
-  border-top: 1.5px solid rgb(8 8 13 / 14%);
-  font-size: 15px;
-}
-
-.paper summary {
-  cursor: pointer;
-  font-weight: 550;
-}
-
-.paper details ul {
-  max-height: 200px;
-  margin-top: 10px;
-  overflow: auto;
-}
-
-/* Water: what is being done, and what has been proven */
-.bath {
-  position: relative;
-  min-width: 0;
-  overflow: hidden;
-  background: var(--ink);
-}
-
-.bath > canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.bath-head {
-  position: absolute;
-  left: 30px;
-  top: 20px;
-  right: var(--side, 400px);
-  pointer-events: none;
-}
-
-.bath-head p {
-  margin-top: 5px;
-  font-size: 15px;
-  color: var(--bone-2);
-}
-
-.floater {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-  touch-action: none;
-  cursor: grab;
-}
-
-.floater i {
-  position: absolute;
-  left: calc(var(--r) * -1);
-  top: calc(var(--r) * -1);
-  width: calc(var(--r) * 2);
-  height: calc(var(--r) * 2);
-  border-radius: 50%;
-  transition: box-shadow 0.3s;
-}
-
-.floater:hover i,
-.floater:focus-visible i {
-  box-shadow:
-    0 0 0 3px var(--ink),
-    0 0 0 5.5px var(--bone);
-}
-
-.floater:focus-visible {
-  outline: none;
-}
-
-.floater span {
-  position: absolute;
-  left: 0;
-  top: calc(var(--r) + 10px);
-  width: max-content;
-  max-width: 190px;
-  text-align: center;
-  line-height: 1.2;
-  transform: translateX(-50%);
-  transition: opacity 0.2s;
-}
-
-.floater b {
-  display: block;
-  font-size: 15.5px;
-  font-weight: 600;
-  text-wrap: balance;
-}
-
-.floater small {
-  color: var(--bone-2);
-}
-
-.floater[data-held='true'] {
-  cursor: grabbing;
-  z-index: 5;
-}
-
-.floater[data-held='true'] span {
-  opacity: 0;
-}
-
-.picture {
-  position: absolute;
-  left: calc(var(--px) - var(--pr) * 1.04);
-  top: calc(var(--py) - var(--pr) * 1.04);
-  width: calc(var(--pr) * 2.08);
-  height: calc(var(--pr) * 2.08);
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.picture::after {
-  content: '';
-  position: absolute;
-  inset: -26px;
-  border-radius: 50%;
-  border: 2.5px dashed var(--bone);
-  opacity: 0;
-  scale: 0.96;
-  transition:
-    opacity 0.3s,
-    scale 0.5s var(--ease-spring);
-}
-
-.board[data-drag='float'] .picture::after {
-  opacity: 0.5;
-  scale: 1;
-}
-
-.board[data-over='picture'] .picture::after {
-  opacity: 1;
-  scale: 1.04;
-}
-
-.piece {
-  position: absolute;
-  z-index: 4;
-  padding: 9px 15px 11px;
-  border-radius: 15px;
-  background: var(--bone);
-  color: var(--ink);
-  font-size: 14px;
-  line-height: 1.25;
-  white-space: nowrap;
-  pointer-events: none;
-  transform: translate(-50%, calc(-100% - 16px));
-}
-
-.piece b {
-  display: block;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.proven {
-  position: absolute;
-  left: calc(100% - var(--side) + 14px);
-  right: 30px;
-  bottom: 84px;
-}
-
-.proven-sum {
-  display: flex;
-  align-items: flex-end;
-  gap: 14px;
-  line-height: 1.2;
-  color: var(--bone-2);
-}
-
-.proven-sum b {
-  display: inline-block;
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: 68px;
-  letter-spacing: -0.055em;
-  line-height: 0.82;
-  color: var(--bone);
-  transform-origin: 0 100%;
-}
-
-.proven ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 18px;
-  margin-top: 18px;
-}
-
-.proven li button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-  font-size: 15.5px;
-  transition: opacity 0.25s;
-}
-
-.proven li button[data-off='true'] {
-  opacity: 0.35;
-}
-
-.proven li i {
+.kb-proof svg {
   width: 14px;
   height: 14px;
-  border-radius: 50%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
 }
 
-.proven li span {
-  color: var(--bone-2);
+/* The next step sits above the card's open area, so it is its own button. */
+.kb-act {
+  position: relative;
+  z-index: 2;
+  justify-self: start;
 }
 
-.hollow {
-  margin-top: 14px;
-  padding-top: 13px;
-  border-top: 1.5px solid var(--line);
+.kb-saving {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 10px;
+  bottom: 0;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 2px;
 }
 
-.hollow p {
-  font-size: 14.5px;
-  color: var(--bone-2);
+.kb-saving::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: 40%;
+  background: var(--saff);
+  animation: progress 1s var(--ease-in-out) infinite;
 }
 
-.hollow button {
-  display: flex;
-  align-items: center;
+/* Writing a new task, where it will appear */
+
+.kb-composer {
+  display: grid;
   gap: 10px;
-  padding: 6px 0;
-  text-align: left;
+  padding: 12px;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1.5px var(--rule-2);
+}
+
+.kb-composer textarea {
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
   font-size: 15.5px;
-  font-weight: 550;
+  line-height: 1.4;
+  resize: vertical;
 }
 
-.hollow i {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 2px dashed var(--c);
+.kb-composer textarea:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
 }
 
-.hollow button:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.ghost {
-  position: fixed;
-  z-index: 60;
-  left: 0;
-  top: 0;
+.kb-composer-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  pointer-events: none;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.ghost i {
-  width: 58px;
-  height: 58px;
-  margin: -29px 0 0 -29px;
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 2.5px var(--bone),
-    0 18px 34px rgb(0 0 0 / 40%);
+.kb-owners {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
 }
 
-.ghost b {
-  padding: 4px 12px 6px;
-  border-radius: 11px;
-  background: var(--ink);
-  color: var(--bone);
-  font-size: 14.5px;
-  font-weight: 550;
-  white-space: nowrap;
+.kb-owners button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 3px 8px 3px 3px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-2);
+  transition: box-shadow 0.15s;
 }
 
-@media (max-width: 860px) {
-  .board {
-    grid-template-columns: 1fr;
-    height: auto;
-  }
-
-  .paper {
-    padding: 20px;
-  }
-
-  .paper > ul {
-    max-height: 330px;
-    padding-right: 0;
-  }
-
-  .bath {
-    height: 1280px;
-  }
-
-  .bath-head {
-    left: 20px;
-    right: 20px;
-  }
-
-  .proven {
-    left: 20px;
-    right: 20px;
-    bottom: 110px;
-  }
-
-  .floater span {
-    max-width: 130px;
-  }
+.kb-owners button[aria-checked='true'] {
+  color: var(--fg);
+  box-shadow: inset 0 0 0 2px var(--fg);
 }
 
-/* A finger scrolls the list. A slip is started from its sheet instead. */
-@media (pointer: coarse) {
-  .slip button,
-  .floater {
-    touch-action: pan-y;
+.kb-owner-none {
+  padding-inline: 10px !important;
+}
+
+.kb-due-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--fg-2);
+}
+
+.kb-due-pick input {
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1.5px solid var(--rule-2);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  color-scheme: dark;
+}
+
+.kb-composer-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.kb-composer-act .fine {
+  flex: 1;
+  min-width: 160px;
+  margin: 0;
+}
+
+.kb .empty-state {
+  box-shadow: none;
+  padding: 18px 10px 10px;
+  background: transparent;
+}
+
+/* Narrow screens: the columns sit side by side and scroll sideways, each nearly a screen wide */
+
+@media (max-width: 980px) {
+  .kb-cols {
+    grid-template-columns: repeat(3, minmax(280px, 86vw));
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 8px;
+  }
+
+  .kb-col {
+    scroll-snap-align: start;
   }
 }

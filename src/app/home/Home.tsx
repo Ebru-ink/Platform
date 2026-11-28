@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { applySuggestion, type Suggestion } from '../../engine/fairguard.ts';
 import type { Task, Team } from '../../engine/types.ts';
+import { formatWeekday } from '../../i18n/index.ts';
 import { plop, settle } from '../../site/ui/sound.ts';
 import { gsap, reducedMotion, rise } from '../motion.ts';
 import { personIn, type Person } from '../people.ts';
-import { planFor, useApp, usePeople, usePerson, useTeam } from '../store.ts';
+import { rightsOf } from '../rights.ts';
+import { planFor, useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
+import { Button } from '../ui.tsx';
 import { FirstSteps } from './FirstSteps.tsx';
 import { Mate } from './Mate.tsx';
 import { NextRow } from './Next.tsx';
@@ -15,8 +18,10 @@ import './home.css';
 /** Lines under "Next"; a low window shows fewer of them. */
 const ROWS = 6;
 
+type T = ReturnType<typeof useT>;
+
 /** The move in plain words, and what it changes for the two people. */
-function words(team: Team, people: Person[], s: Suggestion, tasks: Task[]) {
+function words(t: T, team: Team, people: Person[], s: Suggestion, tasks: Task[]) {
   const before = weekOf(team, people, tasks);
   const after = weekOf(team, people, applySuggestion(tasks, s));
   const load = (w: typeof before, id: string) => `${Math.round(w.loads.find((l) => l.id === id)!.ratio * 100)}%`;
@@ -25,7 +30,7 @@ function words(team: Team, people: Person[], s: Suggestion, tasks: Task[]) {
   return {
     from,
     to,
-    title: s.kind === 'move' ? `Give ${s.taskTitle} to ${to.first}.` : `Share ${s.taskTitle} with ${to.first}.`,
+    title: t(s.kind === 'move' ? 'home.give' : 'home.share', { task: s.taskTitle, name: to.first }),
     lines: [
       { who: from.first, was: load(before, s.from), will: load(after, s.from) },
       { who: to.first, was: load(before, s.to), will: load(after, s.to) },
@@ -36,11 +41,12 @@ function words(team: Team, people: Person[], s: Suggestion, tasks: Task[]) {
 }
 
 /**
- * The dashboard: one sentence, five people, one decision, and what comes next. Everything else has
- * a room of its own.
+ * The dashboard: one sentence, the people, one decision, and what comes next. Everything else has a room of its own.
+ * A decision is offered only to someone who may make it; the others see it, and who can.
  */
 export function Home() {
-  const { tasks, approve, undoLast, findOwners, openTask, go, say, live } = useApp();
+  const { tasks, approve, undoLast, findOwners, openTask, go, say, live, backend, lang } = useApp();
+  const t = useT();
   const team = useTeam();
   const people = usePeople();
   const person = usePerson();
@@ -49,14 +55,20 @@ export function Home() {
   const title = useRef<HTMLHeadingElement>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [trying, setTrying] = useState(false);
+  const [busy, setBusy] = useState<'move' | 'find' | null>(null);
   /** After a yes the next card stays quiet until the pointer comes back to it. */
   const quiet = useRef(false);
   const [later, setLater] = useState<string | null>(null);
 
   const now = useMemo(() => weekOf(team, people, tasks), [team, people, tasks]);
-  const orphans = tasks.filter((t) => isOpen(t) && t.assignees.length === 0).length;
+  const open = tasks.filter((x) => isOpen(x) && x.assignees.length === 0);
+  const orphans = open.length;
+  // In a real project only some people may give a task nobody has; everybody may take one.
+  const givable = live ? open.filter((x) => rightsOf(x, live).steers).length : orphans;
   const move = useMemo(() => planFor(team, tasks).suggestions[0] ?? null, [team, tasks]);
-  const told = useMemo(() => (move ? words(team, people, move, tasks) : null), [team, people, move, tasks]);
+  const told = useMemo(() => (move ? words(t, team, people, move, tasks) : null), [t, team, people, move, tasks]);
+  const moveTask = move ? tasks.find((x) => x.id === move.taskId) : undefined;
+  const canMove = !live || (moveTask !== undefined && rightsOf(moveTask, live).steers);
   const waiting = told !== null && told.key === later;
   const shown = trying && told && !waiting ? told.after : now;
   const trial = shown !== now;
@@ -73,12 +85,14 @@ export function Home() {
 
   const sentence =
     orphans > 0
-      ? `${orphans} ${orphans === 1 ? 'task has' : 'tasks have'} no owner.`
+      ? orphans === 1
+        ? t('home.orphan')
+        : t('home.orphans', { n: orphans })
       : shown.worst
-        ? `${shown.worst.member.first} goes under on ${shown.worst.weekday}.`
+        ? t('home.tooMuch', { name: shown.worst.member.first, day: formatWeekday(lang, shown.worst.day) })
         : trial
-          ? 'Then nobody goes under.'
-          : 'Nobody goes under.';
+          ? t('home.fineThen')
+          : t('home.fine');
   useEffect(() => rise(title.current, 0.05), [sentence]);
 
   // A new list arrives line by line.
@@ -90,14 +104,36 @@ export function Home() {
     return () => void arrive.revert();
   }, [chosen]);
 
-  const yes = () => {
-    if (!move || !told) return;
+  const refusal = (e: unknown) => say(backend ? backend.explain(e) : t('error.generic'), 'warn');
+
+  const yes = async () => {
+    if (!move || !told || busy) return;
     setTrying(false);
     quiet.current = true;
-    approve(move);
-    settle();
-    gsap.delayedCall(0.5, () => plop(0.6, 0.9));
-    say(`${move.taskTitle} is ${move.kind === 'move' ? 'with' : 'shared with'} ${told.to.first} now. Balance ${now.balance} to ${told.after.balance}.`, 'good', undoLast);
+    setBusy('move');
+    try {
+      await approve(move);
+      settle();
+      gsap.delayedCall(0.5, () => plop(0.6, 0.9));
+      say(t(move.kind === 'move' ? 'home.moved' : 'home.sharedNow', { task: move.taskTitle, name: told.to.first, a: now.balance, b: told.after.balance }), 'good', undoLast);
+    } catch (e) {
+      refusal(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const find = async () => {
+    if (busy) return;
+    setBusy('find');
+    try {
+      const n = await findOwners();
+      // The sample says it itself, with an undo.
+      if (live && n > 0) say(n === 1 ? t('home.foundOne') : t('home.foundMany', { n }), 'good');
+    } catch (e) {
+      refusal(e);
+    } finally {
+      setBusy(null);
+    }
   };
   const choose = (id: string) => {
     plop(0.4, 0.5);
@@ -115,14 +151,14 @@ export function Home() {
           <h2 className="room-title" ref={title} key={sentence} aria-live="polite">
             {sentence}
           </h2>
-          <p>A full ring is all that one person can carry.</p>
+          <p>{t('home.ringNote')}</p>
         </div>
-        <button type="button" className="hm-balance hm-card" data-tour="home-balance" data-level={shown.balance >= 75 ? 'good' : shown.balance >= 50 ? 'fair' : 'poor'} onClick={() => go('guard')} aria-label={`Team balance ${now.balance} out of 100. Open the week ahead.`}>
+        <button type="button" className="hm-balance hm-card" data-tour="home-balance" data-level={shown.balance >= 75 ? 'good' : shown.balance >= 50 ? 'fair' : 'poor'} onClick={() => go('guard')} aria-label={t('home.balanceLabel', { n: now.balance })}>
           <b>{shown.balance}</b>
           <span>
-            team balance,
+            {t('home.balance')}
             <br />
-            {trial ? `now ${now.balance}` : 'out of 100'}
+            {trial ? t('home.nowAt', { n: now.balance }) : t('home.outOf')}
           </span>
           <i className="hm-bar" aria-hidden="true">
             <i style={{ width: `${shown.balance}%` }} />
@@ -136,20 +172,29 @@ export function Home() {
             <Mate key={l.id} id={l.id} ratio={l.ratio} was={trial ? now.loads[i].ratio : null} index={i} paper={papers[l.id] ?? null} chosen={chosen === l.id} onChoose={choose} />
           ))}
         </ul>
-        <p className="hm-hint">{chosen ? `Showing ${person(chosen)!.first}’s work. Choose again to see everybody.` : 'Choose a person to see only their work.'}</p>
+        <p className="hm-hint">{chosen ? t('home.showing', { name: person(chosen)!.first }) : t('home.choose')}</p>
       </section>
 
       <div className="hm-below">
-        {orphans > 0 ? (
+        {orphans > 0 && givable > 0 ? (
           <article className="hm-decide hm-card" data-tour="decide">
-            <p className="hm-eyebrow">One decision</p>
-            <h3>
-              Find somebody for {orphans} {orphans === 1 ? 'task' : 'tasks'}.
-            </h3>
-            <p>ebru looks for people with the skills and the room.</p>
+            <p className="hm-eyebrow">{t('home.decision')}</p>
+            <h3>{givable === 1 ? t('home.findOne') : t('home.findMany', { n: givable })}</h3>
+            <p>{t('home.findLine')}</p>
             <div className="hm-act">
-              <button type="button" className="hm-yes" onClick={findOwners}>
-                Yes, find them
+              <Button className="hm-yes" busy={busy === 'find'} onClick={() => void find()}>
+                {t('home.findYes')}
+              </Button>
+            </div>
+          </article>
+        ) : orphans > 0 ? (
+          <article className="hm-decide hm-card" data-tour="decide">
+            <p className="hm-eyebrow">{t('home.decision')}</p>
+            <h3>{t('home.takeTitle')}</h3>
+            <p>{t('home.takeLine')}</p>
+            <div className="hm-act">
+              <button type="button" className="hm-yes" onClick={() => go('board')}>
+                {t('home.takeGo')}
               </button>
             </div>
           </article>
@@ -165,7 +210,7 @@ export function Home() {
             }}
           >
             <div className="hm-eyebrow">
-              One decision
+              {t('home.decision')}
               <span className="hm-faces" aria-hidden="true">
                 <img src={told.from.portrait} alt="" width={190} height={252} style={{ '--c': told.from.hex } as React.CSSProperties} />
                 <svg viewBox="0 0 44 20">
@@ -182,38 +227,42 @@ export function Home() {
                 </li>
               ))}
             </ul>
+            {!canMove && <p>{t('home.onlySteer', { name: told.from.first })}</p>}
             <div className="hm-act">
-              <button type="button" className="hm-yes" data-tour="yes" onClick={yes}>
-                Yes, {move!.kind === 'move' ? 'move' : 'share'} it
-              </button>
+              {canMove && (
+                <Button className="hm-yes" data-tour="yes" busy={busy === 'move'} onClick={() => void yes()}>
+                  {move!.kind === 'move' ? t('home.yesMove') : t('home.yesShare')}
+                </Button>
+              )}
               <button
                 type="button"
                 className="hm-no"
+                disabled={busy === 'move'}
                 onClick={() => {
                   setTrying(false);
                   setLater(told.key);
                 }}
               >
-                Not now
+                {t('home.notNow')}
               </button>
               <button type="button" className="hm-why" onClick={() => go('guard')}>
-                Why?
+                {t('home.why')}
               </button>
             </div>
           </article>
         ) : (
           <article className="hm-decide hm-card" data-calm="true" data-tour="decide">
-            <p className="hm-eyebrow">{waiting ? 'For later' : 'Nothing to decide'}</p>
-            <h3>{waiting ? told.title : 'The week is shared.'}</h3>
-            <p>{waiting ? 'It waits here. Nothing moves without a yes.' : `${person(room.id)!.first} has the most room, with ${Math.round(room.ratio * 100)}%.`}</p>
+            <p className="hm-eyebrow">{waiting ? t('home.later') : t('home.calm')}</p>
+            <h3>{waiting ? told.title : t('home.calmTitle')}</h3>
+            <p>{waiting ? t('home.waits') : t('home.roomMost', { name: person(room.id)!.first, n: Math.round(room.ratio * 100) })}</p>
             <div className="hm-act">
               {waiting ? (
                 <button type="button" className="hm-yes" onClick={() => setLater(null)}>
-                  Look again
+                  {t('home.lookAgain')}
                 </button>
               ) : (
                 <button type="button" className="hm-yes" onClick={() => go('guard')}>
-                  See the week ahead
+                  {t('home.seeWorkload')}
                 </button>
               )}
             </div>
@@ -222,23 +271,27 @@ export function Home() {
 
         <section className="hm-next hm-card" data-tour="next">
           <header>
-            <h3>{chosen ? `${person(chosen)!.first}’s work` : 'Next'}</h3>
+            <h3>{chosen ? t('home.whose', { name: person(chosen)!.first }) : t('home.next')}</h3>
             {chosen ? (
               <button type="button" onClick={() => setChosen(null)}>
-                Show everybody
+                {t('home.everybody')}
               </button>
             ) : (
               <button type="button" onClick={() => go('board')}>
-                See the board
+                {t('home.seeBoard')}
               </button>
             )}
           </header>
           <ul key={chosen ?? 'all'}>
-            {list.slice(0, ROWS).map((t) => (
-              <NextRow key={t.id} task={t} onOpen={openTask} />
+            {list.slice(0, ROWS).map((x) => (
+              <NextRow key={x.id} task={x} onOpen={openTask} />
             ))}
           </ul>
-          {list.length === 0 && <p>Nothing is open. {person(chosen!)?.first} has room for more.</p>}
+          {list.length === 0 && (
+            <p>
+              {t('home.nothingOpen')} {chosen && person(chosen) ? t('home.roomForMore', { name: person(chosen)!.first }) : ''}
+            </p>
+          )}
         </section>
       </div>
     </div>

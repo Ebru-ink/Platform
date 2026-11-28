@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { HAND_A } from '../brand/hands.ts';
 import { Hand } from '../site/ui/Hand.tsx';
+import { useT } from './store.ts';
 import { onHand, stopTour, type HandState } from './tour.ts';
 
 /** The hand that shows the way. */
 export function TourHand() {
+  const t = useT();
   const [s, set] = useState<HandState>({ on: false, x: 0, y: 0, down: false, away: false, say: '' });
   useEffect(() => onHand(set), []);
   if (!s.on) return null;
@@ -17,7 +19,7 @@ export function TourHand() {
         <p className="tour-say" key={s.say} role="status">
           {s.say}
           <button type="button" onClick={stopTour}>
-            Stop the tour
+            {t('tour.stop')}
           </button>
         </p>
       )}

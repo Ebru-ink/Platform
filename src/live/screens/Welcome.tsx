@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useRef, useState } from 'react';
 import { Flower } from '../../brand/Mark.tsx';
 import { useApp, useT } from '../../app/store.ts';
+import { Button } from '../../app/ui.tsx';
 import { useInk } from '../../ink/useInk.ts';
 import type { Key } from '../../i18n/index.ts';
+import { LINKS } from '../../links.ts';
 import { auth } from '../auth.ts';
 import { OPEN } from '../config.ts';
 import { ApiError } from '../errors.ts';
-import { googleButton } from '../google.ts';
 import { WelcomeScene } from './welcomeScene.ts';
 import './welcome.css';
 
@@ -14,98 +15,61 @@ function problemText(t: ReturnType<typeof useT>, e: ApiError) {
   return e.key ? t(e.key as Key) : e.message || t('error.generic');
 }
 
-/** The width of an element, followed as it changes; small changes are ignored so Google's button is not redrawn. */
-function useWidth(ref: RefObject<HTMLElement | null>) {
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const read = () =>
-      setWidth((w) => {
-        const next = Math.floor(el.clientWidth);
-        return Math.abs(next - w) >= 8 ? next : w;
-      });
-    read();
-    const watch = new ResizeObserver(read);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [ref]);
-  return width;
+/** Google's "G", as Google's sign-in guidelines draw it. */
+function GoogleG() {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
 }
 
 /**
- * Signing in, without passwords: Google's own account picker (native sign-in, no redirect), or a six-digit code by
- * email. Beside it, the ink: ebru's colours, moving. While ebru is invite-only it says so plainly; visitors can open the
- * sample board instead.
+ * Signing in, without passwords: ebru's own Google button, or a six-digit code by email. Beside it, the ink: ebru's
+ * colours, moving. Someone arriving from an invitation is greeted as invited. While ebru is invite-only it says so
+ * once, plainly, with the way to ask for access; visitors can open the sample board instead.
  */
-export function Welcome({ problem, onSignedIn }: { problem?: ApiError; onSignedIn: () => Promise<void> }) {
+export function Welcome({ problem, invited, onSignedIn }: { problem?: ApiError; invited?: boolean; onSignedIn: () => Promise<void> }) {
   const t = useT();
   const { lang, setLang } = useApp();
   const canvas = useRef<HTMLCanvasElement>(null);
   useInk(canvas, () => new WelcomeScene(), { scale: 0.8, margin: '0px' });
-  const stack = useRef<HTMLDivElement>(null);
-  const width = useWidth(stack);
-  const google = useRef<HTMLDivElement>(null);
-  const [googleState, setGoogleState] = useState<'loading' | 'ready' | 'unavailable' | 'busy'>('loading');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [userId, setUserId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'' | 'google' | 'send' | 'verify'>('');
   const [error, setError] = useState<string>(problem ? problemText(t, problem) : '');
 
-  // Google's button, in the person's language and as wide as the form. If it cannot load (blocked, offline), the
-  // redirect stays available.
-  useEffect(() => {
-    if (!width) return;
-    let disposed = false;
-    let button: { dispose(): void } | null = null;
-    setGoogleState((s) => (s === 'busy' ? s : 'loading'));
-    googleButton(google.current!, lang, (idToken) => {
-      setGoogleState('busy');
-      setError('');
-      auth
-        .googleToken(idToken)
-        .then(onSignedIn)
-        .catch((e) => {
-          setError(problemText(t, ApiError.from(e)));
-          setGoogleState('ready');
-        });
-    })
-      .then((b) => {
-        if (disposed) b.dispose();
-        else {
-          button = b;
-          setGoogleState((s) => (s === 'busy' ? s : 'ready'));
-        }
-      })
-      .catch(() => !disposed && setGoogleState('unavailable'));
-    return () => {
-      disposed = true;
-      button?.dispose();
-    };
-  }, [lang, onSignedIn, t, width]);
+  const google = () => {
+    setBusy('google');
+    setError('');
+    auth.google();
+  };
 
   const sendCode = async () => {
-    setBusy(true);
+    setBusy('send');
     setError('');
     try {
       setUserId(await auth.sendCode(email));
     } catch (e) {
       setError(problemText(t, ApiError.from(e)));
     }
-    setBusy(false);
+    setBusy('');
   };
 
   const verify = async () => {
     if (!userId) return;
-    setBusy(true);
+    setBusy('verify');
     setError('');
     try {
       await auth.verifyCode(userId, code);
       await onSignedIn();
     } catch (e) {
       setError(problemText(t, ApiError.from(e)));
-      setBusy(false);
+      setBusy('');
     }
   };
 
@@ -113,7 +77,7 @@ export function Welcome({ problem, onSignedIn }: { problem?: ApiError; onSignedI
     <main className="wl">
       <section className="wl-ink" aria-labelledby="wl-title">
         <canvas ref={canvas} className="wl-bath" aria-hidden="true" />
-        <a className="wl-mark" href="#/" aria-label="ebru">
+        <a className="wl-mark" href={LINKS.site} aria-label={t('rail.site')}>
           <Flower />
         </a>
         <div className="wl-words">
@@ -130,30 +94,22 @@ export function Welcome({ problem, onSignedIn }: { problem?: ApiError; onSignedI
 
       <section className="wl-door" aria-labelledby="wl-signin">
         <header className="wl-top">
-          {!OPEN && <span className="wl-chip">{t('welcome.early')}</span>}
           <button type="button" className="wl-lang" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>
             {t('lang.switch')}
           </button>
         </header>
 
-        <div className="wl-stack" ref={stack}>
-          <h2 id="wl-signin">{t('welcome.signIn')}</h2>
-          {!OPEN && <p className="wl-note">{t('welcome.mine')}</p>}
-
-          <div className="wl-google" data-state={googleState} aria-busy={googleState === 'loading' || googleState === 'busy'}>
-            <div ref={google} className="wl-google-button" />
-            {googleState === 'loading' && <span className="wl-google-wait" aria-label={t('welcome.landing')} />}
-            {googleState === 'busy' && (
-              <p className="wl-status" role="status">
-                <span className="lv-spin" aria-hidden="true" /> {t('welcome.landing')}
-              </p>
-            )}
-            {googleState === 'unavailable' && (
-              <button type="button" className="wl-button wl-light" onClick={() => auth.googleRedirect()}>
-                {t('welcome.google')}
-              </button>
-            )}
+        <div className="wl-stack">
+          <div className="wl-head">
+            {invited && <p className="eyebrow">{t('welcome.invitedEyebrow')}</p>}
+            <h2 id="wl-signin">{invited ? t('welcome.invitedTitle') : t('welcome.signIn')}</h2>
+            <p className="wl-lead">{invited ? t('welcome.invitedLead') : t('welcome.signInLead')}</p>
           </div>
+
+          <button type="button" className="wl-google" onClick={google} disabled={busy !== ''} aria-busy={busy === 'google' || undefined}>
+            <GoogleG />
+            <span>{t('welcome.google')}</span>
+          </button>
 
           <p className="wl-or">
             <span>{t('welcome.or')}</span>
@@ -167,13 +123,13 @@ export function Welcome({ problem, onSignedIn }: { problem?: ApiError; onSignedI
                 void sendCode();
               }}
             >
-              <label>
-                <span>{t('welcome.email')}</span>
+              <label className="field">
+                <span className="field-label">{t('welcome.email')}</span>
                 <input type="email" required autoComplete="email" dir="ltr" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
               </label>
-              <button type="submit" className="wl-button" disabled={busy || !/\S+@\S+\.\S+/.test(email)} aria-busy={busy}>
-                {busy ? <span className="lv-spin" aria-hidden="true" /> : t('welcome.sendCode')}
-              </button>
+              <Button type="submit" tone="secondary" className="wl-wide" busy={busy === 'send'} disabled={busy !== '' || !/\S+@\S+\.\S+/.test(email)}>
+                {t('welcome.sendCode')}
+              </Button>
             </form>
           ) : (
             <form
@@ -183,9 +139,11 @@ export function Welcome({ problem, onSignedIn }: { problem?: ApiError; onSignedI
                 void verify();
               }}
             >
-              <p className="wl-note">{t('welcome.codeSent', { email })}</p>
-              <label>
-                <span>{t('welcome.code')}</span>
+              <p className="wl-sent" role="status">
+                {t('welcome.codeSent', { email })}
+              </p>
+              <label className="field">
+                <span className="field-label">{t('welcome.code')}</span>
                 <input
                   className="wl-code"
                   inputMode="numeric"
@@ -199,12 +157,12 @@ export function Welcome({ problem, onSignedIn }: { problem?: ApiError; onSignedI
                   onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
                 />
               </label>
-              <button type="submit" className="wl-button" disabled={busy || code.length !== 6} aria-busy={busy}>
-                {busy ? <span className="lv-spin" aria-hidden="true" /> : t('welcome.verify')}
-              </button>
+              <Button type="submit" className="wl-wide" busy={busy === 'verify'} disabled={code.length !== 6}>
+                {t('welcome.verify')}
+              </Button>
               <button
                 type="button"
-                className="wl-link"
+                className="text-btn"
                 onClick={() => {
                   setUserId(null);
                   setCode('');
@@ -216,15 +174,34 @@ export function Welcome({ problem, onSignedIn }: { problem?: ApiError; onSignedI
           )}
 
           {error && (
-            <p className="wl-problem" role="alert">
+            <p className="inline-note" data-tone="bad" role="alert">
               {error}
             </p>
           )}
 
-          <footer className="wl-fine">
-            {!OPEN && <p>{t('welcome.inviteOnly')}</p>}
-            <p>{t('welcome.privacy')}</p>
-          </footer>
+          <ul className="wl-fine">
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="10.5" width="14" height="9.5" rx="2.5" />
+                <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+              </svg>
+              <span>{t('welcome.privacy')}</span>
+            </li>
+            {!OPEN && (
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+                  <path d="m4.5 7 7.5 6 7.5-6" />
+                </svg>
+                <span>
+                  {t('welcome.inviteOnly')}{' '}
+                  <a href={`${LINKS.site}request-access`} className="wl-link">
+                    {t('welcome.request')}
+                  </a>
+                </span>
+              </li>
+            )}
+          </ul>
         </div>
       </section>
     </main>

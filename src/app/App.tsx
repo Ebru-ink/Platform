@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Flower } from '../brand/Mark.tsx';
 import { HEX } from '../brand/palette.ts';
-import { daysBetween, shortDate } from '../engine/calendar.ts';
-import { alerts, forecast } from '../engine/fairguard.ts';
+import { daysBetween } from '../engine/calendar.ts';
+import { formatDay, type Key } from '../i18n/index.ts';
 import { Board } from './board/Board.tsx';
 import { Guard } from './guard/Guard.tsx';
 import { Home } from './home/Home.tsx';
@@ -17,27 +17,33 @@ import { LINKS } from '../links.ts';
 import { useApp, usePeople, useT, useTeam, VIEWS, type View } from './store.ts';
 import { useChrome } from './chrome.ts';
 import { TourHand } from './TourHand.tsx';
+import { Avatar, Button } from './ui.tsx';
 
-const NAV: Record<View, { label: string; color: string; short?: string }> = {
-  home: { label: 'Dashboard', short: 'Home', color: HEX.blue },
-  board: { label: 'Board', color: HEX.bone },
-  proof: { label: 'Proof', color: HEX.verm },
-  rubric: { label: 'Rubric', color: HEX.teal },
-  guard: { label: 'Guard', color: HEX.saff },
-  report: { label: 'Report', color: HEX.pink },
+/** Each room keeps one of ebru's inks: its drop in the rail, its accent inside. */
+export const ROOM_INK: Record<View, string> = {
+  home: HEX.blue,
+  board: HEX.bone,
+  proof: HEX.verm,
+  rubric: HEX.teal,
+  guard: HEX.saff,
+  report: HEX.pink,
 };
 
 const VIEW = { home: Home, board: Board, proof: Proof, rubric: Rubric, guard: Guard, report: Report };
 
-/** One drop per room. The open one is larger, and carries the colour of the room. */
+/** One drop per room, Kalem, and (in a real project) the person. */
 function Rail() {
-  const { view, go, kalem, setKalem } = useApp();
+  const { view, go, kalem, setKalem, live } = useApp();
+  const chrome = useChrome();
+  const t = useT();
+  const onPage = chrome?.page && chrome.page !== view;
   return (
-    <nav className="rail" aria-label="Views" data-tour="rail">
+    <nav className="rail" aria-label={t('rail.label')} data-tour="rail">
       <a
         className="rail-home"
-        href={LINKS.site}
-        aria-label={embedded ? 'ebru' : 'ebru, back to the website'}
+        href={live ? '#/' : LINKS.site}
+        aria-label={live ? t('rail.projects') : embedded ? 'ebru' : t('rail.site')}
+        title={live ? t('rail.projects') : undefined}
         onClick={(e) => {
           if (!embedded) return;
           e.preventDefault();
@@ -49,110 +55,108 @@ function Rail() {
       <ul>
         {VIEWS.map((v, i) => (
           <li key={v}>
-            <button type="button" className="rail-drop" aria-current={view === v ? 'page' : undefined} data-view={v} style={{ '--c': NAV[v].color } as React.CSSProperties} onClick={() => go(v)}>
+            <button
+              type="button"
+              className="rail-drop"
+              aria-current={!onPage && view === v ? 'page' : undefined}
+              data-view={v}
+              style={{ '--c': ROOM_INK[v] } as React.CSSProperties}
+              onClick={() => (chrome ? chrome.open(v) : go(v))}
+            >
               <i />
-              <span data-short={NAV[v].short}>{NAV[v].label}</span>
+              <span>{t(`room.${v}` as Key)}</span>
               <kbd>{i + 1}</kbd>
             </button>
           </li>
         ))}
       </ul>
-      <button type="button" className="rail-eye" aria-pressed={kalem} aria-label="Ask Kalem" onClick={() => setKalem(!kalem)}>
+      <button type="button" className="rail-eye" aria-pressed={kalem} aria-label={t('rail.kalem')} onClick={() => setKalem(!kalem)}>
         <i>
           <u />
         </i>
         <span>Kalem</span>
       </button>
+      {chrome?.Me && <chrome.Me />}
     </nav>
   );
 }
 
-function Top() {
-  const { tasks, go, setMember, view, member, reset, live, lang, setLang } = useApp();
+/** When the project ends, in words: "Due Sat 12 Dec · 14 days left". */
+function Due() {
   const team = useTeam();
+  const { lang } = useApp();
+  const t = useT();
+  const left = daysBetween(team.today, team.deadline);
+  const when = left > 1 ? t('top.daysLeft', { n: left }) : left === 1 ? t('top.dayLeft') : left === 0 ? t('top.dueToday') : t('top.late', { n: -left });
+  return (
+    <span className="top-due" data-late={left < 0 || undefined}>
+      {t('top.due', { day: formatDay(lang, team.deadline) })} <b>{when}</b>
+    </span>
+  );
+}
+
+/** The project's name and deadline, its people, and the ways to the team and the settings. */
+function Header() {
+  const { live, reset } = useApp();
   const people = usePeople();
   const chrome = useChrome();
   const t = useT();
-  const f = useMemo(() => forecast(team, tasks), [team, tasks]);
-  const left = daysBetween(team.today, team.deadline);
-  const count = (...states: string[]) => tasks.filter((t) => states.includes(t.status)).length;
+  if (!live || !chrome) {
+    return (
+      <header className="top">
+        <div className="top-name">
+          <h1>Atlas, the campus app</h1>
+          <p>
+            Sample team. Everything runs in this browser. <Due />
+          </p>
+        </div>
+        <div className="top-end">
+          <Button tone="secondary" small onClick={reset}>
+            Reset the demo
+          </Button>
+        </div>
+      </header>
+    );
+  }
+  const shown = people.slice(0, 5);
   return (
     <header className="top">
       <div className="top-name">
-        {live ? (
-          <>
-            <h1>{live.name}</h1>
-            <p className="top-live">
-              {chrome && (
-                <button type="button" onClick={chrome.back}>
-                  {t('top.projects')}
-                </button>
-              )}
-              {chrome && (
-                <button type="button" onClick={chrome.openTeam}>
-                  {t('top.team')}
-                </button>
-              )}
-              {chrome && live.owner && (
-                <button type="button" onClick={chrome.openSettings}>
-                  {t('top.settings')}
-                </button>
-              )}
-              <button type="button" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>
-                {t('lang.switch')}
-              </button>
-            </p>
-          </>
-        ) : (
-          <>
-            <h1>Atlas, the campus app</h1>
-            <p>Sample team. Everything runs in this browser.</p>
-          </>
-        )}
+        <h1 dir="auto">{live.name}</h1>
+        <p>
+          {live.course && <span dir="auto">{live.course}</span>}
+          <Due />
+          {live.archived && <span className="top-archived">{t('top.archived')}</span>}
+        </p>
       </div>
-      <p className="top-due">
-        {shortDate(team.deadline)}, <b>{left} days left</b>
-      </p>
-      <button type="button" className="top-count" onClick={() => go('board')}>
-        <b>{count('todo', 'backlog')}</b> to do, <b>{count('doing', 'review')}</b> in the water, <b>{count('done')}</b> done
-      </button>
-      <ul className="top-team" data-tour="team">
-        {people.map((p) => {
-          const load = f.members.find((m) => m.member.id === p.id)?.peak.ratio ?? 0;
-          return (
-            <li key={p.id}>
-              <button
-                type="button"
-                className="face"
-                data-on={(view === 'proof' || view === 'report') && member === p.id}
-                style={{ '--c': p.hex, '--load': Math.min(1, load) } as React.CSSProperties}
-                aria-label={`${p.name}, busiest day ${Math.round(load * 100)} percent`}
-                onClick={() => {
-                  setMember(p.id);
-                  if (view !== 'proof' && view !== 'report') go('report');
-                }}
-              >
-                <img src={p.portrait} alt="" />
-                <span className="face-tip">
-                  <b>{p.first}</b> {Math.round(load * 100)}% on the hardest day
-                </span>
-                {load > 1 && <em>!</em>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {!live && (
-        <button type="button" className="top-reset" onClick={reset}>
-          Reset the demo
+      <div className="top-end">
+        <button type="button" className="top-team" onClick={() => chrome.open('team')} aria-label={t('top.teamOf', { n: people.length })}>
+          <span className="top-faces">
+            {shown.map((p) => (
+              <Avatar key={p.id} person={p} size={34} ring />
+            ))}
+          </span>
+          {people.length > shown.length && <span className="top-more">+{people.length - shown.length}</span>}
         </button>
-      )}
+        {!live.archived && (
+          <Button tone="secondary" small onClick={() => chrome.open('team', 'invite')}>
+            {t('top.invite')}
+          </Button>
+        )}
+        <button type="button" className="top-icon" aria-label={t('top.settings')} title={t('top.settings')} aria-current={chrome.page === 'settings' ? 'page' : undefined} onClick={() => chrome.open('settings')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z" />
+            <path d="M19.4 13.5c.1-.5.1-1 .1-1.5s0-1-.1-1.5l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6c-.1.5-.1 1-.1 1.5s0 1 .1 1.5l-2 1.6 2 3.4 2.4-1c.8.7 1.6 1.2 2.6 1.5l.4 2.5h4l.4-2.5c1-.3 1.8-.8 2.6-1.5l2.4 1 2-3.4-2-1.6Z" />
+          </svg>
+        </button>
+      </div>
     </header>
   );
 }
 
 function Toast() {
   const { note, clearNote } = useApp();
+  const t = useT();
   if (!note) return null;
   return (
     <div className="toast" data-tone={note.tone} role="status" key={note.id}>
@@ -165,23 +169,25 @@ function Toast() {
             clearNote();
           }}
         >
-          Undo
+          {t('toast.undo')}
         </button>
       )}
     </div>
   );
 }
 
-export function App() {
-  const { view, open, kalem, tasks, go, openTask, setKalem, touring, live } = useApp();
-  const team = useTeam();
-  const people = usePeople();
+/**
+ * The board: the rail, the project's header, and a room (or, in a real project, one of its pages: the team or the
+ * settings), with the task panel and Kalem beside it.
+ */
+export function App({ page }: { page?: ReactNode }) {
+  const { view, open, kalem, go, openTask, setKalem, touring, live } = useApp();
   const chrome = useChrome();
   const Kalem = chrome?.KalemPanel ?? KalemPanel;
   const stage = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   const Current = VIEW[view];
-  const worst = useMemo(() => alerts(forecast(team, tasks))[0], [team, tasks]);
+  const where = page ? (chrome?.page ?? 'page') : view;
 
   // A room opens like a drop: its colour spreads from the drop that was pressed.
   useEffect(() => {
@@ -189,56 +195,45 @@ export function App() {
       first.current = false;
       return;
     }
-    if (reducedMotion()) return;
+    if (reducedMotion() || page) return;
     const button = document.querySelector<HTMLElement>(`.rail-drop[data-view="${view}"] i`);
     const box = button?.getBoundingClientRect();
     const host = stage.current!.getBoundingClientRect();
     const x = box ? box.left + box.width / 2 - host.left : 0;
     const y = box ? box.top + box.height / 2 - host.top : host.height / 2;
-    gsap.fromTo(stage.current, { clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${Math.hypot(host.width, host.height) * 1.05}px at ${x}px ${y}px)`, duration: 0.9, ease: 'power3.inOut', clearProps: 'clipPath' });
-  }, [view]);
+    gsap.fromTo(stage.current, { clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${Math.hypot(host.width, host.height) * 1.05}px at ${x}px ${y}px)`, duration: 0.7, ease: 'power3.inOut', clearProps: 'clipPath' });
+  }, [view, page]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return;
+      if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable], [role="dialog"], [role="alertdialog"]')) return;
       if (event.key === 'Escape') {
         if (open) openTask(null);
         else if (kalem) setKalem(false);
-      } else if (/^[1-6]$/.test(event.key)) go(VIEWS[Number(event.key) - 1]);
-      else if (event.key === 'k') setKalem(!kalem);
+      } else if (/^[1-6]$/.test(event.key)) {
+        const v = VIEWS[Number(event.key) - 1];
+        if (chrome) chrome.open(v);
+        else go(v);
+      } else if (event.key === 'k') setKalem(!kalem);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, kalem, go, openTask, setKalem]);
+  }, [open, kalem, go, openTask, setKalem, chrome]);
 
   return (
-    <div className="app" data-view={view} data-touring={touring}>
-      <div className="app-under" style={{ background: 'var(--ink)' }} />
+    <div className="app" data-view={where} data-touring={touring} data-live={live ? true : undefined} data-sheet={open ? true : undefined}>
       <Rail />
-      <div className="stage" ref={stage} key={view} data-view={view}>
-        <Top />
-        <main className="room">
-          <Current />
+      <div className="stage" ref={stage} key={where} data-view={where} style={{ '--accent': page ? HEX.bone : ROOM_INK[view] } as React.CSSProperties}>
+        <Header />
+        <main className="room" id="main">
+          {page ?? <Current />}
         </main>
-        {view === 'board' && worst && (
-          <button type="button" className="storm" data-tour="storm" onClick={() => go('guard')}>
-            <i style={{ background: people.find((p) => p.id === worst.member.id)?.hex ?? HEX.saff }} />
-            <span>
-              <b>
-                {worst.member.first} goes under on {worst.weekday}.
-              </b>{' '}
-              {Math.round(worst.ratio * 100)}% of what one person can carry.
-            </span>
-            <em>See the smallest move</em>
-          </button>
-        )}
       </div>
       <TaskSheet />
       <Kalem />
       <Toast />
       <TourHand />
-      {!live && <p className="app-note">Sample team. A prototype: everything runs in this browser.</p>}
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import { ID, Permission, Role } from 'appwrite';
+import type { InkName } from '../brand/palette.ts';
+import type { Lang } from '../i18n/index.ts';
 import { storage, teams } from './client.ts';
 import { APPWRITE, FUNCTIONS } from './config.ts';
 import { ApiError } from './errors.ts';
@@ -50,13 +52,18 @@ export class ProjectService {
 
   /**
    * Invites a teammate by email, for anyone in the project. The server makes their account if they have none (nobody
-   * can sign up alone), adds them to the project at once, and emails them a sign-in link.
+   * can sign up alone), adds them to the project at once, and sends ebru's invitation email in the inviter's language.
    */
-  invite(project: string, email: string, name?: string) {
-    return gateway.call<{ invited: boolean; already?: boolean; newAccount?: boolean }>(FUNCTIONS.projects, 'POST', `/projects/${project}/invites`, { email: email.trim(), name });
+  invite(project: string, email: string, lang: Lang, name?: string) {
+    return gateway.call<Invited>(FUNCTIONS.projects, 'POST', `/projects/${project}/invites`, { email: email.trim(), name: name?.trim() || undefined, lang });
   }
 
-  /** The team's memberships: who joined, who was invited, who owns the project. */
+  /** The project's people with their emails, who owns it, and who has not signed in yet. */
+  async people(project: string) {
+    return (await gateway.call<{ people: TeamPerson[] }>(FUNCTIONS.projects, 'GET', `/projects/${project}/people`)).people;
+  }
+
+  /** The team's memberships, for the roles Appwrite keeps. */
   async memberships(project: string) {
     try {
       return (await teams.listMemberships({ teamId: project })).memberships;
@@ -65,10 +72,80 @@ export class ProjectService {
     }
   }
 
-  adminInvite(input: { email: string; name?: string; project?: string; request?: string }) {
-    return gateway.call<{ invited: boolean; newAccount: boolean }>(FUNCTIONS.projects, 'POST', '/admin/invites', input);
+  adminInvite(input: { email: string; name?: string; project?: string; request?: string; lang: Lang }) {
+    return gateway.call<Invited>(FUNCTIONS.projects, 'POST', '/admin/invites', input);
   }
 
+  /** ebru's accounts for the admins, newest first, a page at a time. */
+  accounts(after = '', search = '') {
+    const q = new URLSearchParams();
+    if (after) q.set('after', after);
+    if (search) q.set('q', search);
+    return gateway.call<{ people: Account[]; next: string }>(FUNCTIONS.projects, 'GET', `/admin/people${q.size ? `?${q}` : ''}`);
+  }
+
+  /** Switches ebru's own AI on or off for one person. */
+  setAI(user: string, on: boolean) {
+    return gateway.call<Account>(FUNCTIONS.projects, 'POST', `/admin/people/${user}/ai`, { on });
+  }
+
+  /** The access requests from the website, open ones by default, a page at a time. */
+  requests(status: AccessRequest['status'] = 'open', after = '') {
+    const q = new URLSearchParams({ status });
+    if (after) q.set('after', after);
+    return gateway.call<{ requests: AccessRequest[]; next: string }>(FUNCTIONS.projects, 'GET', `/admin/requests?${q}`);
+  }
+
+  decline(request: string) {
+    return gateway.call<AccessRequest>(FUNCTIONS.projects, 'POST', `/admin/requests/${request}/decline`);
+  }
+}
+
+/** What an invitation answers. emailed is false when the person was added but the email did not go out. */
+export interface Invited {
+  invited: boolean;
+  already?: boolean;
+  newAccount?: boolean;
+  emailed?: boolean;
+}
+
+/** Someone in a project, as the team page shows them. */
+export interface TeamPerson {
+  member: string;
+  userId: string;
+  name: string;
+  first: string;
+  ink: InkName;
+  email: string;
+  owner: boolean;
+  /** False for someone invited who has not signed in yet. */
+  joined: boolean;
+  you: boolean;
+}
+
+/** An account, as the admins' list shows it. */
+export interface Account {
+  id: string;
+  name: string;
+  email: string;
+  admin: boolean;
+  /** Whether ebru's own AI answers for them. */
+  ai: boolean;
+  signedIn: boolean;
+  since: string;
+}
+
+/** Someone asking to try ebru, from the website. */
+export interface AccessRequest {
+  $id: string;
+  $createdAt: string;
+  email: string;
+  name: string;
+  school?: string;
+  team?: number;
+  why?: string;
+  lang?: Lang;
+  status: 'open' | 'invited' | 'declined';
 }
 
 export interface TaskInput {
@@ -104,8 +181,9 @@ export class BoardService {
     return gateway.call<TaskRow>(FUNCTIONS.board, 'POST', `/tasks/${id}/deliver`, { version });
   }
 
-  review(id: string, version: number, accept: boolean) {
-    return gateway.call<TaskRow>(FUNCTIONS.board, 'POST', `/tasks/${id}/review`, { version, accept });
+  /** A teammate's check of handed-in work: accept it, or send it back with what to change. */
+  review(id: string, version: number, accept: boolean, note = '') {
+    return gateway.call<TaskRow>(FUNCTIONS.board, 'POST', `/tasks/${id}/review`, { version, accept, note });
   }
 
   reopen(id: string, version: number) {
@@ -183,10 +261,43 @@ export interface CapturedTask {
   matches: string | null;
 }
 
+/** A person's own AI provider, without its key. */
+export interface OwnAI {
+  baseUrl: string;
+  last4: string;
+  models: { answer: string; vision?: string; effort?: string };
+  updated: string;
+}
+
+/** A person's AI: whether ebru's own models answer for them, and their own provider if they added one. */
+export interface MyAI {
+  hosted: boolean;
+  ready: boolean;
+  own: OwnAI | null;
+}
+
 /** Kalem: the kalem and brief functions. */
 export class KalemService {
   status(project: string) {
-    return gateway.call<{ ready: boolean; on: boolean; model: string; used: number; allowance: number }>(FUNCTIONS.kalem, 'GET', `/status?project=${project}`);
+    return gateway.call<{ ready: boolean; on: boolean; own: boolean; hosted: boolean; used: number; allowance: number }>(FUNCTIONS.kalem, 'GET', `/status?project=${project}`);
+  }
+
+  myAI() {
+    return gateway.call<MyAI>(FUNCTIONS.kalem, 'GET', '/me/ai');
+  }
+
+  /** Saves the person's own provider; an empty key keeps the saved one (same address only). */
+  saveAI(input: { baseUrl: string; key: string; models: OwnAI['models'] }) {
+    return gateway.call<OwnAI>(FUNCTIONS.kalem, 'PUT', '/me/ai', input);
+  }
+
+  removeAI() {
+    return gateway.call<{ removed: boolean }>(FUNCTIONS.kalem, 'DELETE', '/me/ai');
+  }
+
+  /** The models a provider offers the key; listed is false when the provider does not list them. */
+  models(baseUrl: string, key: string) {
+    return gateway.call<{ models: string[]; listed: boolean }>(FUNCTIONS.kalem, 'POST', '/me/ai/models', { baseUrl, key });
   }
 
   capture(project: string, text: string, lang: string) {

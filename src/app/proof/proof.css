@@ -1,80 +1,83 @@
-.pf {
-  position: relative;
-  padding: 6px 40px 90px;
+/* Who has proven what: a bar per person, ink on ink. What a piece is reads in one line above the bars, never on them. */
+
+.pf-reading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 52px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border-radius: var(--r-m);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  font-size: 15px;
+  line-height: 1.4;
 }
 
-.pf header {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 40px;
-  align-items: end;
+.pf-reading i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
 }
 
-.pf header p {
-  max-width: 30em;
-  padding-bottom: 8px;
-  font-size: 18px;
-  line-height: 1.45;
-}
-
-.pf header b {
+.pf-reading b {
   font-weight: 650;
 }
 
+.pf-reading span {
+  color: var(--fg-2);
+}
+
 .pf-bars {
-  margin-top: clamp(20px, 4vh, 46px);
+  display: grid;
+  gap: 4px;
+  padding: clamp(14px, 2vw, 22px);
 }
 
 .pf-row {
   display: grid;
-  grid-template-columns: 190px 1fr 130px;
+  grid-template-columns: 180px minmax(0, 1fr) 110px;
   align-items: center;
-  gap: 22px;
-  padding: clamp(6px, 1.1vh, 13px) 0;
+  gap: 20px;
+  padding: 10px 0;
 }
 
 .pf-who {
   display: flex;
   align-items: center;
-  gap: 14px;
-  text-align: left;
-  line-height: 1.2;
-}
-
-.pf-who img {
-  width: 46px;
-  height: 60px;
-  border-radius: 50%;
-  object-fit: cover;
-  transition: transform 0.45s var(--ease-spring);
-}
-
-.pf-who:hover img {
-  transform: translateY(-3px) rotate(-3deg);
+  gap: 12px;
+  text-align: start;
+  line-height: 1.25;
+  border-radius: 12px;
 }
 
 .pf-who b {
   display: block;
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 600;
 }
 
 .pf-who small {
-  font-size: 14px;
-  color: #6d665c;
+  font-size: 13px;
+  color: var(--fg-3);
 }
 
 .pf-bar {
   position: relative;
-  height: clamp(62px, 10.4vh, 104px);
+  height: clamp(52px, 8vh, 80px);
   cursor: pointer;
+  border-radius: 20px;
+  background: var(--surface-2);
 }
 
 .pf-claim {
   position: absolute;
-  inset: 0 auto 0 0;
-  border: 2.5px dashed rgb(8 8 13 / 42%);
-  border-radius: 24px;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border: 2px dashed var(--rule-2);
+  border-radius: 20px;
 }
 
 .pf-bar canvas {
@@ -82,17 +85,22 @@
   inset: 0;
   width: 100%;
   height: 100%;
+  border-radius: 20px;
+}
+
+[dir='rtl'] .pf-bar canvas {
+  transform: scaleX(-1);
 }
 
 .pf-bar > i {
   position: absolute;
-  top: 10%;
-  bottom: 10%;
+  top: 12%;
+  bottom: 12%;
   width: 2px;
-  margin-left: -1px;
+  margin-inline-start: -1px;
   border-radius: 1px;
-  background: var(--bone);
-  opacity: 0.8;
+  background: var(--bg);
+  opacity: 0.7;
   pointer-events: none;
 }
 
@@ -100,162 +108,55 @@
   display: block;
   font-family: var(--display);
   font-weight: 500;
-  font-size: 48px;
-  letter-spacing: -0.05em;
-  line-height: 0.9;
-}
-
-.pf-n span {
-  font-size: 14.5px;
-  color: #6d665c;
-}
-
-.pf-key {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 16px 0 0 212px;
-  font-size: 14.5px;
-}
-
-.pf-key i,
-.pf-key u {
-  width: 26px;
-  height: 15px;
-  border-radius: 6px;
-}
-
-.pf-key i {
-  border: 2px dashed rgb(8 8 13 / 50%);
-}
-
-.pf-key u {
-  margin-left: 14px;
-  background: var(--verm);
-}
-
-.pf-key span {
-  margin-left: 22px;
-  color: #6d665c;
-}
-
-.pf-lens {
-  --u: calc(230px / 700);
-  position: absolute;
-  z-index: 6;
-  left: 0;
-  top: 0;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-
-.pf-lens-in {
-  opacity: 0;
-  transform: scale(0.4);
-  transition:
-    opacity 0.2s,
-    transform 0.6s var(--ease-spring);
-}
-
-.pf-lens[data-on='true'] .pf-lens-in {
-  opacity: 1;
-  transform: none;
-}
-
-.pf-glass {
-  position: absolute;
-  left: -104px;
-  top: -218px;
-  width: 208px;
-  height: 208px;
-  overflow: hidden;
-  border-radius: 50%;
-  border: 9px solid var(--ink);
-  background: var(--ink);
-}
-
-.pf-glass canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.pf-glass div {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  top: 50%;
-  padding: 9px 8px 11px;
-  border-radius: 18px;
-  background: var(--ink);
-  color: var(--bone);
-  text-align: center;
-  font-size: 14px;
-  line-height: 1.25;
-  transform: translateY(-50%);
-}
-
-.pf-glass b {
-  display: block;
-  font-size: 15.5px;
-  font-weight: 600;
-}
-
-.pf-glass span {
-  display: block;
-  color: var(--bone-2);
-}
-
-.pf-glass strong {
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: 30px;
+  font-size: 34px;
   letter-spacing: -0.04em;
   line-height: 1;
 }
 
-.pf-hand {
-  position: absolute;
-  left: 78px;
-  top: -44px;
+.pf-n span {
+  font-size: 13.5px;
+  color: var(--fg-3);
 }
 
-.pf-hand .hand {
-  position: absolute;
-  width: calc(var(--u) * 100);
-  height: calc(var(--u) * 100);
-  overflow: visible;
+.pf-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--fg-2);
 }
 
-.pf-hand .hand-skin {
-  fill: var(--ink);
+.pf-key i,
+.pf-key u {
+  width: 24px;
+  height: 14px;
+  border-radius: 6px;
 }
 
-.pf-hand .hand-seam {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 5;
+.pf-key i {
+  border: 2px dashed var(--rule-2);
+}
+
+.pf-key u {
+  margin-inline-start: 12px;
+  background: var(--verm);
+}
+
+.pf-key span {
+  flex-basis: 100%;
+  color: var(--fg-3);
 }
 
 @media (max-width: 860px) {
-  .pf {
-    padding: 6px 20px 40px;
-  }
-
-  .pf header,
   .pf-row {
-    grid-template-columns: 1fr;
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 14px;
   }
 
-  .pf-key {
-    flex-wrap: wrap;
-    margin-left: 0;
-  }
-
-  .pf-key span {
-    margin-left: 0;
+  .pf-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }

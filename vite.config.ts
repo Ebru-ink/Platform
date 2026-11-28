@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
   const links = linksFor(loadEnv(mode, root, 'VITE_'));
   return {
     // %LINK_SITE%, %LINK_APP%… in the pages become the addresses in src/links.ts; production pages carry the security policy.
-    plugins: [react(), linksInPages(links), policyInPages(policyFor(links, { google: true }))],
+    plugins: [react(), linksInPages(links), policyInPages(policyFor(links))],
     // Relative asset URLs, so the built folder can be served from any path or opened from a USB stick.
     base: './',
     server: { port: 5174 },

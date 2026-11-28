@@ -1,10 +1,17 @@
+/** A file that cannot be a rubric, with the words for why (an i18n key). */
+export class RubricFileError extends Error {
+  constructor(readonly key: 'rubric.wrongKind' | 'rubric.emptyWord') {
+    super(key);
+  }
+}
+
 /** Reads the text of a rubric file inside the browser. Nothing is uploaded anywhere. */
 export async function readText(file: File): Promise<string> {
   const name = file.name.toLowerCase();
   if (name.endsWith('.pdf') || file.type === 'application/pdf') return readPdf(await file.arrayBuffer());
   if (name.endsWith('.docx')) return readDocx(new Uint8Array(await file.arrayBuffer()));
   if (/\.(txt|md|csv|tsv)$/.test(name) || file.type.startsWith('text/')) return file.text();
-  throw new Error('PDF, Word (.docx), Markdown or plain text, please.');
+  throw new RubricFileError('rubric.wrongKind');
 }
 
 interface Word {
@@ -46,7 +53,7 @@ async function readDocx(bytes: Uint8Array): Promise<string> {
   const { unzipSync, strFromU8 } = await import('fflate');
   const files = unzipSync(bytes, { filter: (f) => f.name === 'word/document.xml' });
   const xml = files['word/document.xml'];
-  if (!xml) throw new Error('This Word file has no text.');
+  if (!xml) throw new RubricFileError('rubric.emptyWord');
   const doc = new DOMParser().parseFromString(strFromU8(xml), 'application/xml');
   const text = (el: Element) => [...el.getElementsByTagName('w:t')].map((t) => t.textContent ?? '').join('');
   const out: string[] = [];
