@@ -1152,6 +1152,45 @@ textarea {
   box-shadow: 0 0 0 1px var(--rule);
 }
 
+/* a file field drawn as ebru's own button; the native input stays reachable by keyboard and screen readers */
+.file-pick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.file-pick {
+  position: relative;
+  max-width: 100%;
+  cursor: pointer;
+}
+
+.file-pick .btn-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-pick:focus-within {
+  outline: 2px solid var(--focus, var(--bone));
+  outline-offset: 2px;
+}
+
+.file-pick[aria-disabled] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .notice h1 {
   font-family: var(--display);
   font-size: 26px;

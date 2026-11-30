@@ -9,6 +9,7 @@ import { client } from './client.ts';
 import { ApiError } from './errors.ts';
 import { identify, inProject } from './monitor.ts';
 import { AdminPage } from './screens/AdminPage.tsx';
+import { Feedback } from './screens/Feedback.tsx';
 import { NewProject } from './screens/NewProject.tsx';
 import { ProjectScreen } from './screens/ProjectScreen.tsx';
 import { Projects } from './screens/Projects.tsx';
@@ -118,6 +119,12 @@ export function Root() {
       return (
         <Shell user={user} place="settings" onSignOut={out}>
           <UserSettings user={user} onChanged={refresh} />
+        </Shell>
+      );
+    case 'feedback':
+      return (
+        <Shell user={user} place="settings" onSignOut={out}>
+          <Feedback />
         </Shell>
       );
     case 'admin':

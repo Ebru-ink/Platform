@@ -1,7 +1,6 @@
-import { useState } from 'react';
-import { useT, useApp } from '../app/store.ts';
+import { useT } from '../app/store.ts';
 import { Button } from '../app/ui.tsx';
-import { openFeedback } from './monitor.ts';
+import { monitoring } from './monitor.ts';
 
 /**
  * What people see when a screen breaks: what happened in plain words, a way back, and a way to tell us. The error has
@@ -9,8 +8,6 @@ import { openFeedback } from './monitor.ts';
  */
 export function Crash({ onRetry }: { onRetry: () => void }) {
   const t = useT();
-  const lang = useApp((s) => s.lang);
-  const [told, setTold] = useState(false);
   return (
     <main className="notice-page" role="alert">
       <div className="notice">
@@ -22,9 +19,17 @@ export function Crash({ onRetry }: { onRetry: () => void }) {
           <Button tone="secondary" onClick={() => location.reload()}>
             {t('crash.reload')}
           </Button>
-          <Button tone="ghost" disabled={told} onClick={() => void openFeedback(lang).then(setTold)}>
-            {t('crash.tell')}
-          </Button>
+          {monitoring && (
+            <Button
+              tone="ghost"
+              onClick={() => {
+                location.hash = '#/feedback';
+                onRetry();
+              }}
+            >
+              {t('crash.tell')}
+            </Button>
+          )}
         </div>
       </div>
     </main>

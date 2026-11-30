@@ -10,6 +10,7 @@ import type { User } from '../auth.ts';
 import type { ProjectRow } from '../model.ts';
 import { KalemLive } from '../screens/KalemLive.tsx';
 import { Me } from '../screens/Me.tsx';
+import { Feedback } from '../screens/Feedback.tsx';
 import { NewProject } from '../screens/NewProject.tsx';
 import { ProjectsView } from '../screens/Projects.tsx';
 import { Shell } from '../screens/Shell.tsx';
@@ -75,6 +76,12 @@ export default function Preview({ which }: { which: string }) {
       return (
         <Shell user={user} place="projects" onSignOut={nothing}>
           <NewProject />
+        </Shell>
+      );
+    case 'feedback':
+      return (
+        <Shell user={user} place="settings" onSignOut={nothing}>
+          <Feedback />
         </Shell>
       );
     case 'empty-board':

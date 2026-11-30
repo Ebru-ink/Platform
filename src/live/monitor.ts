@@ -3,7 +3,7 @@ import type { Lang } from '../i18n/index.ts';
 
 /**
  * Sentry for the web app: errors with their path, traces of slow screens, replays of the moments around an error, and a
- * feedback form people open from their menu. Privacy first: every text and every image is masked in replays, no IP or
+ * feedback page people open from their menu. Privacy first: every text and every image is masked in replays, no IP or
  * email is sent, and the person is known only by their Appwrite user ID. Development builds send nothing.
  */
 const DSN = 'https://51ba12216c0cd1d56689ac2b1beb5fbe@o4512516857069568.ingest.de.sentry.io/4512522741153872';
@@ -25,13 +25,6 @@ export function startMonitoring(): void {
     integrations: [
       Sentry.browserTracingIntegration(),
       Sentry.replayIntegration({ maskAllText: true, maskAllInputs: true, blockAllMedia: true }),
-      Sentry.feedbackIntegration({
-        autoInject: false,
-        colorScheme: 'dark',
-        showBranding: false,
-        enableScreenshot: true,
-        themeDark: { background: '#12121a', foreground: '#f4ece0', accentBackground: '#f4ece0', accentForeground: '#08080d', border: '1px solid rgb(244 236 224 / 18%)' },
-      }),
       Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] }),
     ],
     tracesSampleRate: 0.2,
@@ -73,50 +66,21 @@ export function report(error: unknown, where: string): void {
 
 export const monitoring = ON;
 
-const FORM = {
-  en: {
-    formTitle: 'Tell us what happened',
-    nameLabel: 'Name',
-    emailLabel: 'Email',
-    messageLabel: 'What happened, or what would make ebru better?',
-    messagePlaceholder: 'A sentence or two is enough.',
-    submitButtonLabel: 'Send',
-    cancelButtonLabel: 'Cancel',
-    addScreenshotButtonLabel: 'Add a screenshot',
-    removeScreenshotButtonLabel: 'Remove the screenshot',
-    successMessageText: 'Thank you. We read every message.',
-    isRequiredLabel: '(required)',
-  },
-  ar: {
-    formTitle: 'أخبرنا بما حدث',
-    nameLabel: 'الاسم',
-    emailLabel: 'البريد',
-    messageLabel: 'ماذا حدث، أو ما الذي يجعل ebru أفضل؟',
-    messagePlaceholder: 'تكفي جملة أو اثنتان.',
-    submitButtonLabel: 'إرسال',
-    cancelButtonLabel: 'إلغاء',
-    addScreenshotButtonLabel: 'أضف لقطة شاشة',
-    removeScreenshotButtonLabel: 'احذف لقطة الشاشة',
-    successMessageText: 'شكرًا لك. نقرأ كل رسالة.',
-    isRequiredLabel: '(مطلوب)',
-  },
-} as const;
+/** The largest screenshot a person may attach to their feedback. */
+export const SHOT_LIMIT = 5 * 1024 * 1024;
 
 /**
- * Opens Sentry's feedback form in the person's language, with ebru's colours. It sends nothing about them beyond their
- * user ID and what they write; the replay of the last moments is masked. Returns false when feedback is off (dev).
+ * Sends what the person wrote on the feedback page, with their screenshot if they chose one and the masked replay of
+ * the last moments, linked to the last error they met. Resolves only when Sentry has accepted it; rejects otherwise.
  */
-export async function openFeedback(lang: Lang): Promise<boolean> {
-  const feedback = ON ? Sentry.getFeedback() : undefined;
-  if (!feedback) return false;
-  const form = await feedback.createForm({
-    ...FORM[lang],
-    showName: false,
-    showEmail: false,
-  });
-  form.appendToDom();
-  form.open();
-  return true;
+export async function sendFeedback(message: string, screenshot?: File): Promise<void> {
+  if (!ON) throw new Error('feedback_off');
+  const attachments = screenshot
+    ? [{ filename: screenshot.name || 'screenshot.png', data: new Uint8Array(await screenshot.arrayBuffer()), contentType: screenshot.type || 'image/png' }]
+    : undefined;
+  await Sentry.sendFeedback(
+    { message, source: 'feedback-page', url: location.origin + location.pathname + location.hash, associatedEventId: Sentry.lastEventId() },
+    { includeReplay: true, attachments },
+  );
 }
-
 export const ErrorBoundary = Sentry.ErrorBoundary;

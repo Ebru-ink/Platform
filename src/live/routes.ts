@@ -10,6 +10,7 @@ export type Route =
   | { name: 'new' }
   | { name: 'settings' }
   | { name: 'admin' }
+  | { name: 'feedback' }
   | { name: 'demo' }
   | { name: 'project'; id: string; page: ProjectPage };
 
@@ -17,7 +18,7 @@ const PAGES: readonly string[] = [...VIEWS, 'team', 'settings'];
 
 export function readRoute(hash = location.hash): Route {
   const path = hash.replace(/^#\/?/, '').replace(/\/+$/, '');
-  if (path === 'demo' || path === 'admin' || path === 'new' || path === 'settings') return { name: path };
+  if (path === 'demo' || path === 'admin' || path === 'new' || path === 'settings' || path === 'feedback') return { name: path };
   const project = /^p\/([A-Za-z0-9._-]{1,36})(?:\/([a-z]+))?$/.exec(path);
   if (project) {
     const page = project[2] && PAGES.includes(project[2]) ? (project[2] as ProjectPage) : 'home';

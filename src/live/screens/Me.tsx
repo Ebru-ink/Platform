@@ -1,7 +1,7 @@
 import { useApp, useT } from '../../app/store.ts';
 import { Avatar, Menu } from '../../app/ui.tsx';
 import { auth, type User } from '../auth.ts';
-import { monitoring, openFeedback } from '../monitor.ts';
+import { monitoring } from '../monitor.ts';
 
 /**
  * The person, at the foot of the rail on every signed-in screen: their drop, and a short menu with their settings, the
@@ -42,16 +42,9 @@ export function Me({ user, onSignOut }: { user: User; onSignOut: () => void }) {
               {t('lang.switch')}
             </button>
             {monitoring && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  close();
-                  void openFeedback(lang);
-                }}
-              >
+              <a role="menuitem" href="#/feedback" onClick={close}>
                 {t('me.feedback')}
-              </button>
+              </a>
             )}
             <hr />
             <button
