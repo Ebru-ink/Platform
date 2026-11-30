@@ -1133,6 +1133,15 @@ textarea {
   color: var(--fg-2);
 }
 
+/* a whole page that only says what went wrong and what to do, centred */
+.notice-page {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: 24px;
+  background: var(--bg);
+}
+
 .notice {
   display: grid;
   gap: 12px;

@@ -7,6 +7,7 @@ import { applyLang } from '../i18n/index.ts';
 import { auth, readLanding, type User } from './auth.ts';
 import { client } from './client.ts';
 import { ApiError } from './errors.ts';
+import { identify, inProject } from './monitor.ts';
 import { AdminPage } from './screens/AdminPage.tsx';
 import { NewProject } from './screens/NewProject.tsx';
 import { ProjectScreen } from './screens/ProjectScreen.tsx';
@@ -40,6 +41,11 @@ export function Root() {
     // Appwrite writes its own emails (the sign-in code) in this language; ebru's Arabic template is kept as ar-eg.
     client.setLocale(lang === 'ar' ? 'ar-eg' : 'en');
   }, [lang, sample]);
+
+  //sentry knows who and where by ID only, so an issue points at the right person and project
+  const userId = session.state === 'in' ? session.user.$id : null;
+  useEffect(() => identify(userId, lang), [userId, lang]);
+  useEffect(() => inProject(route.name === 'project' ? route.id : null), [route]);
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute());

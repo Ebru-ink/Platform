@@ -41,9 +41,9 @@ const vars: Vars = import.meta.env ?? {};
 
 export const LINKS: Links = linksFor(vars);
 
-/** The backend every ebru page talks to. */
+/** The backend every ebru page talks to; a staging build points both at the staging project. */
 export const BACKEND = {
-  endpoint: LINKS.api,
+  endpoint: pick(vars, 'VITE_APPWRITE_ENDPOINT') || LINKS.api,
   project: pick(vars, 'VITE_APPWRITE_PROJECT') || PROJECT,
 } as const;
 

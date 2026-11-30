@@ -8,6 +8,9 @@ import type { Links } from './links.ts';
  *
  * Platform owns this file; the website keeps a copy (npm run sync).
  */
+/** Where Sentry receives errors, traces, replays and feedback from ebru's pages (its EU region, one host for the org). */
+export const SENTRY_INGEST = 'https://o4512516857069568.ingest.de.sentry.io';
+
 export function policyFor(links: Links, options: { google?: boolean } = {}): string {
   const api = new URL(links.api);
   // Google's account picker: its script, its button frame and its styles (native sign-in on the web).
@@ -20,7 +23,7 @@ export function policyFor(links: Links, options: { google?: boolean } = {}): str
     `img-src 'self' data: blob: ${api.origin}`,
     "font-src 'self' data:",
     "media-src 'self' blob:",
-    `connect-src 'self' ${api.origin} wss://${api.host}${google}`,
+    `connect-src 'self' ${api.origin} wss://${api.host} ${SENTRY_INGEST}${google}`,
     `frame-src 'self'${google}`,
     "worker-src 'self' blob:",
     "manifest-src 'self'",

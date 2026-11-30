@@ -6,7 +6,12 @@ import '../app/app.css';
 import { connect, embedded } from '../app/embed.ts';
 import { useApp } from '../app/store.ts';
 import { startingLang } from '../i18n/index.ts';
+import { Crash } from './Crash.tsx';
+import { ErrorBoundary, startMonitoring } from './monitor.ts';
 import { Root } from './Root.tsx';
+
+//errors from the very first frame are kept
+startMonitoring();
 
 /** The platform's page: the sample board, and the real projects behind sign-in. (src/app/main.tsx is the sample alone,
  * for the presentations' copies.) */
@@ -22,6 +27,8 @@ if (import.meta.env.PROD && !embedded && 'serviceWorker' in navigator) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Root />
+    <ErrorBoundary fallback={({ resetError }) => <Crash onRetry={resetError} />}>
+      <Root />
+    </ErrorBoundary>
   </StrictMode>,
 );

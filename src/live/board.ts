@@ -5,6 +5,7 @@ import { translate, type Key, type Lang } from '../i18n/index.ts';
 import { rightsOf } from '../app/rights.ts';
 import { classify, useApp, type BoardBackend, type LiveInfo, type TaskEdit } from '../app/store.ts';
 import { ApiError } from './errors.ts';
+import { report } from './monitor.ts';
 import { toCriteria, toPeople, toTasks, toTeam, type MemberRow, type TaskRow } from './model.ts';
 import { board, projects, type TaskInput } from './services.ts';
 import { apply, follow, loadRows, type Change, type Rows } from './workspace.ts';
@@ -109,6 +110,8 @@ export class LiveBoard implements BoardBackend {
   /** A refusal in words: Appwrite's own errors by key, the backend's by its own sentence. */
   explain(e: unknown): string {
     const err = ApiError.from(e);
+    //the person reads why; a fault on our side is also kept for us
+    if (err.status >= 500) report(err, 'board');
     const fields = Object.values(err.fields).filter((v) => !/^\d+(\.\d+)?$/.test(v));
     if (err.key) return this.t(err.key as Key);
     return fields.length && err.code === 'invalid' ? `${err.message} ${fields[0]}` : err.message;
