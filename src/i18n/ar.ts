@@ -596,7 +596,7 @@ export const ar: Record<keyof typeof en, string> = {
   'home.tooMuch': 'حِمل {name} زائد يوم {day}.',
   'home.fine': 'الحِمل في حدود الوقت المتاح للجميع.',
   'home.fineThen': 'وعندها يصبح الحِمل في حدود الوقت المتاح للجميع.',
-  'home.ringNote': 'الحلقة الممتلئة هي كل ما يستطيع شخص واحد حمله.',
+  'home.ringNote': 'الدائرة الممتلئة تعني أنه لم يبقَ له وقت فارغ.',
   'home.balanceLabel': 'توازن الفريق {n} من 100. افتح الحِمل.',
   'home.balance': 'توازن الفريق،',
   'home.outOf': 'من 100',

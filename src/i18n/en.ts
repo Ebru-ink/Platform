@@ -594,7 +594,7 @@ export const en = {
   'home.tooMuch': '{name} has too much on {day}.',
   'home.fine': 'Nobody has too much.',
   'home.fineThen': 'Then nobody has too much.',
-  'home.ringNote': 'A full ring is all one person can carry.',
+  'home.ringNote': 'A full circle means no free time left.',
   'home.balanceLabel': 'Team balance {n} out of 100. Open the workload.',
   'home.balance': 'team balance,',
   'home.outOf': 'out of 100',
