@@ -1,5 +1,30 @@
-.rp {
-  padding: 4px 40px 110px;
+.rp .rp-wrap {
+  max-width: 1200px;
+}
+
+.rp-head-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rp-bar {
+  display: block;
+  width: 64px;
+  height: 6px;
+  margin-top: 6px;
+  margin-inline-start: auto;
+  border-radius: 3px;
+  background: rgb(8 8 13 / 10%);
+  overflow: hidden;
+}
+
+.rp-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--c);
 }
 
 .rp-pick {
@@ -62,7 +87,7 @@
 
 .rp-art img {
   position: absolute;
-  left: 44px;
+  inset-inline-start: 44px;
   bottom: -46px;
   width: 124px;
   height: 162px;
@@ -78,7 +103,8 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 40px;
-  padding: 22px 44px 0 198px;
+  padding-block: 22px 0;
+  padding-inline: 198px 44px;
 }
 
 .rp-name {
@@ -124,15 +150,17 @@
 }
 
 .rp-page th {
-  padding: 8px 12px 8px 0;
-  text-align: left;
+  padding-block: 8px;
+  padding-inline: 0 12px;
+  text-align: start;
   font-weight: 550;
   font-size: 14px;
   color: #6d665c;
 }
 
 .rp-page td {
-  padding: 11px 12px 12px 0;
+  padding-block: 11px 12px;
+  padding-inline: 0 12px;
   border-top: 1.5px solid rgb(8 8 13 / 11%);
   vertical-align: top;
 }
@@ -147,7 +175,7 @@
 
 .rp-page td button {
   font-weight: 600;
-  text-align: left;
+  text-align: start;
 }
 
 .rp-page small {
@@ -158,8 +186,8 @@
 
 .rp-page th:last-child,
 .rp-page td:last-child {
-  padding-right: 0;
-  text-align: right;
+  padding-inline-end: 0;
+  text-align: end;
 }
 
 .rp-page td b {
@@ -195,10 +223,6 @@
 }
 
 @media (max-width: 860px) {
-  .rp {
-    padding: 4px 14px 40px;
-  }
-
   .rp-pick button:not(.rp-print) {
     padding: 4px;
     font-size: 0;
@@ -248,6 +272,8 @@
   .rail,
   .top,
   .rp-pick,
+  .rp-head,
+  .kl,
   .storm,
   .app-note,
   .toast {

@@ -1,20 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { applySuggestion, forecast, skillsToLearn, type Forecast, type Suggestion } from '../../engine/fairguard.ts';
 import type { Task, Team } from '../../engine/types.ts';
-import { formatList, formatShortDay, type Lang } from '../../i18n/index.ts';
-import { clamp, lerp, smooth } from '../../ink/random.ts';
-import { pixelRatio, reducedMotion } from '../../ink/quality.ts';
-import { GuardStage, type Pour } from '../../site/sections/guardStage.ts';
+import { HEX } from '../../brand/palette.ts';
+import { formatDay, formatList, formatShortDay, type Lang } from '../../i18n/index.ts';
 import { plop, settle } from '../../site/ui/sound.ts';
 import { gsap, rise, useGSAP } from '../motion.ts';
 import type { Person } from '../people.ts';
-import { Empty } from '../Empty.tsx';
 import { rightsOf } from '../rights.ts';
 import { planFor, useApp, usePerson, useT, useTeam } from '../store.ts';
-import { Button } from '../ui.tsx';
+import { KalemAsk } from '../kalem/KalemAsk.tsx';
+import { Avatar, Button, EmptyState } from '../ui.tsx';
 import './guard.css';
 
 type T = ReturnType<typeof useT>;
+
+//a bar is drawn up to 150%: beyond that it only says "far over"
+const SCALE = 1.5;
+const pct = (ratio: number) => Math.round(ratio * 100);
 
 /** Busiest day of each person when `day` is null, otherwise the load on that day. */
 const loadsOf = (ids: string[], f: Forecast, day: number | null) =>
@@ -35,7 +37,7 @@ const word = (t: T, person: (id: string) => Person | undefined, s: Suggestion) =
  * both people, one move after the other.
  */
 function reasonsOf(t: T, lang: Lang, team: Team, tasks: Task[], suggestions: Suggestion[], person: (id: string) => Person | undefined): string[][] {
-  const peak = (f: Forecast, id: string) => Math.round((f.members.find((m) => m.member.id === id)?.peak.ratio ?? 0) * 100);
+  const peak = (f: Forecast, id: string) => pct(f.members.find((m) => m.member.id === id)?.peak.ratio ?? 0);
   let current = tasks;
   return suggestions.map((s) => {
     const before = forecast(team, current);
@@ -58,92 +60,46 @@ function reasonsOf(t: T, lang: Lang, team: Team, tasks: Task[], suggestions: Sug
   });
 }
 
-/** Five jars of the week ahead. A move is poured only after a person has said yes, and the server made it. */
+/**
+ * The workload: how full each person's days are, from the tasks they own and the hours they said they have. A bar per
+ * person for the hardest day (or a chosen one) against the line of their hours, the week in a table under it, and the
+ * smallest fair moves beside it. A move is made only after a person said yes, and the server made it. Plain HTML, so the
+ * numbers show on every machine, the same numbers Kalem reads.
+ */
 export function Guard() {
   const { tasks, approve, undoLast, approved, openTask, say, go, live: project, backend, lang } = useApp();
   const tr = useT();
   const [busy, setBusy] = useState(false);
   const team = useTeam();
   const person = usePerson();
-  const IDS = useMemo(() => team.members.map((m) => m.id), [team]);
+  const ids = useMemo(() => team.members.map((m) => m.id), [team]);
   const root = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
   const f = useMemo(() => forecast(team, tasks), [team, tasks]);
   const plan = useMemo(() => planFor(team, tasks), [team, tasks]);
   const [day, setDay] = useState<number | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
-  const [loads, setLoads] = useState<number[]>(() => IDS.map(() => 0));
-  const clock = useRef(0);
-  const live = useRef({ f, day, ids: IDS });
-  live.current = { f, day, ids: IDS };
-  const pour = useRef<{ from: number; to: number; at: number; before: number[]; after: number[] } | null>(null);
 
   const previewed: Forecast | null = useMemo(() => {
     if (preview === null || !plan.suggestions[preview]) return null;
     let t: Task[] = tasks;
-    for (let i = 0; i <= preview; i += 1) {
-      const s = plan.suggestions[i];
-      t = t.map((x) => (x.id !== s.taskId ? x : { ...x, assignees: s.kind === 'move' ? [{ member: s.to, share: 1 }] : [{ member: s.from, share: 1 - s.share }, { member: s.to, share: s.share }] }));
-    }
+    for (let i = 0; i <= preview; i += 1) t = applySuggestion(t, plan.suggestions[i]);
     return forecast(team, t);
   }, [preview, plan, tasks, team]);
-  const ghost = previewed ? loadsOf(IDS, previewed, day) : null;
-
-  useEffect(() => {
-    let stage: GuardStage;
-    try {
-      stage = new GuardStage(canvas.current!, IDS);
-    } catch {
-      root.current!.dataset.inkFailed = '';
-      return;
-    }
-    const still = reducedMotion();
-    let last = '';
-    const tick = (time: number, deltaMs: number) => {
-      const dt = Math.min(0.033, deltaMs / 1000);
-      clock.current += dt;
-      let now = loadsOf(live.current.ids, live.current.f, live.current.day);
-      const pours: Pour[] = [];
-      const p = pour.current;
-      if (p && !still) {
-        const q = (clock.current - p.at) / 1.9;
-        if (q >= 1) pour.current = null;
-        else {
-          const k = smooth(clamp((q - 0.12) / 0.76));
-          now = now.map((_, i) => lerp(p.before[i], p.after[i], k));
-          pours.push({ from: p.from, to: p.to, q });
-        }
-      }
-      const rise_ = still ? 1 : smooth(clamp((clock.current - 0.5) / 1.4));
-      now = now.map((v) => v * rise_);
-      stage.draw({ loads: now, pours, time: still ? 2 : time, dt, push: 0, ratio: Math.min(1.5, pixelRatio()), still });
-      const text = now.map((v) => Math.round(v * 100)).join();
-      if (text !== last) {
-        last = text;
-        setLoads(now.map((v) => Math.round(v * 100)));
-      }
-    };
-    gsap.ticker.add(tick);
-    return () => {
-      gsap.ticker.remove(tick);
-      stage.dispose();
-    };
-    // The jars are drawn for the people of the project; a new member means new jars.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [IDS.join()]);
+  const loads = loadsOf(ids, f, day);
+  const ghost = previewed ? loadsOf(ids, previewed, day) : null;
 
   useGSAP(
     () => {
       const q = gsap.utils.selector(root);
-      rise(q('.room-title')[0], 0.2);
-      gsap.from(q('.gd-right > *'), { opacity: 0, stagger: 0.12, duration: 0.9, delay: 0.5 });
+      rise(q('.page-title')[0], 0.2);
+      const from = document.documentElement.dir === 'rtl' ? '100% 50%' : '0% 50%';
+      gsap.from(q('.gd-fill'), { scaleX: 0, transformOrigin: from, stagger: 0.05, duration: 0.9, delay: 0.15, ease: 'expo.out', clearProps: 'transform' });
     },
-    { scope: root },
+    { scope: root, dependencies: [tasks.length > 0] },
   );
 
   const yes = async (s: Suggestion) => {
     if (busy) return;
-    const before = loadsOf(IDS, f, day);
     setBusy(true);
     try {
       await approve(s);
@@ -153,11 +109,9 @@ export function Guard() {
     } finally {
       setBusy(false);
     }
-    const after = loadsOf(IDS, forecast(team, useApp.getState().tasks), day);
-    pour.current = { from: IDS.indexOf(s.from), to: IDS.indexOf(s.to), at: clock.current, before, after };
     setPreview(null);
     settle();
-    gsap.delayedCall(1.1, () => plop(0.6, 0.9));
+    gsap.delayedCall(0.4, () => plop(0.6, 0.9));
     say(tr('guard.done', { what: word(tr, person, s) }), 'good', undoLast);
   };
 
@@ -167,111 +121,213 @@ export function Guard() {
     return !project || (task !== undefined && rightsOf(task, project).steers);
   };
   const worst = [...f.members].sort((a, b) => b.peak.ratio - a.peak.ratio)[0];
+  const overDays = f.members.reduce((n, m) => n + m.points.filter((p) => p.ratio > 1).length, 0);
+  const balance = previewed ? previewed.balance : f.balance;
 
   return (
-    <div className="gd" ref={root}>
-      <section className="gd-left">
-        <h2 className="room-title">{tr('guard.title')}</h2>
-        {tasks.length === 0 && <Empty title={tr('empty.guardTitle')} line={tr('empty.guardLine')} act={tr('empty.toBoard')} onAct={() => go('board')} />}
-        <div className="gd-jars" data-tour="jars">
-          <canvas ref={canvas} aria-hidden="true" />
-          {ghost && (
-            <ul className="gd-ghost" aria-hidden="true">
-              {IDS.map((id, i) => (
-                <li key={id} style={{ '--level': Math.min(1.12, ghost[i]) } as React.CSSProperties}>
-                  <i />
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <ul className="gd-names">
-          {IDS.map((id, i) => (
-            <li key={id} data-over={loads[i] > 100}>
-              <img src={person(id)!.portrait} alt="" style={{ boxShadow: `0 0 0 3px ${person(id)!.hex}` }} />
-              <b>{person(id)!.first}</b>
-              <span>
-                {loads[i]}%{ghost && Math.round(ghost[i] * 100) !== loads[i] ? <em> {tr('guard.to', { n: Math.round(ghost[i] * 100) })}</em> : null}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <div className="gd-days" role="radiogroup" aria-label={tr('guard.day')} data-tour="days">
-          <button type="button" role="radio" aria-checked={day === null} onClick={() => setDay(null)}>
-            {tr('guard.hardest')}
-          </button>
-          {f.days.map((d, i) => (
-            <button key={d} type="button" role="radio" aria-checked={day === i} onClick={() => setDay(i)} data-storm={f.members.some((m) => m.points[i].ratio > 1)}>
-              {formatShortDay(lang, d)}
-            </button>
-          ))}
-        </div>
-      </section>
-      <section className="gd-right">
-        <div className="gd-balance" data-tour="balance">
-          <b key={previewed ? `p${previewed.balance}` : f.balance} data-ghost={previewed !== null}>
-            {previewed ? previewed.balance : f.balance}
-          </b>
-          <span>
-            {tr('home.balance')}
-            <br />
-            {tr('home.outOf')}
-          </span>
-        </div>
-        {plan.suggestions.length === 0 ? (
-          <div className="gd-calm">
-            <h3>{tr('home.fine')}</h3>
-            {worst && <p>{tr('guard.calmLine', { name: worst.member.first, n: Math.round(worst.peak.ratio * 100) })}</p>}
+    <div className="gd scroll" ref={root}>
+      <div className="page">
+        <header className="page-head page-head-row">
+          <div>
+            <p className="eyebrow">{tr('room.guard')}</p>
+            <h1 className="page-title">{tr('guard.title')}</h1>
+            <p className="page-lead">{tr('guard.lead')}</p>
           </div>
+          {tasks.length > 0 && <KalemAsk question={tr('kalem.askLoad')} />}
+        </header>
+        {tasks.length === 0 ? (
+          <EmptyState title={tr('empty.guardTitle')} line={tr('empty.guardLine')} color={HEX.saff}>
+            <Button onClick={() => go('board')}>{tr('empty.toBoard')}</Button>
+          </EmptyState>
         ) : (
-          plan.suggestions.map((s, i) => (
-            <article className="gd-move" key={s.taskId} data-tour={i === 0 ? 'move' : undefined} onPointerEnter={() => setPreview(i)} onPointerLeave={() => setPreview(null)}>
-              <div className="gd-faces" aria-hidden="true">
-                <img src={person(s.from)!.portrait} alt="" style={{ boxShadow: `0 0 0 3px ${person(s.from)!.hex}` }} />
-                <svg width="44" height="20" viewBox="0 0 44 20">
-                  <path d="M2 10q10 -10 20 0t20 0M34 4l8 6-8 6" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                <img src={person(s.to)!.portrait} alt="" style={{ boxShadow: `0 0 0 3px ${person(s.to)!.hex}` }} />
+          <>
+            <dl className="stats" data-tour="balance">
+              <div>
+                <dt>{tr('guard.statBalance')}</dt>
+                <dd data-tone={balance >= 80 ? 'good' : balance >= 60 ? undefined : 'warn'}>
+                  {balance}
+                  <small>{tr('home.outOf')}</small>
+                </dd>
               </div>
-              <h3>{word(tr, person, s)}</h3>
-              <ul>
-                {reasons[i]?.map((r) => (
-                  <li key={r}>
-                    {r}
-                  </li>
-                ))}
-              </ul>
-              {!steers(s) && <p className="gd-after">{tr('home.onlySteer', { name: person(s.from)?.first ?? '' })}</p>}
-              <div className="gd-act">
-                {steers(s) && (
-                  <Button className="gd-yes" disabled={i > 0} busy={busy && i === 0} onClick={() => void yes(s)}>
-                    {s.kind === 'move' ? tr('home.yesMove') : tr('home.yesShare')}
-                  </Button>
+              {worst && (
+                <div>
+                  <dt>{tr('guard.statBusiest', { name: worst.member.first })}</dt>
+                  <dd data-tone={worst.peak.ratio > 1 ? 'bad' : undefined}>
+                    {pct(worst.peak.ratio)}%<small>{formatShortDay(lang, worst.peak.day)}</small>
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>{tr('guard.statOver')}</dt>
+                <dd data-tone={overDays ? 'bad' : 'good'}>{overDays}</dd>
+              </div>
+              <div>
+                <dt>{tr('guard.statRisk')}</dt>
+                <dd data-tone={f.tasksAtRisk ? 'warn' : undefined}>{f.tasksAtRisk}</dd>
+              </div>
+            </dl>
+            <div className="gd-grid">
+              <div className="gd-main">
+                <section className="card gd-load" aria-labelledby="gd-load-title" data-tour="jars">
+                  <header className="gd-load-head">
+                    <h2 id="gd-load-title">{day === null ? tr('guard.onHardest') : tr('guard.onDay', { day: formatDay(lang, f.days[day]) })}</h2>
+                    <div className="gd-days" role="radiogroup" aria-label={tr('guard.day')} data-tour="days">
+                      <button type="button" role="radio" aria-checked={day === null} onClick={() => setDay(null)}>
+                        {tr('guard.hardest')}
+                      </button>
+                      {f.days.map((d, i) => (
+                        <button key={d} type="button" role="radio" aria-checked={day === i} onClick={() => setDay(i)} data-over={f.members.some((m) => m.points[i].ratio > 1) || undefined}>
+                          {formatShortDay(lang, d)}
+                        </button>
+                      ))}
+                    </div>
+                  </header>
+                  <ul className="gd-rows">
+                    {ids.map((id, i) => {
+                      const p = person(id)!;
+                      const now = loads[i];
+                      const then = ghost?.[i];
+                      const moved = then !== undefined && pct(then) !== pct(now);
+                      return (
+                        <li key={id} className="gd-row" data-over={now > 1 || undefined}>
+                          <span className="gd-who">
+                            <Avatar person={p} size={30} />
+                            <b>{p.first}</b>
+                          </span>
+                          <span className="gd-track" aria-hidden="true">
+                            <i className="gd-fill" style={{ width: `${(Math.min(now, SCALE) / SCALE) * 100}%`, '--c': p.hex } as React.CSSProperties} />
+                            {moved && <i className="gd-ghost" style={{ width: `${(Math.min(then, SCALE) / SCALE) * 100}%` }} />}
+                          </span>
+                          <span className="gd-num">
+                            {now > 1 && (
+                              <svg viewBox="0 0 16 16" aria-hidden="true">
+                                <path d="M8 2.5 14.5 13.5h-13L8 2.5ZM8 6.5v3M8 11.5v.01" />
+                              </svg>
+                            )}
+                            {pct(now)}%{moved && <em>→ {pct(then)}%</em>}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="gd-key">
+                    <span>
+                      <i className="gd-key-line" aria-hidden="true" />
+                      {tr('guard.keyHours')}
+                    </span>
+                    <span>
+                      <i className="gd-key-over" aria-hidden="true" />
+                      {tr('guard.keyOver')}
+                    </span>
+                    {ghost && (
+                      <span>
+                        <i className="gd-key-ghost" aria-hidden="true" />
+                        {tr('guard.keyAfter')}
+                      </span>
+                    )}
+                  </p>
+                </section>
+                <section className="card gd-week" aria-labelledby="gd-week-title">
+                  <h2 id="gd-week-title">{tr('guard.week')}</h2>
+                  <div className="gd-table-wrap">
+                    <table className="gd-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">
+                            <span className="sr-only">{tr('guard.person')}</span>
+                          </th>
+                          {f.days.map((d, i) => (
+                            <th key={d} scope="col" aria-current={day === i || undefined}>
+                              <button type="button" onClick={() => setDay(day === i ? null : i)}>
+                                {formatShortDay(lang, d)}
+                              </button>
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {f.members.map((m) => (
+                          <tr key={m.member.id}>
+                            <th scope="row">{m.member.first}</th>
+                            {m.points.map((p, i) => (
+                              <td key={p.day} data-over={p.ratio > 1 || undefined} aria-current={day === i || undefined} style={{ '--a': `${Math.round((Math.min(p.ratio, 1.2) / 1.2) * 46)}%` } as React.CSSProperties}>
+                                {pct(p.ratio)}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+              <aside className="gd-side" aria-label={tr('guard.moves')}>
+                {plan.suggestions.length === 0 ? (
+                  <div className="card gd-calm">
+                    <span className="gd-calm-mark" aria-hidden="true" />
+                    <h3>{tr('home.fine')}</h3>
+                    {worst && <p>{tr('guard.calmLine', { name: worst.member.first, n: pct(worst.peak.ratio) })}</p>}
+                  </div>
+                ) : (
+                  plan.suggestions.map((s, i) => (
+                    <article
+                      className="card gd-move"
+                      key={s.taskId}
+                      data-tour={i === 0 ? 'move' : undefined}
+                      data-previewing={preview === i || undefined}
+                      onPointerEnter={() => setPreview(i)}
+                      onPointerLeave={() => setPreview(null)}
+                      onFocus={() => setPreview(i)}
+                      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setPreview(null)}
+                    >
+                      <div className="gd-faces" aria-hidden="true">
+                        <Avatar person={person(s.from)} size={34} />
+                        <svg width="34" height="16" viewBox="0 0 34 16">
+                          <path d="M2 8h28M24 3l6 5-6 5" />
+                        </svg>
+                        <Avatar person={person(s.to)} size={34} />
+                        <span className="gd-delta">{tr('guard.balance', { a: s.balanceBefore, b: s.balanceAfter })}</span>
+                      </div>
+                      <h3>{word(tr, person, s)}</h3>
+                      <ul>
+                        {reasons[i]?.map((r) => (
+                          <li key={r}>{r}</li>
+                        ))}
+                      </ul>
+                      {!steers(s) && <p className="gd-after">{tr('home.onlySteer', { name: person(s.from)?.first ?? '' })}</p>}
+                      {i > 0 && <p className="gd-after">{tr('guard.after')}</p>}
+                      <div className="gd-act">
+                        {steers(s) && (
+                          <Button disabled={i > 0} busy={busy && i === 0} onClick={() => void yes(s)}>
+                            {s.kind === 'move' ? tr('home.yesMove') : tr('home.yesShare')}
+                          </Button>
+                        )}
+                        <Button tone="ghost" onClick={() => openTask(s.taskId)}>
+                          {tr('guard.look')}
+                        </Button>
+                      </div>
+                    </article>
+                  ))
                 )}
-                <button type="button" onClick={() => openTask(s.taskId)}>
-                  {tr('guard.look')}
-                </button>
-                <span>{tr('guard.balance', { a: s.balanceBefore, b: s.balanceAfter })}</span>
-              </div>
-              {i > 0 && <p className="gd-after">{tr('guard.after')}</p>}
-            </article>
-          ))
+                {approved.length > 0 && (
+                  <div className="card gd-done">
+                    {approved.map(({ suggestion: s }) => (
+                      <p key={s.taskId}>
+                        <i style={{ background: person(s.to)!.hex }} />
+                        {word(tr, person, s)}
+                      </p>
+                    ))}
+                    <button type="button" className="text-btn" onClick={undoLast}>
+                      {tr('guard.undo')}
+                    </button>
+                  </div>
+                )}
+                <p className="gd-note">{tr('guard.note')}</p>
+              </aside>
+            </div>
+          </>
         )}
-        {approved.length > 0 && (
-          <div className="gd-done">
-            {approved.map(({ suggestion: s }) => (
-              <p key={s.taskId}>
-                <i style={{ background: person(s.to)!.hex }} />
-                {word(tr, person, s)}
-              </p>
-            ))}
-            <button type="button" onClick={undoLast}>
-              {tr('guard.undo')}
-            </button>
-          </div>
-        )}
-        <p className="gd-note">{tr('guard.note')}</p>
-      </section>
+      </div>
     </div>
   );
 }

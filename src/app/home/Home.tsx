@@ -10,11 +10,12 @@ import { personIn, type Person } from '../people.ts';
 import { rightsOf } from '../rights.ts';
 import { planFor, useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
 import { Button } from '../ui.tsx';
+import { KalemAsk } from '../kalem/KalemAsk.tsx';
 import { FirstSteps } from './FirstSteps.tsx';
 import { Mate } from './Mate.tsx';
 import { NextRow } from './Next.tsx';
 import { usePapers } from './prints.ts';
-import { isOpen, nextUp, weekOf } from './week.ts';
+import { dayOf, isOpen, nextUp, weekOf } from './week.ts';
 import './home.css';
 
 /** Lines under "Next"; a low window shows fewer of them. */
@@ -294,22 +295,7 @@ export function Home() {
             </div>
           </article>
         ) : (
-          <article className="hm-decide hm-card" data-calm="true" data-tour="decide">
-            <p className="hm-eyebrow">{waiting ? t('home.later') : t('home.calm')}</p>
-            <h3>{waiting ? told.title : t('home.calmTitle')}</h3>
-            <p>{waiting ? t('home.waits') : t('home.roomMost', { name: person(room.id)!.first, n: Math.round(room.ratio * 100) })}</p>
-            <div className="hm-act">
-              {waiting ? (
-                <button type="button" className="hm-yes" onClick={() => setLater(null)}>
-                  {t('home.lookAgain')}
-                </button>
-              ) : (
-                <button type="button" className="hm-yes" onClick={() => go('guard')}>
-                  {t('home.seeWorkload')}
-                </button>
-              )}
-            </div>
-          </article>
+          <Calm waiting={waiting ? told.title : null} onAgain={() => setLater(null)} room={room} />
         )}
         <SkillsNote />
         </div>
@@ -340,5 +326,68 @@ export function Home() {
         </section>
       </div>
     </div>
+  );
+}
+
+/**
+ * Nothing to decide: instead of a pat on the back, the three things worth knowing at a glance, each a press away:
+ * who has the most room, what is due next, and what waits for a teammate's check.
+ */
+function Calm({ waiting, onAgain, room }: { waiting: string | null; onAgain: () => void; room: { id: string; ratio: number } }) {
+  const { tasks, go, openTask, lang } = useApp();
+  const t = useT();
+  const person = usePerson();
+  const next = useMemo(() => nextUp(tasks, null)[0], [tasks]);
+  const checks = tasks.filter((x) => x.status === 'done' && !x.execution.accepted && !x.execution.reviewedBy).length;
+  const mate = person(room.id);
+  if (waiting)
+    return (
+      <article className="hm-decide hm-card" data-calm="true" data-tour="decide">
+        <p className="hm-eyebrow">{t('home.later')}</p>
+        <h3>{waiting}</h3>
+        <p>{t('home.waits')}</p>
+        <div className="hm-act">
+          <Button tone="secondary" onClick={onAgain}>
+            {t('home.lookAgain')}
+          </Button>
+        </div>
+      </article>
+    );
+  return (
+    <article className="hm-decide hm-card hm-calm" data-calm="true" data-tour="decide">
+      <p className="hm-eyebrow">{t('home.calm')}</p>
+      <h3>{t('home.calmTitle')}</h3>
+      <ul className="hm-glance">
+        {mate && (
+          <li>
+            <button type="button" onClick={() => go('guard')}>
+              <small>{t('home.glanceRoom')}</small>
+              <span>
+                <i style={{ background: mate.hex }} aria-hidden="true" />
+                {mate.first}
+              </span>
+              <b>{Math.round(room.ratio * 100)}%</b>
+            </button>
+          </li>
+        )}
+        <li>
+          <button type="button" disabled={!next} onClick={() => next && openTask(next.id)}>
+            <small>{t('home.glanceNext')}</small>
+            <span dir="auto">{next ? next.title : t('home.glanceNone')}</span>
+            <b>{next ? dayOf(lang, next) : ''}</b>
+          </button>
+        </li>
+        <li>
+          <button type="button" onClick={() => go('proof')}>
+            <small>{t('home.glanceCheck')}</small>
+            <span>{checks ? t('home.glanceChecks', { n: checks }) : t('home.glanceNone')}</span>
+            <b data-tone={checks ? 'warn' : undefined}>{checks}</b>
+          </button>
+        </li>
+      </ul>
+      <div className="hm-act">
+        <KalemAsk question={t('kalem.askNext')} />
+      </div>
+    </article>
   );
 }

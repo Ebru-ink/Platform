@@ -1,313 +1,441 @@
-.gd {
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr);
-  gap: 40px;
-  height: 100%;
-  padding: 6px 40px 26px;
+/* The workload: bars against each person's hours, the week as a table, and the fair moves beside them. */
+.gd .page {
+  max-width: 1280px;
 }
 
-.gd-left {
+.gd-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: 16px;
+  align-items: start;
+}
+
+.gd-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+/* the week table scrolls inside its card instead of widening the page */
+.gd-load,
+.gd-week {
+  min-width: 0;
+  padding: clamp(18px, 2.4vw, 26px);
+}
+
+.gd-load-head {
   display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.gd-jars {
-  position: relative;
-  flex: 1;
-  min-height: 220px;
-  margin-top: 4px;
-}
-
-.gd-jars canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-/* Where the levels would be after a move */
-.gd-ghost {
-  position: absolute;
-  left: 1.4%;
-  right: 1.4%;
-  top: 30%;
-  bottom: 1.5%;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  pointer-events: none;
-}
-
-.gd-ghost li {
-  position: relative;
-}
-
-.gd-ghost i {
-  position: absolute;
-  left: -2%;
-  right: 12%;
-  bottom: calc(var(--level) * 100%);
-  height: 4px;
-  border-radius: 2px;
-  background: var(--bone);
-  box-shadow: 0 0 0 1.5px var(--ink);
-  transition: bottom 0.5s var(--ease-spring);
-}
-
-.gd-names {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  margin-top: 10px;
-}
-
-.gd-names li {
-  display: grid;
-  grid-template-columns: 34px auto;
-  column-gap: 10px;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  line-height: 1.15;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
-.gd-names img {
-  grid-row: span 2;
-  width: 34px;
-  height: 44px;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.gd-names b {
-  font-size: 16.5px;
-  font-weight: 600;
-}
-
-.gd-names span {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.gd-names li[data-over='true'] span {
-  font-weight: 700;
-  color: var(--bad);
-}
-
-.gd-names em {
-  font-style: normal;
-  font-weight: 600;
+.gd-load h2,
+.gd-week h2 {
+  font: 600 17px/1.3 var(--text);
 }
 
 .gd-days {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 14px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface-2);
 }
 
 .gd-days button {
-  padding: 4px 8px 6px;
-  border-radius: 12px;
-  font-size: 13.5px;
-  font-weight: 500;
+  position: relative;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 550;
   white-space: nowrap;
-  box-shadow: inset 0 0 0 1.5px var(--rule-2);
   color: var(--fg-2);
+  transition:
+    background 0.18s,
+    color 0.18s;
 }
 
-.gd-days button[data-storm='true'] {
-  box-shadow: inset 0 0 0 2px var(--bad);
+.gd-days button:hover {
+  color: var(--fg);
 }
 
 .gd-days button[aria-checked='true'] {
-  background: var(--fg);
-  color: var(--ink);
+  background: var(--surface-3);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--rule-2);
 }
 
-.gd-right {
-  min-height: 0;
-  padding: 6px 8px 30px 0;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(244 236 224 / 26%) transparent;
+/* a day where someone has more than their hours */
+.gd-days button[data-over]::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--bad);
 }
 
-.gd-balance {
+.gd-rows {
+  display: grid;
+  gap: 4px;
+}
+
+.gd-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) 104px;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+}
+
+.gd-who {
   display: flex;
-  align-items: flex-end;
-  gap: 18px;
-  line-height: 1.2;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
-.gd-balance b {
-  font-family: var(--display);
+.gd-who b {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the track runs to 150%; the line at two thirds is 100%, the hours the person has */
+.gd-track {
+  position: relative;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.gd-track::after {
+  content: '';
+  position: absolute;
+  inset-block: -5px;
+  inset-inline-start: calc(100% / 1.5);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--fg-2);
+}
+
+.gd-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  min-width: 4px;
+  border-radius: 4px;
+  background: var(--c);
+  transition: width 0.5s var(--ease-out);
+}
+
+.gd-row[data-over] .gd-fill {
+  background: repeating-linear-gradient(135deg, var(--c) 0 6px, color-mix(in oklab, var(--c) 70%, var(--bg)) 6px 9px);
+}
+
+.gd-ghost {
+  position: absolute;
+  inset-block: -3px;
+  inset-inline-start: 0;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 2px var(--fg);
+  transition: width 0.4s var(--ease-out);
+}
+
+.gd-num {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gd-num em {
+  font-style: normal;
   font-weight: 500;
-  font-size: clamp(110px, 11vw, 190px);
-  letter-spacing: -0.065em;
-  line-height: 0.8;
-  animation: balance 0.6s var(--ease-spring);
+  color: var(--fg-2);
 }
 
-.gd-balance b[data-ghost='true'] {
-  opacity: 0.55;
+.gd-num svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-@keyframes balance {
-  from {
-    transform: translateY(26px) scale(0.86);
-    opacity: 0;
-  }
+.gd-row[data-over] .gd-num {
+  color: var(--bad);
 }
 
-.gd-balance span {
-  padding-bottom: 6px;
+.gd-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--fg-2);
+}
+
+.gd-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gd-key i {
+  display: inline-block;
+}
+
+.gd-key-line {
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--fg-2);
+}
+
+.gd-key-over {
+  width: 22px;
+  height: 10px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(135deg, var(--fg-2) 0 4px, var(--surface-2) 4px 6px);
+}
+
+.gd-key-ghost {
+  width: 22px;
+  height: 12px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--fg);
+}
+
+/* The week: one cell per person and day, darker as the day fills up. */
+.gd-week h2 {
+  margin-bottom: 14px;
+}
+
+.gd-table-wrap {
+  overflow-x: auto;
+}
+
+.gd-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gd-table th,
+.gd-table td {
+  height: 38px;
+  font-size: 13.5px;
+}
+
+.gd-table thead th {
+  font-weight: 550;
+  color: var(--fg-2);
+}
+
+.gd-table thead button {
+  width: 100%;
+  padding: 4px 6px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.gd-table thead button:hover {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+
+.gd-table thead th[aria-current] button {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+
+.gd-table tbody th {
+  padding-inline-end: 12px;
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.gd-table td {
+  min-width: 48px;
+  border-radius: 6px;
+  text-align: center;
+  background: color-mix(in oklab, var(--saff) var(--a), var(--surface-2));
+  color: var(--fg);
+}
+
+.gd-table td[aria-current] {
+  box-shadow: inset 0 0 0 1.5px var(--fg-2);
+}
+
+.gd-table td[data-over] {
+  font-weight: 700;
+  color: var(--bad);
+  background: color-mix(in oklab, var(--bad) 18%, var(--surface-2));
+}
+
+/* The moves: each says what changes and for whom, with one press to make it. */
+.gd-side {
+  display: grid;
+  gap: 12px;
 }
 
 .gd-move,
-.gd-calm {
-  margin-top: 24px;
-  padding: 22px 24px 20px;
-  border-radius: 22px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--rule);
-  color: var(--fg);
-  transition: transform 0.5s var(--ease-spring);
+.gd-calm,
+.gd-done {
+  padding: 20px;
 }
 
-.gd-move:hover {
-  box-shadow: inset 0 0 0 1px var(--rule-2);
+.gd-move {
+  transition: box-shadow 0.2s;
+}
+
+.gd-move[data-previewing] {
+  box-shadow: inset 0 0 0 1.5px var(--rule-2);
 }
 
 .gd-faces {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
 }
 
-.gd-faces img {
-  width: 44px;
-  height: 56px;
-  border-radius: 50%;
-  object-fit: cover;
+.gd-faces svg {
+  fill: none;
+  stroke: var(--fg-3);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gd-delta {
+  margin-inline-start: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg-2);
+  white-space: nowrap;
 }
 
 .gd-move h3,
 .gd-calm h3 {
   margin-top: 14px;
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: 29px;
-  letter-spacing: -0.04em;
-  line-height: 1.05;
+  font: 600 18px/1.3 var(--text);
+}
+
+.gd-move ul {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
 }
 
 .gd-move li,
 .gd-calm p {
-  margin-top: 6px;
-  line-height: 1.4;
-  color: var(--bone-2);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--fg-2);
 }
 
 .gd-act {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  margin-top: 18px;
+  gap: 8px;
+  margin-top: 16px;
 }
 
-.gd-act .gd-yes {
-  height: 50px;
-  padding: 0 24px;
-  border-radius: 17px;
-  background: var(--saff);
-  color: var(--ink);
-  font-weight: 650;
-  transition: transform 0.4s var(--ease-spring);
-}
-
-.gd-act .gd-yes:hover:not(:disabled) {
-  transform: translateY(-3px);
-}
-
-.gd-act .gd-yes:disabled:not([aria-busy='true']) {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.gd-act button:not(.gd-yes) {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.gd-act > span {
-  margin-inline-start: auto;
-  font-family: var(--display);
-  font-weight: 500;
-  font-size: 22px;
-  letter-spacing: -0.03em;
-  white-space: nowrap;
-}
-
-.gd-move .gd-after {
+.gd-after {
   margin-top: 10px;
-  font-size: 14.5px;
-  color: var(--bone-3);
+  font-size: 13.5px;
+  color: var(--fg-3);
 }
 
-.gd-done {
-  margin-top: 22px;
-  padding-top: 14px;
-  border-top: 1px solid var(--rule);
+.gd-calm-mark {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--good) 0 5px, transparent 6px);
+  box-shadow: inset 0 0 0 2px var(--good);
+}
+
+.gd-calm h3 {
+  margin-top: 12px;
+}
+
+.gd-calm p {
+  margin-top: 6px;
 }
 
 .gd-done p {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   padding: 4px 0;
+  font-size: 14.5px;
   font-weight: 550;
 }
 
 .gd-done i {
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--bg);
 }
 
-.gd-done button {
+.gd-done .text-btn {
   margin-top: 8px;
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 
 .gd-note {
-  margin-top: 22px;
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--fg-3);
 }
 
-@media (max-width: 860px) {
-  .gd {
-    display: block;
-    height: auto;
-    padding: 6px 20px 40px;
+@media (max-width: 1080px) {
+  .gd-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  .gd-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 6px 10px;
+    padding-block: 6px;
   }
 
-  .gd-jars {
-    height: 380px;
+  .gd-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
+}
 
-  .gd-names li {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    text-align: center;
-  }
-
-  .gd-right {
-    margin-top: 30px;
-    padding: 0;
-    overflow: visible;
+@media (prefers-reduced-motion: reduce) {
+  .gd-fill,
+  .gd-ghost {
+    transition: none;
   }
 }

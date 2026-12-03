@@ -1,24 +1,28 @@
-/* Who has proven what: a bar per person, ink on ink. What a piece is reads in one line above the bars, never on them. */
+/* Who has proven what: one bar per person on one scale, a piece per task. What a piece is reads in one line above the
+   bars, never on them. */
+
+.pf-card {
+  padding: clamp(16px, 2.2vw, 26px);
+}
 
 .pf-reading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  min-height: 52px;
-  margin-bottom: 12px;
-  padding: 12px 16px;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding: 10px 14px;
   border-radius: var(--r-m);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--rule);
-  font-size: 15px;
+  background: var(--surface-2);
+  font-size: 14.5px;
   line-height: 1.4;
 }
 
 .pf-reading i {
   flex: none;
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
 }
 
@@ -30,132 +34,173 @@
   color: var(--fg-2);
 }
 
-.pf-bars {
+.pf-rows {
   display: grid;
-  gap: 4px;
-  padding: clamp(14px, 2vw, 22px);
 }
 
 .pf-row {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr) 110px;
+  grid-template-columns: 190px minmax(0, 1fr) 96px;
   align-items: center;
-  gap: 20px;
-  padding: 10px 0;
+  gap: 18px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.pf-row:first-child {
+  border-top: 0;
 }
 
 .pf-who {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  padding: 4px;
+  margin: -4px;
+  border-radius: 12px;
   text-align: start;
   line-height: 1.25;
-  border-radius: 12px;
+  transition: background 0.18s;
+}
+
+.pf-who:hover {
+  background: var(--surface-2);
+}
+
+.pf-who > span {
+  min-width: 0;
 }
 
 .pf-who b {
   display: block;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
 }
 
 .pf-who small {
+  display: block;
   font-size: 13px;
   color: var(--fg-3);
 }
 
-.pf-bar {
+.pf-track {
   position: relative;
-  height: clamp(52px, 8vh, 80px);
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+}
+
+.pf-none {
+  font-size: 14px;
+  color: var(--fg-3);
+}
+
+.pf-fill {
+  display: flex;
+  gap: 2px;
+  height: 30px;
+}
+
+/* a piece: the proven part in the person's ink, the rest striped in it */
+.pf-piece {
+  position: relative;
+  min-width: 6px;
+  flex-basis: 0;
+  border-radius: 4px;
+  background:
+    linear-gradient(var(--c), var(--c)) no-repeat 0 0 / var(--proven) 100%,
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 38%, transparent) 0 2px, transparent 2px 7px),
+    color-mix(in srgb, var(--c) 12%, transparent);
   cursor: pointer;
-  border-radius: 20px;
-  background: var(--surface-2);
+  transition:
+    filter 0.18s,
+    transform 0.18s;
 }
 
-.pf-claim {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  border: 2px dashed var(--rule-2);
-  border-radius: 20px;
+[dir='rtl'] .pf-piece {
+  background-position:
+    100% 0,
+    0 0,
+    0 0;
 }
 
-.pf-bar canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 20px;
+.pf-piece:first-child {
+  border-start-start-radius: 8px;
+  border-end-start-radius: 8px;
 }
 
-[dir='rtl'] .pf-bar canvas {
-  transform: scaleX(-1);
+.pf-piece:last-child {
+  border-start-end-radius: 8px;
+  border-end-end-radius: 8px;
 }
 
-.pf-bar > i {
-  position: absolute;
-  top: 12%;
-  bottom: 12%;
-  width: 2px;
-  margin-inline-start: -1px;
-  border-radius: 1px;
-  background: var(--bg);
-  opacity: 0.7;
-  pointer-events: none;
+.pf-piece:hover,
+.pf-piece:focus-visible {
+  filter: brightness(1.18);
+  transform: scaleY(1.12);
+}
+
+.pf-n {
+  text-align: end;
 }
 
 .pf-n b {
   display: block;
   font-family: var(--display);
   font-weight: 500;
-  font-size: 34px;
-  letter-spacing: -0.04em;
+  font-size: 28px;
+  letter-spacing: -0.03em;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .pf-n span {
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--fg-3);
 }
 
 .pf-key {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 9px;
+  gap: 8px 22px;
   margin-top: 14px;
-  font-size: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  font-size: 13.5px;
   color: var(--fg-2);
+}
+
+.pf-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .pf-key i,
 .pf-key u {
-  width: 24px;
-  height: 14px;
-  border-radius: 6px;
+  width: 22px;
+  height: 12px;
+  border-radius: 4px;
 }
 
 .pf-key i {
-  border: 2px dashed var(--rule-2);
+  background: var(--fg);
 }
 
 .pf-key u {
-  margin-inline-start: 12px;
-  background: var(--verm);
+  background:
+    repeating-linear-gradient(135deg, rgb(244 236 224 / 40%) 0 2px, transparent 2px 7px),
+    rgb(244 236 224 / 10%);
 }
 
-.pf-key span {
-  flex-basis: 100%;
-  color: var(--fg-3);
-}
-
-@media (max-width: 860px) {
+@media (max-width: 760px) {
   .pf-row {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 10px 14px;
   }
 
-  .pf-bar {
+  .pf-track {
     grid-column: 1 / -1;
     grid-row: 2;
   }

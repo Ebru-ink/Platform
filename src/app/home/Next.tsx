@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { daysBetween } from '../../engine/calendar.ts';
 import { forecast } from '../../engine/fairguard.ts';
 import type { Task } from '../../engine/types.ts';
@@ -16,7 +17,9 @@ function Owner({ task }: { task: Task }) {
   const people = usePeople();
   const person = usePerson();
   const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<React.CSSProperties | null>(null);
   const owners = task.assignees.map((a) => person(a.member)).filter((p) => p !== undefined);
   const steers = rightsOf(task, live).steers;
   const loads = useMemo(
@@ -24,10 +27,28 @@ function Owner({ task }: { task: Task }) {
     [open, team, people, tasks, task.id],
   );
 
+  //the list lives above the page, so no card cuts it; it opens on the side with room and closes when the page moves
+  useLayoutEffect(() => {
+    if (!open) return setPlace(null);
+    const at = box.current!.getBoundingClientRect();
+    const high = list.current?.offsetHeight ?? 320;
+    const below = window.innerHeight - at.bottom;
+    const rtl = document.documentElement.dir === 'rtl';
+    const side = rtl ? { left: Math.max(8, at.left) } : { right: Math.max(8, window.innerWidth - at.right) };
+    setPlace(below >= high + 16 || below >= at.top ? { ...side, top: at.bottom + 8 } : { ...side, bottom: window.innerHeight - at.top + 8 });
+    const close = () => setOpen(false);
+    window.addEventListener('resize', close);
+    document.addEventListener('scroll', close, true);
+    return () => {
+      window.removeEventListener('resize', close);
+      document.removeEventListener('scroll', close, true);
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
+      if (!box.current?.contains(e.target as Node) && !list.current?.contains(e.target as Node)) setOpen(false);
     };
     const escape = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -74,8 +95,9 @@ function Owner({ task }: { task: Task }) {
           <path d="M1.500 1.500L6 6l4.500-4.500" />
         </svg>
       </button>
-      {open && (
-        <ul className="own-list" role="listbox" aria-label={t('own.list', { title: shortTitle(task) })}>
+      {open &&
+        createPortal(
+        <ul ref={list} className="own-list" role="listbox" aria-label={t('own.list', { title: shortTitle(task) })} style={place ?? { visibility: 'hidden', top: 0, left: 0 }} data-down={place?.top !== undefined || undefined}>
           <li className="own-ask">{t('own.ask')}</li>
           {people.map((p, i) => {
             const mine = owners.some((o) => o.id === p.id);
@@ -98,8 +120,9 @@ function Owner({ task }: { task: Task }) {
               </li>
             );
           })}
-        </ul>
-      )}
+        </ul>,
+          document.body,
+        )}
     </div>
   );
 }

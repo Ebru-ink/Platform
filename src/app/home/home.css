@@ -654,11 +654,11 @@ button.own-now:hover,
 }
 
 .own-list {
-  position: absolute;
-  z-index: 40;
-  inset-inline-end: 0;
-  bottom: calc(100% + 8px);
+  position: fixed;
+  z-index: 70;
   width: 252px;
+  max-height: min(420px, calc(100vh - 24px));
+  overflow: auto;
   padding: 10px;
   border-radius: 20px;
   background: var(--surface-2);
@@ -668,6 +668,10 @@ button.own-now:hover,
     0 20px 60px rgb(0 0 0 / 60%);
   animation: own 0.35s var(--ease-spring);
   transform-origin: 92% 100%;
+}
+
+.own-list[data-down] {
+  transform-origin: 92% 0%;
 }
 
 @keyframes own {
@@ -954,4 +958,73 @@ button.own-now:hover,
 
 .fs-step[data-done] .fs-words h2 {
   color: var(--fg-2);
+}
+
+/* Nothing to decide: three things worth knowing, each a press away */
+.hm-calm .hm-glance {
+  display: grid;
+  gap: 2px;
+  margin-top: 14px;
+}
+
+.hm-glance button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  text-align: start;
+  transition: background 0.18s;
+}
+
+.hm-glance button:hover:not(:disabled) {
+  background: rgb(244 236 224 / 6%);
+}
+
+.hm-glance button:disabled {
+  cursor: default;
+}
+
+.hm-glance small {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg-3);
+}
+
+.hm-glance span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hm-glance span i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.hm-glance b {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: center;
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.hm-glance b[data-tone='warn'] {
+  color: var(--warn);
+}
+
+.hm-calm .hm-act {
+  margin-top: 10px;
 }

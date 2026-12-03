@@ -107,10 +107,11 @@ export function Menu({ label, button, children, align = 'end' }: { label: string
  * A short confirmation in a small box, for a step that cannot be undone or that needs one more word: it says plainly
  * what will happen, and works on every screen. It is never used for editing (forms are pages).
  */
-export function Confirm({ title, body, yes, no, danger, busy, onYes, onNo, children }: { title: string; body?: string; yes: string; no: string; danger?: boolean; busy?: boolean; onYes: () => void; onNo: () => void; children?: ReactNode }) {
+export function Confirm({ title, body, yes, no, danger, busy, ready = true, onYes, onNo, children }: { title: string; body?: string; yes: string; no: string; danger?: boolean; busy?: boolean; ready?: boolean; onYes: () => void; onNo: () => void; children?: ReactNode }) {
   const yesRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    yesRef.current?.focus();
+    //a box that asks for a word first keeps the focus in its field
+    if (!children) yesRef.current?.focus();
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onNo();
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
@@ -125,7 +126,7 @@ export function Confirm({ title, body, yes, no, danger, busy, onYes, onNo, child
           <Button tone="secondary" onClick={onNo} disabled={busy}>
             {no}
           </Button>
-          <button ref={yesRef} type="button" className={`btn btn-${danger ? 'danger' : 'primary'}`} onClick={onYes} disabled={busy} aria-busy={busy || undefined}>
+          <button ref={yesRef} type="button" className={`btn btn-${danger ? 'danger' : 'primary'}`} onClick={onYes} disabled={busy || !ready} aria-busy={busy || undefined}>
             <span className="btn-label">{yes}</span>
           </button>
         </div>

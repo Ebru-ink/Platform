@@ -8,6 +8,8 @@ import { inkState, type Drop } from '../../ink/Marble.ts';
 import { inkTexture } from '../../ink/texture.ts';
 import { gsap, rise, useGSAP } from '../motion.ts';
 import { useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
+import { KalemAsk } from '../kalem/KalemAsk.tsx';
+import { Button } from '../ui.tsx';
 import './report.css';
 
 /** Where a piece of finished work stands, in the open language. */
@@ -73,6 +75,20 @@ export function Report() {
 
   return (
     <div className="rp scroll" ref={root}>
+      <div className="page rp-wrap">
+      <header className="page-head page-head-row rp-head">
+        <div>
+          <p className="eyebrow">{t('room.report')}</p>
+          <h1 className="page-title">{t('report.title')}</h1>
+          <p className="page-lead">{t('report.lead')}</p>
+        </div>
+        <div className="rp-head-act">
+          <Button tone="secondary" onClick={() => window.print()}>
+            {t('report.print')}
+          </Button>
+          <KalemAsk question={t('kalem.askReport', { name: p.first })} />
+        </div>
+      </header>
       <div className="rp-pick" role="radiogroup" aria-label={t('report.person')} data-tour="people">
         {people.map((x) => (
           <button key={x.id} type="button" role="radio" aria-checked={x.id === member} style={{ '--c': x.hex } as React.CSSProperties} onClick={() => setMember(x.id)}>
@@ -80,9 +96,6 @@ export function Report() {
             {x.first}
           </button>
         ))}
-        <button type="button" className="rp-print" onClick={() => window.print()}>
-          {t('report.print')}
-        </button>
       </div>
       <article className="rp-page" style={{ '--c': p.hex } as React.CSSProperties} data-tour="page">
         <div className="rp-art" style={{ backgroundColor: p.hex, backgroundImage: art ? `url(${art})` : undefined }}>
@@ -139,6 +152,9 @@ export function Report() {
                 </td>
                 <td>
                   <b>{l.verified.toFixed(1)}</b>
+                  <span className="rp-bar" aria-hidden="true">
+                    <i style={{ width: `${Math.min(100, (l.verified / Math.max(l.points * l.share, 0.1)) * 100)}%` }} />
+                  </span>
                 </td>
               </tr>
             ))}
@@ -157,6 +173,7 @@ export function Report() {
           </p>
         </footer>
       </article>
+      </div>
       <span className="sr-only" style={{ color: HEX.ink }}>
         {p.name}
       </span>
