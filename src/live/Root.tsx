@@ -26,8 +26,8 @@ const devCase = () => (Preview ? /^#\/dev\/([\w-]+)/.exec(location.hash)?.[1] : 
 type Session = { state: 'loading' } | { state: 'out'; problem?: ApiError; invited?: boolean } | { state: 'in'; user: User };
 
 /**
- * The real app: sign-in, the person's projects, a project on the board, the settings, the admins' page. The sample
- * board needs no account. A board inside a slide (embedded) is always the sample.
+ * The real app: sign-in, the person's projects, a project on the board, the settings, the admins' page. A board inside
+ * a slide (embedded) is the presentation's sample and needs no account.
  */
 export function Root() {
   const [route, setRoute] = useState<Route>(readRoute);
@@ -36,7 +36,7 @@ export function Root() {
   const setLang = useApp((s) => s.setLang);
 
   // The sample board is written in English, so it is always shown left to right; the person's choice stays saved.
-  const sample = embedded || route.name === 'demo';
+  const sample = embedded;
   useEffect(() => {
     applyLang(sample ? 'en' : lang, !sample);
     // Appwrite writes its own emails (the sign-in code) in this language; ebru's Arabic template is kept as ar-eg.
@@ -94,7 +94,7 @@ export function Root() {
       </Suspense>
     );
   }
-  if (embedded || route.name === 'demo') return <App />;
+  if (embedded) return <App />;
   if (session.state === 'loading') {
     return (
       <div className="app-boot" role="status">

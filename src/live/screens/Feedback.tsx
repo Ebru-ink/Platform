@@ -83,7 +83,7 @@ export function Feedback() {
         <p className="page-lead">{t('feedback.lead')}</p>
       </header>
       <form
-        className="card form"
+        className="card section form"
         onSubmit={(e) => {
           e.preventDefault();
           void send();

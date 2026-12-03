@@ -38,6 +38,11 @@ export class ProjectService {
     return gateway.call<{ left: boolean }>(FUNCTIONS.projects, 'POST', `/projects/${project}/leave`);
   }
 
+  /** Deletes the caller's account for good; `confirm` is their email, typed again. */
+  deleteAccount(confirm: string) {
+    return gateway.call<{ deleted: boolean }>(FUNCTIONS.projects, 'POST', '/me/delete', { confirm });
+  }
+
   makeOwner(project: string, member: string) {
     return gateway.call<{ owner: boolean }>(FUNCTIONS.projects, 'POST', `/projects/${project}/members/${member}/owner`);
   }
@@ -167,6 +172,14 @@ export interface TaskInput {
   sortKey?: number;
 }
 
+/** Changes a person confirmed together (Kalem's "Do all"). */
+export interface BatchInput {
+  project: string;
+  create?: TaskInput[];
+  edit?: (TaskInput & { task: string })[];
+  decisions?: { body: string }[];
+}
+
 /** Tasks, proof, decisions and moves: the board function, and Storage for uploads. */
 export class BoardService {
   createTask(input: TaskInput) {
@@ -234,8 +247,14 @@ export class BoardService {
     return gateway.call<null>(FUNCTIONS.board, 'DELETE', `/decisions/${id}`);
   }
 
+  /** Several confirmed changes in one request: all are checked before any is written; the written rows come back. */
+  batch(input: BatchInput) {
+    return gateway.call<{ tasks: TaskRow[]; decisions: DecisionRow[] }>(FUNCTIONS.board, 'POST', '/batch', input);
+  }
+
+  /** Applies a move; the task comes back as it is now. */
   applyMove(id: string) {
-    return gateway.call<MoveRow>(FUNCTIONS.board, 'POST', `/moves/${id}/apply`);
+    return gateway.call<{ move: MoveRow; task: TaskRow }>(FUNCTIONS.board, 'POST', `/moves/${id}/apply`);
   }
 
   dismissMove(id: string) {
@@ -282,17 +301,28 @@ export class KalemService {
     return gateway.call<{ ready: boolean; on: boolean; own: boolean; hosted: boolean; used: number; allowance: number }>(FUNCTIONS.kalem, 'GET', `/status?project=${project}`);
   }
 
-  myAI() {
-    return gateway.call<MyAI>(FUNCTIONS.kalem, 'GET', '/me/ai');
+  //read once per tab: it changes only through saveAI and removeAI below, which forget it
+  private mine: Promise<MyAI> | null = null;
+
+  myAI(): Promise<MyAI> {
+    this.mine ??= gateway.call<MyAI>(FUNCTIONS.kalem, 'GET', '/me/ai').catch((e: unknown) => {
+      this.mine = null;
+      throw e;
+    });
+    return this.mine;
   }
 
   /** Saves the person's own provider; an empty key keeps the saved one (same address only). */
-  saveAI(input: { baseUrl: string; key: string; models: OwnAI['models'] }) {
-    return gateway.call<OwnAI>(FUNCTIONS.kalem, 'PUT', '/me/ai', input);
+  async saveAI(input: { baseUrl: string; key: string; models: OwnAI['models'] }) {
+    const own = await gateway.call<OwnAI>(FUNCTIONS.kalem, 'PUT', '/me/ai', input);
+    this.mine = null;
+    return own;
   }
 
-  removeAI() {
-    return gateway.call<{ removed: boolean }>(FUNCTIONS.kalem, 'DELETE', '/me/ai');
+  async removeAI() {
+    const out = await gateway.call<{ removed: boolean }>(FUNCTIONS.kalem, 'DELETE', '/me/ai');
+    this.mine = null;
+    return out;
   }
 
   /** The models a provider offers the key; listed is false when the provider does not list them. */

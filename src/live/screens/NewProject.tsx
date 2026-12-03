@@ -47,7 +47,7 @@ export function NewProject() {
         <p className="page-lead">{t('new.lead')}</p>
       </header>
       <form
-        className="card form"
+        className="card section form"
         onSubmit={(e) => {
           e.preventDefault();
           void create();

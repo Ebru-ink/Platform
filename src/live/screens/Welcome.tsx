@@ -84,12 +84,6 @@ export function Welcome({ problem, invited, onSignedIn }: { problem?: ApiError; 
           <h1 id="wl-title">{t('welcome.title')}</h1>
           <p>{t('welcome.lead')}</p>
         </div>
-        <a className="wl-sample" href="#/demo">
-          <span className="wl-sample-text">
-            <b>{t('welcome.demoTitle')}</b> {t('welcome.demoLead')}
-          </span>
-          <span className="wl-sample-go">{t('welcome.demo')}</span>
-        </a>
       </section>
 
       <section className="wl-door" aria-labelledby="wl-signin">
@@ -185,7 +179,16 @@ export function Welcome({ problem, invited, onSignedIn }: { problem?: ApiError; 
                 <rect x="5" y="10.5" width="14" height="9.5" rx="2.5" />
                 <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
               </svg>
-              <span>{t('welcome.privacy')}</span>
+              <span>
+                {t('welcome.privacy')}{' '}
+                <a href={`${LINKS.site}privacy`} className="wl-link">
+                  {t('welcome.privacyLink')}
+                </a>
+                {' · '}
+                <a href={`${LINKS.site}terms`} className="wl-link">
+                  {t('welcome.termsLink')}
+                </a>
+              </span>
             </li>
             {!OPEN && (
               <li>

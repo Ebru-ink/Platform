@@ -5,7 +5,8 @@ import type { Key, Lang } from '../../i18n/index.ts';
 import { auth, type User } from '../auth.ts';
 import { account } from '../client.ts';
 import { ApiError } from '../errors.ts';
-import { kalem, type MyAI } from '../services.ts';
+import { kalem, projects, type MyAI } from '../services.ts';
+import { LINKS } from '../../links.ts';
 
 /** OpenAI-compatible providers people commonly have a key for; "Other" takes any https address. */
 const PROVIDERS = [
@@ -39,7 +40,81 @@ export function UserSettings({ user, onChanged }: { user: User; onChanged: () =>
       </header>
       <Profile user={user} onChanged={onChanged} />
       <AISettings />
+      <DeleteAccount user={user} />
     </div>
+  );
+}
+
+/**
+ * Deleting the account, for good. It asks for the account's email in a short box first; the server checks it again and
+ * refuses while the person is the only owner of a team, saying which one. Afterwards the website says it is done.
+ */
+function DeleteAccount({ user }: { user: User }) {
+  const t = useT();
+  const [asking, setAsking] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const matches = typed.trim().toLowerCase() === user.email.toLowerCase();
+  const go = async () => {
+    setBusy(true);
+    setProblem('');
+    try {
+      await projects.deleteAccount(typed.trim());
+      //the account and its sessions are gone; the website confirms it, in the page the person can come back to
+      location.replace(`${LINKS.site}delete-account?done=1`);
+    } catch (e) {
+      setProblem(message(t, e));
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card section danger-zone" aria-labelledby="delete-title">
+      <h2 id="delete-title">{t('user.deleteTitle')}</h2>
+      <p className="section-lead">{t('user.deleteLead')}</p>
+      <ul className="danger-list">
+        <li>{t('user.deleteGoes')}</li>
+        <li>{t('user.deleteAlone')}</li>
+        <li>{t('user.deleteShared')}</li>
+      </ul>
+      <p className="section-lead">
+        <a href={`${LINKS.site}delete-account`} target="_blank" rel="noopener">
+          {t('user.deleteMore')}
+        </a>
+      </p>
+      {problem && !asking && (
+        <p className="inline-note" data-tone="bad" role="alert">
+          {problem}
+        </p>
+      )}
+      <div className="form-act">
+        <Button tone="danger" onClick={() => (setTyped(''), setProblem(''), setAsking(true))}>
+          {t('user.deleteGo')}
+        </Button>
+      </div>
+      {asking && (
+        <Confirm
+          title={t('user.deleteConfirm')}
+          body={t('user.deleteConfirmBody', { email: user.email })}
+          yes={t('user.deleteYes')}
+          no={t('new.cancel')}
+          danger
+          busy={busy}
+          ready={matches}
+          onYes={() => void go()}
+          onNo={() => setAsking(false)}
+        >
+          <Field label={t('user.deleteType')}>
+            <input dir="ltr" type="email" autoComplete="off" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && matches && !busy && void go()} />
+          </Field>
+          {problem && (
+            <p className="inline-note" data-tone="bad" role="alert">
+              {problem}
+            </p>
+          )}
+        </Confirm>
+      )}
+    </section>
   );
 }
 
