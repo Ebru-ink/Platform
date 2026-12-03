@@ -3,10 +3,11 @@ import { makeCriterion } from '../../engine/rubric.ts';
 import { formatDay, type Key } from '../../i18n/index.ts';
 import { useApp, useT } from '../../app/store.ts';
 import { openAt } from '../../app/board/Board.tsx';
-import { Button } from '../../app/ui.tsx';
+import { Button, Skeleton } from '../../app/ui.tsx';
+import { readText, UnreadableFile } from '../../app/read.ts';
 import type { LiveBoard } from '../board.ts';
 import { ApiError } from '../errors.ts';
-import { EARLIER, namesFromSteps, runs, splitCitations, type Chat, type KalemAction, type RefInfo, type Run, type Step } from '../kalem.ts';
+import { ASK_LIMITS, EARLIER, mergeChats, namesFromSteps, runs, splitCitations, type Attachment, type Chat, type KalemAction, type RefInfo, type Run, type Step } from '../kalem.ts';
 import { board, kalem, type BatchInput, type CapturedTask } from '../services.ts';
 import './kalem-live.css';
 
@@ -35,24 +36,49 @@ function useAI(open: boolean): AIState {
   return state;
 }
 
+/** The panel's two widths: beside the page, or wide for long answers. Kept per device. */
+const WIDE_KEY = 'ebru.kalem.wide';
+
 /**
  * Kalem in a real project, docked beside the board. Every answer is a run the person watches: the steps Kalem takes
  * (what it opened, searched, checked), then the answer, each fact linked to the task, person or proof it came from,
  * then the changes it prepared, which the person confirms with one press. Conversations are separate: a new chat
- * starts fresh. Pages ask it questions too ("Ask Kalem"), and the answer lands here.
+ * starts fresh, and the chats list opens in the panel itself. Pages ask it questions too ("Ask Kalem"), and the answer
+ * lands here.
  */
 export function KalemLive() {
   const { kalem: open, setKalem, live, kalemTab } = useApp();
   const t = useT();
   const [tab, setTab] = useState<Tab>('ask');
+  const [chat, setChat] = useState<Picked>({ id: null, at: 0 });
+  const [current, setCurrent] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const shown = useCallback((id: string | null, name: string) => {
+    setCurrent(id);
+    setTitle(name);
+  }, []);
+  const [listing, setListing] = useState(false);
+  const [wide, setWide] = useState(() => localStorage.getItem(WIDE_KEY) === '1');
   const ai = useAI(open && Boolean(live?.kalemOn));
   useEffect(() => {
     if (kalemTab) {
       setTab(kalemTab);
+      setListing(false);
       useApp.setState({ kalemTab: null });
     }
   }, [kalemTab]);
+  //the page makes room for the panel at the width it has
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-kalem-wide', wide);
+    localStorage.setItem(WIDE_KEY, wide ? '1' : '0');
+  }, [wide]);
   if (!live) return null;
+  const ready = live.kalemOn && ai !== 'off' && ai !== 'unset';
+  const pick = (id: string | null) => {
+    setChat({ id, at: Date.now() });
+    setTab('ask');
+    setListing(false);
+  };
   const tabs: [Tab, Key][] = [
     ['ask', 'kalem.chat'],
     ['today', 'kalem.brief'],
@@ -60,32 +86,60 @@ export function KalemLive() {
     ['log', 'kalem.log'],
   ];
   return (
-    <aside className="kl" data-on={open} aria-hidden={!open} aria-label={t('kalem.title')} inert={!open || undefined}>
+    <aside className="kl" data-on={open} data-wide={wide || undefined} aria-hidden={!open} aria-label={t('kalem.title')} inert={!open || undefined}>
       <header className="kl-head">
         <span className="kl-eye" aria-hidden="true">
           <i />
         </span>
-        <h2>{t('kalem.title')}</h2>
-        <button type="button" className="kl-close" aria-label={t('ui.close')} onClick={() => setKalem(false)}>
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="m5 5 10 10M15 5 5 15" />
+        <div className="kl-name">
+          <h2>{t('kalem.title')}</h2>
+          {ready && (
+            <small dir="auto">{listing ? t('kalem.chatsTitle') : tab === 'ask' ? title || t('kalem.newChat') : t(tabs.find(([id]) => id === tab)![1])}</small>
+          )}
+        </div>
+        {ready && (
+          <>
+            <button type="button" className="icon-btn" aria-pressed={listing} aria-label={t('kalem.chatsTitle')} title={t('kalem.chatsTitle')} onClick={() => setListing(!listing)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 6.5h16M4 12h16M4 17.5h10" />
+              </svg>
+            </button>
+            <button type="button" className="icon-btn" aria-label={t('kalem.newChatGo')} title={t('kalem.newChatGo')} onClick={() => pick(null)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </button>
+          </>
+        )}
+        <button type="button" className="icon-btn kl-widen" aria-pressed={wide} aria-label={t(wide ? 'kalem.narrow' : 'kalem.widen')} title={t(wide ? 'kalem.narrow' : 'kalem.widen')} onClick={() => setWide(!wide)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {wide ? <path d="M14 6l-6 6 6 6M20 6l-6 6 6 6" /> : <path d="M10 6l6 6-6 6M4 6l6 6-6 6" />}
+          </svg>
+        </button>
+        <button type="button" className="icon-btn" aria-label={t('ui.close')} title={t('ui.close')} onClick={() => setKalem(false)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
           </svg>
         </button>
       </header>
       {!live.kalemOn ? (
         <Off title={t('kalem.offTitle')} line={t('kalem.off')} />
-      ) : ai === 'off' || ai === 'unset' ? (
+      ) : !ready ? (
         <Off title={t('kalem.aiOffTitle')} line={t(ai === 'off' ? 'kalem.aiOffLine' : 'kalem.aiUnsetLine')} act={t('kalem.toSettings')} href="#/settings" />
+      ) : listing ? (
+        <Chats project={live.project} userId={live.userId} current={current} onPick={pick} />
       ) : (
         <>
-          <nav className="kl-tabs" role="tablist">
+          <nav className="kl-tabs" role="tablist" aria-label={t('kalem.title')}>
             {tabs.map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
                 {t(label)}
               </button>
             ))}
           </nav>
-          {tab === 'ask' && <Ask project={live.project} userId={live.userId} />}
+          <div className="kl-body" hidden={tab !== 'ask'}>
+            <Ask project={live.project} userId={live.userId} picked={chat} onChat={shown} />
+          </div>
           {tab === 'today' && <Today project={live.project} />}
           {tab === 'meeting' && <Meeting project={live.project} />}
           {tab === 'log' && <Log project={live.project} />}
@@ -93,6 +147,12 @@ export function KalemLive() {
       )}
     </aside>
   );
+}
+
+/** A chat the person chose (none: a new one), and when, so choosing the same one again still opens it. */
+interface Picked {
+  id: string | null;
+  at: number;
 }
 
 /** Kalem cannot answer here yet: why, said before anyone types, and the way to change it. */
@@ -114,106 +174,225 @@ function Off({ title, line, act, href }: { title: string; line: string; act?: st
 function failText(t: ReturnType<typeof useT>, code: string, fallback: string) {
   const key = `kalem.fail.${code}` as Key;
   const text = t(key);
-  return text === key ? fallback || t('error.generic') : text;
+  if (text !== key) return text;
+  //appwrite's own refusals have words of their own
+  const own = new ApiError(0, code, fallback).key;
+  return own ? t(own as Key) : fallback || t('error.generic');
 }
 
-function Ask({ project, userId }: { project: string; userId: string }) {
+/** Any error, in the words Kalem uses. */
+const failOf = (t: ReturnType<typeof useT>, e: unknown) => {
+  const err = ApiError.from(e);
+  return failText(t, err.code, err.message);
+};
+
+/** The person's chats in this project, newest first, a page at a time. */
+function Chats({ project, userId, current, onPick }: { project: string; userId: string; current: string | null; onPick: (id: string | null) => void }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const [list, setList] = useState<Chat[] | null>(null);
+  const [next, setNext] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const load = useCallback(
+    async (after?: string) => {
+      setBusy(true);
+      setProblem('');
+      try {
+        const page = await runs.chats(project, userId, after);
+        setList((shown) => (after && shown ? mergeChats(shown, page.chats) : page.chats));
+        setNext(page.next);
+      } catch (e) {
+        setProblem(failOf(t, e));
+      }
+      setBusy(false);
+    },
+    [project, userId],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return (
+    <section className="kl-pane kl-chats" aria-busy={busy}>
+      {list === null && busy && (
+        <>
+          <div className="progress" role="progressbar" aria-label={t('live.loading')} />
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} h={58} r={12} />
+          ))}
+        </>
+      )}
+      {list?.length === 0 && <p className="kl-lead">{t('kalem.noChats')}</p>}
+      {list && list.length > 0 && (
+        <ul>
+          {list.map((c) => (
+            <li key={c.id}>
+              <button type="button" aria-current={c.id === current || undefined} onClick={() => onPick(c.id)}>
+                <span dir="auto">{c.id === EARLIER ? t('kalem.earlier') : c.title}</span>
+                <small>{formatDay(lang, c.at.slice(0, 10))}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {problem && (
+        <p className="kl-problem" role="alert">
+          {problem}
+        </p>
+      )}
+      {(next || problem) && list !== null && (
+        <Button tone="secondary" small busy={busy} onClick={() => void load(problem ? undefined : next)}>
+          {problem ? t('work.retry') : t('kalem.moreChats')}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+/** A file read for one question, or why it could not be read. */
+interface Attached extends Attachment {
+  id: number;
+  reading: boolean;
+  problem?: string;
+  clipped: boolean;
+}
+
+let attachSeq = 0;
+
+function Ask({ project, userId, picked, onChat }: { project: string; userId: string; picked: Picked; onChat: (id: string | null, title: string) => void }) {
   const { lang } = useApp();
   const asked = useApp((s) => s.kalemAsk);
   const t = useT();
-  const [chats, setChats] = useState<Chat[] | null>(null);
   const [chat, setChat] = useState<string | null>(null);
   const [list, setList] = useState<Run[]>([]);
   const [loading, setLoading] = useState(false);
   const [text, setText] = useState('');
+  const [files, setFiles] = useState<Attached[]>([]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const [showChats, setShowChats] = useState(false);
   const stops = useRef<(() => void)[]>([]);
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const chatBar = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
 
-  const loadChats = useCallback(() => {
-    runs
-      .chats(project, userId)
-      .then(setChats)
-      .catch(() => setChats([]));
-  }, [project, userId]);
-
-  useEffect(() => {
-    loadChats();
-    return () => {
+  useEffect(
+    () => () => {
       stops.current.forEach((s) => s());
-    };
-  }, [loadChats]);
+    },
+    [],
+  );
 
-  //the list of chats closes on a press outside it or on Escape
+  const enter = useCallback(
+    (id: string | null, title: string) => {
+      setChat(id);
+      onChat(id, title);
+    },
+    [onChat],
+  );
+
+  //a chat chosen in the list, or a new one
   useEffect(() => {
-    if (!showChats) return;
-    const away = (e: PointerEvent) => !chatBar.current?.contains(e.target as Node) && setShowChats(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setShowChats(false);
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [showChats]);
-
-  const openChat = async (id: string | null) => {
-    setShowChats(false);
-    setChat(id);
+    if (!picked.at) return;
+    let gone = false;
     setProblem('');
-    if (!id) {
+    if (!picked.id) {
+      enter(null, '');
       setList([]);
       box.current?.focus();
       return;
     }
     setLoading(true);
-    try {
-      setList(await runs.history(project, userId, id));
-    } catch (e) {
-      setProblem(ApiError.from(e).message);
-    }
-    setLoading(false);
-  };
+    runs
+      .history(project, userId, picked.id)
+      .then((runs) => {
+        if (gone) return;
+        setList(runs);
+        enter(picked.id, picked.id === EARLIER ? t('kalem.earlier') : (runs[0]?.question ?? ''));
+      })
+      .catch((e) => !gone && setProblem(failOf(t, e)))
+      .finally(() => !gone && setLoading(false));
+    return () => {
+      gone = true;
+    };
+    // t changes with the language only; the chat is what matters here
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [picked, project, userId, enter]);
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [list]);
 
+  //the box grows with what is typed, up to a third of the panel
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 260)}px`;
+  }, [text]);
+
+  const attach = (picked: File[]) => {
+    const room = ASK_LIMITS.files - files.length;
+    const taken = picked.slice(0, Math.max(0, room));
+    if (picked.length > taken.length) setProblem(t('kalem.filesMost', { n: ASK_LIMITS.files }));
+    for (const f of taken) {
+      const id = ++attachSeq;
+      setFiles((all) => [...all, { id, name: f.name.slice(0, ASK_LIMITS.name), text: '', reading: true, clipped: false }]);
+      readText(f)
+        .then((raw) => {
+          const words = raw.replace(/\s+\n/g, '\n').trim();
+          setFiles((all) => {
+            //the files share one limit: each takes what is left of it
+            const used = all.filter((x) => x.id !== id).reduce((n, x) => n + x.text.length, 0);
+            const room = Math.max(0, ASK_LIMITS.text - used);
+            const kept = words.slice(0, room);
+            return all.map((x) => (x.id === id ? { ...x, text: kept, reading: false, clipped: kept.length < words.length, problem: kept ? undefined : t(words ? 'kalem.fileFull' : 'kalem.fileEmpty') } : x));
+          });
+        })
+        .catch((e) => setFiles((all) => all.map((x) => (x.id === id ? { ...x, reading: false, problem: t(e instanceof UnreadableFile ? 'kalem.fileKind' : 'kalem.fileUnread') } : x))));
+    }
+  };
+
+  const ready = files.filter((f) => !f.reading && !f.problem && f.text);
+  const reading = files.some((f) => f.reading);
+
   const ask = async (question: string, fresh = false) => {
     const q = question.trim();
-    if (!q || busy) return;
+    if (!q || busy || reading) return;
     setBusy(true);
     setProblem('');
-    setText('');
     const where = fresh ? null : chat;
+    const sent: Attachment[] = fresh ? [] : ready.map(({ name, text }) => ({ name, text }));
     if (fresh) {
-      setChat(null);
+      enter(null, '');
       setList([]);
     }
     try {
-      const started = await runs.ask(project, q, lang, where, (run) => {
-        setList((all) => {
-          const i = all.findIndex((r) => r.answerId === run.answerId);
-          if (i < 0) return [...all, run];
-          const next = [...all];
-          next[i] = run;
-          return next;
-        });
-        if (run.status !== 'working') setBusy(false);
-      });
+      const started = await runs.ask(
+        project,
+        q,
+        lang,
+        where,
+        (run) => {
+          setList((all) => {
+            const i = all.findIndex((r) => r.answerId === run.answerId);
+            if (i < 0) return [...all, run];
+            const next = [...all];
+            next[i] = run;
+            return next;
+          });
+          if (run.status !== 'working') setBusy(false);
+        },
+        sent,
+      );
       stops.current.push(started.stop);
-      if (!where) {
-        setChat(started.chat);
-        loadChats();
+      if (!fresh) {
+        setText('');
+        setFiles([]);
       }
+      if (!where) enter(started.chat, q);
     } catch (e) {
       const err = ApiError.from(e);
       setProblem(failText(t, err.code, err.message));
-      setText(q);
       setBusy(false);
     }
   };
@@ -229,41 +408,32 @@ function Ask({ project, userId }: { project: string; userId: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked, busy]);
 
-  const current = chats?.find((c) => c.id === chat);
+  const long = text.length > ASK_LIMITS.question * 0.85;
   return (
-    <section className="kl-ask">
-      <div className="kl-chatbar" ref={chatBar}>
-        <button type="button" className="kl-chats-toggle" aria-expanded={showChats} aria-haspopup="listbox" onClick={() => setShowChats(!showChats)} disabled={!chats?.length}>
-          <span dir="auto">{current ? current.title : t('kalem.newChat')}</span>
-          <small>{t('kalem.chats', { n: chats?.length ?? 0 })}</small>
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="m6 8 4 4 4-4" />
-          </svg>
-        </button>
-        <button type="button" className="kl-new" onClick={() => void openChat(null)} disabled={busy || (!chat && list.length === 0)} aria-label={t('kalem.newChatGo')} title={t('kalem.newChatGo')}>
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M10 4.5v11M4.5 10h11" />
-          </svg>
-        </button>
-        {showChats && chats && (
-          <ul className="kl-chats" role="listbox" aria-label={t('kalem.chatsTitle')}>
-            {chats.map((c) => (
-              <li key={c.id}>
-                <button type="button" role="option" aria-selected={c.id === chat} onClick={() => void openChat(c.id)}>
-                  <span dir="auto">{c.id === EARLIER ? t('kalem.earlier') : c.title}</span>
-                  <small>{formatDay(lang, c.at.slice(0, 10))}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+    <section
+      className="kl-ask"
+      onDragOver={(e) => [...e.dataTransfer.types].includes('Files') && e.preventDefault()}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        attach([...e.dataTransfer.files]);
+      }}
+    >
       <div className="kl-thread" aria-live="polite" aria-busy={loading}>
         {loading && <div className="progress" role="progressbar" aria-label={t('live.loading')} />}
         {!loading && list.length === 0 && (
           <div className="kl-empty">
             <p>{t('kalem.empty')}</p>
             <p className="kl-can">{t('kalem.canDo')}</p>
+            <ul className="kl-starts">
+              {(['kalem.start1', 'kalem.start2', 'kalem.start3', 'kalem.start4'] as Key[]).map((k) => (
+                <li key={k}>
+                  <button type="button" disabled={busy} onClick={() => void ask(t(k))}>
+                    {t(k)}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {list.map((run) => (
@@ -271,17 +441,6 @@ function Ask({ project, userId }: { project: string; userId: string }) {
         ))}
         <div ref={end} />
       </div>
-      {list.length === 0 && !loading && (
-        <ul className="kl-starts">
-          {(['kalem.start1', 'kalem.start2', 'kalem.start3', 'kalem.start4'] as Key[]).map((k) => (
-            <li key={k}>
-              <button type="button" disabled={busy} onClick={() => void ask(t(k))}>
-                {t(k)}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       {problem && (
         <p className="kl-problem" role="alert">
           {problem}
@@ -299,27 +458,65 @@ function Ask({ project, userId }: { project: string; userId: string }) {
           void ask(text);
         }}
       >
+        {files.length > 0 && (
+          <ul className="kl-files" aria-label={t('kalem.attached')}>
+            {files.map((f) => (
+              <li key={f.id} data-problem={f.problem ? true : undefined}>
+                <span className="kl-file-name" dir="auto">
+                  {f.name}
+                </span>
+                <small>{f.reading ? t('kalem.fileReading') : (f.problem ?? (f.clipped ? t('kalem.fileClipped') : t('kalem.fileChars', { n: f.text.length.toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en') })))}</small>
+                <button type="button" className="icon-btn" aria-label={t('kalem.fileRemove', { name: f.name })} onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 7l10 10M17 7 7 17" />
+                  </svg>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <textarea
           ref={box}
           value={text}
           rows={2}
-          maxLength={1000}
+          maxLength={ASK_LIMITS.question}
           dir="auto"
           placeholder={t('kalem.placeholder')}
           aria-label={t('kalem.ask')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               void ask(text);
             }
           }}
         />
-        <button type="submit" disabled={busy || !text.trim()} aria-busy={busy || undefined} aria-label={t('kalem.send')}>
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M10 15.5v-11M5 9l5-4.5L15 9" />
-          </svg>
-        </button>
+        <div className="kl-form-row">
+          <button type="button" className="icon-btn" aria-label={t('kalem.attach')} title={t('kalem.attachHint', { n: ASK_LIMITS.files })} disabled={files.length >= ASK_LIMITS.files} onClick={() => picker.current?.click()}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m20 11.5-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" />
+            </svg>
+          </button>
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            hidden
+            accept=".pdf,.docx,.txt,.md,.csv,.tsv"
+            onChange={(e) => {
+              attach([...(e.target.files ?? [])]);
+              e.target.value = '';
+            }}
+          />
+          <small className="kl-count" data-long={long || undefined}>
+            {long ? t('kalem.left', { n: ASK_LIMITS.question - text.length }) : t('kalem.enter')}
+          </small>
+          <button type="submit" className="kl-send" disabled={busy || reading || !text.trim()} aria-busy={busy || undefined} aria-label={t('kalem.send')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 19V5M6 11l6-6 6 6" />
+            </svg>
+          </button>
+        </div>
       </form>
       <p className="kl-note">{t('kalem.privateThread')}</p>
     </section>
@@ -338,9 +535,18 @@ function RunView({ run }: { run: Run }) {
   const names = useMemo(() => namesFromSteps(run.steps), [run.steps]);
   return (
     <article className="kl-run" data-status={run.status}>
-      <p className="kl-q" dir="auto">
-        {run.question}
-      </p>
+      <div className="kl-q">
+        <p dir="auto">{run.question}</p>
+        {run.files.length > 0 && (
+          <ul className="kl-q-files">
+            {run.files.map((name, i) => (
+              <li key={i} dir="auto">
+                {name}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <div className="kl-work">
         {run.steps.length > 0 && !working && (
           <button type="button" className="kl-toggle" aria-expanded={showSteps} onClick={() => setShowSteps(!showSteps)}>
@@ -696,7 +902,7 @@ function Moves({ ids, refs }: { ids: string[]; refs: Record<string, RefInfo> }) 
         delete next[id];
         return next;
       });
-      setProblem(ApiError.from(e).message);
+      setProblem(failOf(t, e));
     }
   };
   return (
@@ -831,7 +1037,7 @@ function Meeting({ project }: { project: string }) {
       setFound(null);
       setText('');
     } catch (e) {
-      setProblem(ApiError.from(e).message);
+      setProblem(failOf(t, e));
     }
     setState('idle');
   };

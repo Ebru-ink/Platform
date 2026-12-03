@@ -492,3 +492,9 @@ export function classify(name: string, task: Task, lang: Lang = 'en'): { kind: E
     why: hits.length ? translate(lang, 'proofWhy.mentions', { kind: label, words: formatList(lang, hits.slice(0, 2)) }) : translate(lang, 'proofWhy.none', { kind: label }),
   };
 }
+
+/** A failure in words for the person: the backend's when the board is live, the error's own otherwise. */
+export function explain(e: unknown): string {
+  const b = useApp.getState().backend;
+  return b ? b.explain(e) : e instanceof Error ? e.message : String(e);
+}

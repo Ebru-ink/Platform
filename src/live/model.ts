@@ -1,7 +1,7 @@
 import type { Models } from 'appwrite';
 import { HEX, onInk, type InkName } from '../brand/palette.ts';
 import type { Criterion } from '../engine/rubric.ts';
-import type { Evidence, EvidenceKind, EvidenceSeen, Member, Task, TaskStatus, Team } from '../engine/types.ts';
+import type { Evidence, EvidenceKind, EvidenceSeen, Member, ProofTogether, Task, TaskStatus, Team } from '../engine/types.ts';
 import type { Person } from '../app/people.ts';
 
 /** Rows as the backend writes them (the same columns as Backend/schema/ebru.json). */
@@ -177,12 +177,41 @@ export function toTeam(p: ProjectRow, members: MemberRow[]): Team {
   };
 }
 
+interface TogetherFound extends Omit<ProofTogether, 'ask'> {
+  of?: string[];
+  ask?: string | null;
+}
+
+/**
+ * Kalem's check of a task's proof read together: the newest one that read exactly the proof the task has now. One
+ * that read other pieces (one was added or removed since) is left out until the proof function reads them again.
+ */
+function togetherOf(rows: EvidenceRow[]): ProofTogether | undefined {
+  const now = new Set(rows.map((e) => e.$id));
+  let best: { at: string; v: TogetherFound } | undefined;
+  for (const e of rows) {
+    let v: TogetherFound | undefined;
+    try {
+      v = e.findings ? (JSON.parse(e.findings) as { together?: TogetherFound }).together : undefined;
+    } catch {
+      v = undefined;
+    }
+    if (!v?.of || v.of.length !== now.size || !v.of.every((id) => now.has(id))) continue;
+    if (!best || e.$updatedAt > best.at) best = { at: e.$updatedAt, v };
+  }
+  if (!best) return undefined;
+  const v = best.v;
+  return { complete: v.complete, summary: v.summary, covered: v.covered ?? [], missing: v.missing ?? [], ask: v.ask || undefined };
+}
+
 /** The engines' view of the board: removed work and proof left out, owners who left dropped. */
 export function toTasks(rows: TaskRow[], evidence: EvidenceRow[], members: MemberRow[]): Task[] {
   const active = new Set(members.filter((m) => m.active).map((m) => m.$id));
   const proof = new Map<string, Evidence[]>();
+  const proofRows = new Map<string, EvidenceRow[]>();
   for (const e of evidence) {
     if (e.removed) continue;
+    proofRows.set(e.task, [...(proofRows.get(e.task) ?? []), e]);
     const list = proof.get(e.task) ?? [];
     list.push({
       id: e.$id, kind: e.kind, title: e.title, source: e.source || 'Link', author: e.author, at: e.at.slice(0, 10), relevance: e.relevance ?? UNJUDGED_RELEVANCE, seen: seenOf(e),
@@ -208,6 +237,7 @@ export function toTasks(rows: TaskRow[], evidence: EvidenceRow[], members: Membe
         completedAt: t.doneAt?.slice(0, 10),
         progress: t.progress,
         evidence: proof.get(t.$id) ?? [],
+        together: togetherOf(proofRows.get(t.$id) ?? []),
         execution: { reviewedBy: t.reviewer || undefined, accepted: t.accepted },
         locked: t.locked,
         dependsOn: t.dependsOn,

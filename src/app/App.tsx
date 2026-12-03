@@ -75,7 +75,7 @@ function Rail() {
         <i>
           <u />
         </i>
-        <span>Kalem</span>
+        <span>{t('kalem.title')}</span>
       </button>
       {chrome?.Me && <chrome.Me />}
     </nav>

@@ -1,8 +1,4 @@
 /* The workload: bars against each person's hours, the week as a table, and the fair moves beside them. */
-.gd .page {
-  max-width: 1280px;
-}
-
 .gd-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);

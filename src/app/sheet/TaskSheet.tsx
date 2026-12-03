@@ -1,27 +1,19 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { daysBetween } from '../../engine/calendar.ts';
-import { evidenceConfidence, evidenceStrength, executionFactor, PENDING_THRESHOLD, round1 } from '../../engine/fairproof.ts';
+import { evidenceConfidence, executionFactor, PENDING_THRESHOLD, round1 } from '../../engine/fairproof.ts';
 import { cleanSkill, fitFor, MAX_SKILL, MAX_SKILLS, teamSkills } from '../../engine/skills.ts';
-import type { Evidence, Task } from '../../engine/types.ts';
-import { formatDay, formatList, type Key } from '../../i18n/index.ts';
+import type { Task } from '../../engine/types.ts';
+import { formatDay, formatList, plain, type Key } from '../../i18n/index.ts';
 import { rightsOf, stageOf } from '../rights.ts';
-import { nextPoints, useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
+import { explain, nextPoints, useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
 import { Avatar, Badge, Button, Confirm } from '../ui.tsx';
+import { Work } from './Work.tsx';
 import './sheet.css';
 
 const POINTS = [1, 2, 3, 5, 8, 13];
 
-/** How a piece of proof reads to people: strong, some, or weak, from how much it shows of the task. */
-function strengthOf(e: Evidence): 'strong' | 'some' | 'weak' {
-  const s = evidenceStrength(e);
-  return s >= 0.7 ? 'strong' : s >= 0.4 ? 'some' : 'weak';
-}
-
 function useExplain() {
-  return (e: unknown) => {
-    const b = useApp.getState().backend;
-    return b ? b.explain(e) : e instanceof Error ? e.message : String(e);
-  };
+  return explain;
 }
 
 /**
@@ -49,13 +41,12 @@ function Sheet({ task, onClose }: { task: Task; onClose: () => void }) {
   const stage = stageOf(task);
   const rights = rightsOf(task, live);
   const owners = task.assignees.map((a) => person(a.member)).filter((p) => p !== undefined);
-  const hand = useRef<HTMLElement>(null);
-  const check = useRef<HTMLElement>(null);
+  const work = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const target = part === 'hand' ? hand.current : part === 'check' ? check.current : null;
-    target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    target?.querySelector<HTMLElement>('button, input')?.focus({ preventScroll: true });
+    if (!part) return;
+    work.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    work.current?.querySelector<HTMLElement>('.work-drop, .work-link input, .work-go button')?.focus({ preventScroll: true });
   }, [part]);
 
   useEffect(() => {
@@ -69,8 +60,18 @@ function Sheet({ task, onClose }: { task: Task; onClose: () => void }) {
       <header className="sheet-head">
         <StageBadge task={task} />
         {busy && <span className="sheet-saving">{t('task.saving')}</span>}
-        <button type="button" className="sheet-close" aria-label={t('ui.close')} onClick={onClose}>
-          ×
+        {live?.kalemOn && (
+          <button type="button" className="sheet-kalem" onClick={() => useApp.getState().askKalem(plain(t('task.askKalemQ', { title: task.title })))}>
+            <span className="kalem-ask-eye" aria-hidden="true">
+              <i />
+            </span>
+            {t('task.askKalem')}
+          </button>
+        )}
+        <button type="button" className="icon-btn sheet-close" aria-label={t('ui.close')} onClick={onClose}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
         </button>
       </header>
       <Title task={task} steers={rights.steers} />
@@ -80,27 +81,10 @@ function Sheet({ task, onClose }: { task: Task; onClose: () => void }) {
           <p dir="auto">{task.reviewNote}</p>
         </div>
       )}
+      <Next task={task} />
+      <Work task={task} at={work} />
       <Facts task={task} />
       <Notes task={task} steers={rights.steers} />
-
-      <Next task={task} />
-
-      {(stage === 'doing' || stage === 'todo') && rights.works && !live?.archived && (
-        <section ref={hand} className="sheet-section" aria-labelledby="hand-title">
-          <HandIn task={task} />
-        </section>
-      )}
-      {stage === 'handed' && rights.checks && live && (
-        <section ref={check} className="sheet-section" aria-labelledby="check-title">
-          <CheckWork task={task} />
-        </section>
-      )}
-
-      <section className="sheet-section" aria-labelledby="proof-title">
-        <h3 id="proof-title">{t('proof.title', { n: task.evidence.length })}</h3>
-        {task.evidence.length === 0 ? <p className="quiet">{rights.works ? t('proof.noneMine') : t('proof.none')}</p> : <ProofList task={task} />}
-      </section>
-
       <HowItCounts task={task} />
       <Danger task={task} steers={rights.steers || task.createdBy === live?.me} onRemoved={onClose} />
     </div>
@@ -436,7 +420,7 @@ function Size({ task }: { task: Task }) {
     return (
       <div className="size-pick">
         <p className="quiet">{t(e === 'failed' ? 'effort.failed' : 'effort.off')}</p>
-        <div className="toggles" role="group" aria-label={t('task.size')}>
+        <div className="toggles toggles-even" role="group" aria-label={t('task.size')}>
           {POINTS.map((n) => (
             <button key={n} type="button" className="toggle" disabled={locked} onClick={() => setPoints(task.id, n)}>
               {n}
@@ -541,6 +525,9 @@ function Notes({ task, steers }: { task: Task; steers: boolean }) {
 }
 
 /** The one next step for the person looking, in a sentence and a button. */
+/** The four steps every task goes through, where this one is, and the one next step for the person looking. */
+const STEPS = ['todo', 'doing', 'handed', 'accepted'] as const;
+
 function Next({ task }: { task: Task }) {
   const t = useT();
   const live = useApp((s) => s.live);
@@ -574,344 +561,30 @@ function Next({ task }: { task: Task }) {
   } else {
     line = t('next.accepted', { name: person(task.execution.reviewedBy)?.first ?? t('task.teammate') });
   }
+  const at = STEPS.indexOf(stage);
   return (
     <div className="sheet-next">
-      <p>{line}</p>
-      {action && (
-        <Button tone={action.tone ?? 'primary'} busy={busy} onClick={action.run}>
-          {action.label}
-        </Button>
-      )}
-      {problem && (
-        <p className="inline-note" data-tone="bad" role="alert">
-          {problem}
-        </p>
-      )}
-    </div>
-  );
-}
-
-interface Upload {
-  id: number;
-  name: string;
-  percent: number;
-  state: 'sending' | 'failed';
-  problem?: string;
-}
-
-let uploads = 0;
-
-/**
- * Handing the work in, right here: add a file or a link that shows it (each upload shows its own progress), then hand
- * it in. The button waits for at least one piece of proof, and says so.
- */
-function HandIn({ task }: { task: Task }) {
-  const t = useT();
-  const { addFile, addLink, deliver } = useApp();
-  const busy = useApp((s) => Boolean(s.saving[task.id]));
-  const explain = useExplain();
-  const [sending, setSending] = useState<Upload[]>([]);
-  const [link, setLink] = useState('');
-  const [linking, setLinking] = useState(false);
-  const [over, setOver] = useState(false);
-  const [problem, setProblem] = useState('');
-  const [handing, setHanding] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
-  const has = task.evidence.length > 0;
-  const uploading = sending.some((u) => u.state === 'sending');
-
-  const send = (files: File[]) => {
-    setProblem('');
-    for (const f of files) {
-      const id = ++uploads;
-      setSending((list) => [...list, { id, name: f.name, percent: 0, state: 'sending' }]);
-      addFile(task.id, f, (percent) => setSending((list) => list.map((u) => (u.id === id ? { ...u, percent } : u))))
-        .then(() => setSending((list) => list.filter((u) => u.id !== id)))
-        .catch((e) => setSending((list) => list.map((u) => (u.id === id ? { ...u, state: 'failed', problem: explain(e) } : u))));
-    }
-  };
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    setOver(false);
-    send([...e.dataTransfer.files]);
-  };
-  const addTheLink = async () => {
-    setLinking(true);
-    setProblem('');
-    try {
-      await addLink(task.id, link.trim());
-      setLink('');
-    } catch (e) {
-      setProblem(explain(e));
-    }
-    setLinking(false);
-  };
-  const handIn = async () => {
-    setHanding(true);
-    setProblem('');
-    try {
-      await deliver(task.id);
-    } catch (e) {
-      setProblem(explain(e));
-    }
-    setHanding(false);
-  };
-
-  return (
-    <>
-      <h3 id="hand-title">{t('hand.title')}</h3>
-      <p className="section-lead">{t('hand.lead')}</p>
-      <div
-        className="drop"
-        data-tour="dropzone"
-        data-over={over || undefined}
-        onDragOver={(e) => {
-          if (![...e.dataTransfer.types].includes('Files')) return;
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={onDrop}
-      >
-        <button type="button" className="drop-pick" onClick={() => file.current?.click()}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15" />
-          </svg>
-          <span>
-            <b>{t('hand.choose')}</b> {t('hand.orDrop')}
-          </span>
-          <small>{t('hand.kinds')}</small>
-        </button>
-        <input
-          ref={file}
-          type="file"
-          multiple
-          hidden
-          onChange={(e) => {
-            send([...(e.target.files ?? [])]);
-            e.target.value = '';
-          }}
-        />
-      </div>
-      {sending.length > 0 && (
-        <ul className="uploads">
-          {sending.map((u) => (
-            <li key={u.id} data-state={u.state}>
-              <span className="uploads-name">{u.name}</span>
-              {u.state === 'sending' ? (
-                <span className="uploads-bar" role="progressbar" aria-valuenow={Math.round(u.percent)} aria-valuemin={0} aria-valuemax={100} aria-label={t('hand.uploading', { name: u.name })}>
-                  <i style={{ width: `${Math.max(4, u.percent)}%` }} />
-                </span>
-              ) : (
-                <>
-                  <small className="field-problem">{u.problem}</small>
-                  <button type="button" className="text-btn" onClick={() => setSending((list) => list.filter((x) => x.id !== u.id))}>
-                    {t('ui.dismiss')}
-                  </button>
-                </>
-              )}
-              {u.state === 'sending' && <small>{u.percent >= 100 ? t('hand.saving') : `${Math.round(u.percent)}%`}</small>}
-            </li>
-          ))}
-        </ul>
-      )}
-      <form
-        className="link-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (link.trim()) void addTheLink();
-        }}
-      >
-        <input dir="ltr" inputMode="url" placeholder={t('hand.link')} aria-label={t('hand.linkLabel')} value={link} onChange={(e) => setLink(e.target.value)} />
-        <Button type="submit" tone="secondary" small busy={linking} disabled={!link.trim()}>
-          {t('hand.addLink')}
-        </Button>
-      </form>
-      {problem && (
-        <p className="inline-note" data-tone="bad" role="alert">
-          {problem}
-        </p>
-      )}
-      <div className="hand-go">
-        <Button data-tour="deliver" busy={handing || busy} disabled={!has || uploading} onClick={() => void handIn()}>
-          {t('hand.go')}
-        </Button>
-        <span className="quiet">{uploading ? t('hand.waitUpload') : has ? t('hand.ready') : t('hand.needProof')}</span>
-      </div>
-    </>
-  );
-}
-
-/** A teammate checks handed-in work: accept it, or send it back saying what to change. */
-function CheckWork({ task }: { task: Task }) {
-  const t = useT();
-  const check = useApp((s) => s.check);
-  const person = usePerson();
-  const explain = useExplain();
-  const [mode, setMode] = useState<'ask' | 'back'>('ask');
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState<'' | 'accept' | 'back'>('');
-  const [problem, setProblem] = useState('');
-  const owner = person(task.assignees[0]?.member)?.first ?? t('task.teammate');
-  const reading = task.evidence.some((e) => e.seen === 'reading');
-  const run = async (accept: boolean) => {
-    setBusy(accept ? 'accept' : 'back');
-    setProblem('');
-    try {
-      await check(task.id, accept, accept ? '' : note.trim());
-    } catch (e) {
-      setProblem(explain(e));
-      setBusy('');
-    }
-  };
-  return (
-    <>
-      <h3 id="check-title">{t('check.title', { name: owner })}</h3>
-      <p className="section-lead">{t('check.lead')}</p>
-      {reading && <p className="inline-note" data-tone="plain">{t('check.reading')}</p>}
-      {mode === 'ask' ? (
-        <div className="check-act">
-          <Button busy={busy === 'accept'} disabled={busy !== ''} onClick={() => void run(true)}>
-            {t('check.accept')}
+      <ol className="flow" aria-label={t('flow.label')}>
+        {STEPS.map((step, i) => (
+          <li key={step} data-state={i < at || stage === 'accepted' ? 'done' : i === at ? 'now' : undefined} aria-current={i === at ? 'step' : undefined}>
+            <i aria-hidden="true">{i < at || stage === 'accepted' ? '✓' : i + 1}</i>
+            <span>{t(`flow.${step}` as Key)}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="sheet-next-line">
+        <p>{line}</p>
+        {action && (
+          <Button tone={action.tone ?? 'primary'} small busy={busy} onClick={action.run}>
+            {action.label}
           </Button>
-          <Button tone="secondary" disabled={busy !== ''} onClick={() => setMode('back')}>
-            {t('check.sendBack')}
-          </Button>
-        </div>
-      ) : (
-        <form
-          className="check-back"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(false);
-          }}
-        >
-          <label className="field">
-            <span className="field-label">{t('check.whatToChange')}</span>
-            <textarea autoFocus dir="auto" rows={3} maxLength={500} required value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('check.placeholder')} />
-          </label>
-          <div className="check-act">
-            <Button tone="ghost" onClick={() => setMode('ask')} disabled={busy !== ''}>
-              {t('new.cancel')}
-            </Button>
-            <Button type="submit" tone="danger" busy={busy === 'back'} disabled={!note.trim()}>
-              {t('check.sendBackGo')}
-            </Button>
-          </div>
-        </form>
-      )}
+        )}
+      </div>
       {problem && (
         <p className="inline-note" data-tone="bad" role="alert">
           {problem}
         </p>
       )}
-    </>
-  );
-}
-
-/** Every piece of proof: what it is, who added it, and what Kalem saw in it (or that it is still reading it). */
-function ProofList({ task }: { task: Task }) {
-  const t = useT();
-  const live = useApp((s) => s.live);
-  const removeEvidence = useApp((s) => s.removeEvidence);
-  const person = usePerson();
-  const explain = useExplain();
-  const [asking, setAsking] = useState<Evidence | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState('');
-  const remove = async () => {
-    if (!asking) return;
-    setBusy(true);
-    setProblem('');
-    try {
-      await removeEvidence(task.id, asking.id);
-      setAsking(null);
-    } catch (e) {
-      setProblem(explain(e));
-      setAsking(null);
-    }
-    setBusy(false);
-  };
-  const href = (e: Evidence) => {
-    if (e.url) return e.url;
-    const b = useApp.getState().backend;
-    return e.file && b ? b.fileUrl(e.file) : undefined;
-  };
-  return (
-    <>
-      <ul className="proofs">
-        {task.evidence.map((e) => {
-          const by = person(e.author);
-          const link = href(e);
-          const mine = live ? e.author === live.me : true;
-          return (
-            <li key={e.id} className="proof">
-              <div className="proof-head">
-                <span className="proof-kind">{t(`kind.${e.kind}` as Key)}</span>
-                {link ? (
-                  <a href={link} target="_blank" rel="noopener noreferrer" dir="auto">
-                    {e.title}
-                  </a>
-                ) : (
-                  <b dir="auto">{e.title}</b>
-                )}
-                {mine && !task.execution.accepted && !live?.archived && (
-                  <button type="button" className="proof-x" aria-label={t('proof.remove', { title: e.title })} onClick={() => setAsking(e)}>
-                    ×
-                  </button>
-                )}
-              </div>
-              <small className="proof-by">{t('proof.by', { name: by?.first ?? t('task.teammate'), day: e.at })}</small>
-              <Seen e={e} />
-            </li>
-          );
-        })}
-      </ul>
-      {problem && (
-        <p className="inline-note" data-tone="bad" role="alert">
-          {problem}
-        </p>
-      )}
-      {asking && <Confirm title={t('proof.removeTitle')} body={t('proof.removeBody', { title: asking.title })} yes={t('proof.removeYes')} no={t('new.cancel')} danger busy={busy} onYes={() => void remove()} onNo={() => setAsking(null)} />}
-    </>
-  );
-}
-
-/** What Kalem saw in a piece of proof, in plain words, or why it has not. */
-function Seen({ e }: { e: Evidence }) {
-  const t = useT();
-  const seen = e.seen;
-  if (!seen) return null;
-  if (seen === 'reading') {
-    return (
-      <p className="seen seen-reading" role="status">
-        <i aria-hidden="true" /> {t('proof.reading')}
-      </p>
-    );
-  }
-  if ('unread' in seen) return <p className="seen seen-unread">{t(`proof.unread.${seen.unread}` as Key)}</p>;
-  const strength = strengthOf(e);
-  return (
-    <div className="seen" data-strength={strength} dir="auto">
-      <p className="seen-verdict">
-        <Badge tone={strength === 'strong' ? 'good' : strength === 'some' ? 'warn' : 'bad'}>{t(`proof.strength.${strength}` as Key)}</Badge>
-        <span>{seen.summary}</span>
-      </p>
-      {seen.shows.length > 0 && (
-        <ul className="seen-list" data-kind="shows" aria-label={t('proof.shows')}>
-          {seen.shows.map((s, i) => (
-            <li key={i}>{s}</li>
-          ))}
-        </ul>
-      )}
-      {seen.missing.length > 0 && (
-        <ul className="seen-list" data-kind="missing" aria-label={t('proof.missing')}>
-          {seen.missing.map((s, i) => (
-            <li key={i}>{s}</li>
-          ))}
-        </ul>
-      )}
-      <small>{t(`proof.read.${seen.how}` as Key)}</small>
     </div>
   );
 }

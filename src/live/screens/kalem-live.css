@@ -1,7 +1,14 @@
 /* Kalem in a real project: docked beside the rail. On a wide screen the page moves aside for it, so nothing hides
    behind it; on a narrow one it rises over the page. */
+:root {
+  --kl-w: clamp(400px, 30vw, 480px);
+}
+
+html[data-kalem-wide] {
+  --kl-w: clamp(400px, 46vw, 720px);
+}
+
 .kl {
-  --kl-w: 420px;
   position: fixed;
   z-index: 48;
   inset-block: 0;
@@ -16,7 +23,8 @@
   visibility: hidden;
   transition:
     transform 0.45s var(--ease-out),
-    visibility 0.45s;
+    visibility 0.45s,
+    width 0.35s var(--ease-out);
 }
 
 [dir='rtl'] .kl {
@@ -35,7 +43,7 @@
 /* wide enough: the page moves aside; with a task open too, only when there is room for all three */
 @media (min-width: 1180px) {
   .app[data-kalem]:not([data-sheet]) .stage {
-    margin-inline-start: 420px;
+    margin-inline-start: var(--kl-w);
   }
 
   .app[data-kalem]:not([data-sheet]) .kl {
@@ -45,7 +53,7 @@
 
 @media (min-width: 1600px) {
   .app[data-kalem] .stage {
-    margin-inline-start: 420px;
+    margin-inline-start: var(--kl-w);
   }
 
   .app[data-kalem] .kl {
@@ -56,52 +64,54 @@
 .kl-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: var(--top);
-  padding: 0 14px 0 20px;
+  gap: 4px;
+  min-height: var(--top);
+  padding: 0 12px 0 20px;
   border-bottom: 1px solid var(--rule);
 }
 
-.kl-head h2 {
+.kl-name {
+  display: grid;
   flex: 1;
-  font: 600 20px/1.1 var(--display);
+  min-width: 0;
+  margin-inline-start: 8px;
+}
+
+.kl-name h2 {
+  font: 600 19px/1.15 var(--display);
+}
+
+.kl-name small {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--fg-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* Kalem's eye: the same drop the rail shows. */
 .kl-eye {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  flex: none;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: var(--saff);
 }
 
 .kl-eye i {
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--ink);
 }
 
-.kl-close,
-.kl-new {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  color: var(--fg-2);
-  transition:
-    background 0.2s,
-    color 0.2s;
+.kl-head .icon-btn[aria-pressed='true'] {
+  background: var(--surface-3);
+  color: var(--fg);
 }
 
-.kl-close svg,
-.kl-new svg,
-.kl-chats-toggle svg,
-.kl-form button svg,
 .kl-action-icon svg,
 .kl-action-done svg {
   width: 20px;
@@ -111,26 +121,6 @@
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.kl-close:hover,
-.kl-close:focus-visible,
-.kl-new:hover:not(:disabled),
-.kl-new:focus-visible {
-  background: var(--surface-3);
-  color: var(--fg);
-}
-
-.kl-new {
-  height: 48px;
-  width: 48px;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--rule);
-}
-
-.kl-new:disabled {
-  opacity: 0.45;
-  cursor: default;
 }
 
 /* Kalem cannot answer yet: said before anyone types. */
@@ -168,23 +158,49 @@
 }
 
 .kl-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
-  padding: 0 16px 10px;
-  border-bottom: 1px solid var(--line);
+  margin: 14px 20px 0;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 
 .kl-tabs button {
-  padding: 8px 12px;
-  border-radius: 999px;
-  font-size: 14px;
-  color: var(--bone-2);
+  min-height: 36px;
+  padding: 0 6px;
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--fg-2);
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+
+.kl-tabs button:hover {
+  color: var(--fg);
 }
 
 .kl-tabs button[aria-selected='true'] {
-  background: var(--bone);
+  background: var(--fg);
   color: var(--ink);
-  font-weight: 600;
+}
+
+.kl-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.kl-body[hidden] {
+  display: none;
 }
 
 .kl-ask,
@@ -214,7 +230,7 @@
 
 .kl-empty,
 .kl-lead {
-  color: var(--bone-2);
+  color: var(--fg-2);
   font-size: 15px;
   line-height: 1.5;
 }
@@ -226,6 +242,8 @@
 }
 
 .kl-q {
+  display: grid;
+  gap: 8px;
   align-self: flex-end;
   max-width: 88%;
   padding: 10px 14px;
@@ -241,6 +259,23 @@
   border-radius: 18px 18px 18px 6px;
 }
 
+.kl-q-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kl-q-files li {
+  max-width: 100%;
+  padding: 3px 10px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 16%);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 /* The steps: a quiet log, like watching a colleague look things up. */
 .kl-work {
   display: flex;
@@ -251,12 +286,12 @@
 .kl-toggle {
   align-self: flex-start;
   font-size: 13px;
-  color: var(--bone-3);
+  color: var(--fg-3);
 }
 
 .kl-toggle:hover,
 .kl-toggle:focus-visible {
-  color: var(--bone);
+  color: var(--fg);
 }
 
 .kl-steps {
@@ -273,7 +308,7 @@
   inset-block: 10px;
   inset-inline-start: 8.25px;
   width: 1.5px;
-  background: var(--line);
+  background: var(--rule);
 }
 
 .kl-step {
@@ -284,7 +319,7 @@
   padding: 4px 0;
   font-size: 13.5px;
   line-height: 1.5;
-  color: var(--bone-2);
+  color: var(--fg-2);
   animation: kl-in 0.35s var(--ease-out) both;
 }
 
@@ -295,20 +330,20 @@
   height: 9px;
   border-radius: 50%;
   box-shadow: 0 0 0 3px var(--surface);
-  background: var(--c, var(--bone-2));
+  background: var(--c, var(--fg-2));
   align-self: center;
 }
 
 .kl-step[data-state='running'] > i {
   background: var(--surface);
   box-shadow:
-    inset 0 0 0 2px var(--c, var(--bone)),
+    inset 0 0 0 2px var(--c, var(--fg)),
     0 0 0 3px var(--surface);
   animation: kl-pulse 1s ease-in-out infinite;
 }
 
 .kl-step[data-state='failed'] {
-  color: var(--bone-3);
+  color: var(--fg-3);
   text-decoration: line-through;
   text-decoration-color: rgb(255 90 60 / 60%);
 }
@@ -316,18 +351,18 @@
 .kl-step em {
   margin-inline-start: 6px;
   font-style: normal;
-  color: var(--bone-3);
+  color: var(--fg-3);
 }
 
 .kl-step small {
   font-size: 11.5px;
-  color: var(--bone-3);
+  color: var(--fg-3);
   font-variant-numeric: tabular-nums;
 }
 
 .kl-note-step q {
   font-style: italic;
-  color: var(--bone-3);
+  color: var(--fg-3);
 }
 
 .kl-note-step q::before,
@@ -345,7 +380,7 @@
   padding: 1px 9px 2px 3px;
   border-radius: 999px;
   background: rgb(244 236 224 / 10%);
-  color: var(--bone);
+  color: var(--fg);
   font-size: 0.9em;
   line-height: 1.5;
   vertical-align: baseline;
@@ -364,7 +399,7 @@
   font-size: 11px;
   font-weight: 700;
   color: var(--ink);
-  background: var(--bone);
+  background: var(--fg);
 }
 
 .kl-chip[data-kind='person'] b {
@@ -421,7 +456,7 @@
   display: inline-block;
   width: 8px;
   height: 1.1em;
-  background: var(--bone);
+  background: var(--fg);
   animation: kl-blink 1s steps(2) infinite;
 }
 
@@ -436,7 +471,7 @@
   border-radius: 14px;
   font-size: 14px;
   text-align: start;
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 
 .kl-starts button:hover,
@@ -445,42 +480,124 @@
 }
 
 .kl-form {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  padding: 8px;
-  border-radius: 20px;
-  background: var(--ink-2);
-  box-shadow: inset 0 0 0 1px var(--line);
+  display: grid;
+  gap: 4px;
+  padding: 10px 10px 8px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1.5px var(--rule-2);
+  transition: box-shadow 0.18s;
+}
+
+.kl-form:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--focus);
 }
 
 .kl-form textarea {
-  flex: 1;
-  min-height: 44px;
-  max-height: 140px;
-  padding: 10px;
+  min-height: 52px;
+  max-height: 260px;
+  padding: 4px 6px;
   resize: none;
   border: 0;
   background: transparent;
-  color: var(--bone);
+  color: var(--fg);
   font: inherit;
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 15.5px;
+  line-height: 1.5;
 }
 
 .kl-form textarea:focus {
   outline: none;
 }
 
-.kl-form button {
-  display: inline-grid;
+.kl-form-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kl-count {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--fg-3);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.kl-count[data-long] {
+  color: var(--warn);
+}
+
+.kl-send {
+  display: grid;
   place-items: center;
   flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  background: var(--bone);
+  width: var(--h-s);
+  height: var(--h-s);
+  border-radius: 12px;
+  background: var(--fg);
   color: var(--ink);
+}
+
+.kl-send svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.kl-send:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.kl-files {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.kl-files li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 2px 2px 12px;
+  border-radius: 12px;
+  background: var(--surface-3);
+}
+
+[dir='rtl'] .kl-files li {
+  padding: 2px 12px 2px 2px;
+}
+
+.kl-file-name {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.kl-files small {
+  font-size: 12.5px;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+
+.kl-files li[data-problem] small {
+  color: var(--bad);
+}
+
+.kl-files .icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
 }
 
 .kl-primary {
@@ -490,7 +607,7 @@
   height: 44px;
   padding: 0 18px;
   border-radius: 999px;
-  background: var(--bone);
+  background: var(--fg);
   color: var(--ink);
   font-weight: 650;
 }
@@ -499,7 +616,6 @@
   align-self: flex-start;
 }
 
-.kl-form button:disabled,
 .kl-primary:disabled {
   opacity: 0.45;
   cursor: default;
@@ -508,14 +624,14 @@
 .kl-quiet {
   align-self: flex-start;
   font-size: 14px;
-  color: var(--bone-2);
+  color: var(--fg-2);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .kl-note {
   font-size: 12.5px;
-  color: var(--bone-3);
+  color: var(--fg-3);
 }
 
 .kl-problem {
@@ -541,9 +657,9 @@
   padding: 12px;
   border-radius: 14px;
   border: 0;
-  background: var(--ink-2);
-  box-shadow: inset 0 0 0 1px var(--line);
-  color: var(--bone);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  color: var(--fg);
   font: inherit;
   font-size: 14.5px;
   line-height: 1.5;
@@ -585,7 +701,7 @@
 .kl-found em {
   display: block;
   font-size: 13px;
-  color: var(--bone-3);
+  color: var(--fg-3);
 }
 
 .kl-found li[data-same='true'] {
@@ -623,6 +739,13 @@
   }
 }
 
+/* where the task panel covers the whole screen, Kalem opens over it (and over the bottom bar), so asking from a task answers in front of you */
+@media (max-width: 860px) {
+  .kl {
+    z-index: 62;
+  }
+}
+
 @media (max-width: 759px) {
   .kl {
     inset: 56px 0 0;
@@ -635,6 +758,11 @@
 
   [dir='rtl'] .kl {
     transform: translateY(110%);
+  }
+
+  /* open, in either direction (the line above would otherwise win in Arabic) */
+  .kl[data-on='true'] {
+    transform: none;
   }
 }
 
@@ -653,112 +781,47 @@
 }
 
 /* Chats: the one you are in, the others one press away, and a new one beside it, the same height. */
-.kl-chatbar {
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-}
-
-.kl-chats-toggle {
+.kl-chats ul {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto auto;
-  column-gap: 10px;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  height: 48px;
-  padding: 0 12px 0 14px;
-  border-radius: 14px;
-  text-align: start;
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--rule);
-  transition: background 0.2s;
+  gap: 4px;
 }
 
-.kl-chats-toggle:hover:not(:disabled) {
-  background: var(--surface-3);
-}
-
-.kl-chats-toggle:disabled {
-  cursor: default;
-}
-
-.kl-chats-toggle span {
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kl-chats-toggle small {
-  grid-row: 2;
-  font-size: 12px;
-  color: var(--fg-3);
-}
-
-.kl-chats-toggle svg {
-  grid-row: 1 / 3;
-  grid-column: 2;
-  color: var(--fg-3);
-  transition: rotate 0.2s;
-}
-
-.kl-chats-toggle[aria-expanded='true'] svg {
-  rotate: 180deg;
-}
-
-.kl-chats-toggle:disabled svg {
-  opacity: 0;
-}
-
-.kl-chats {
-  position: absolute;
-  z-index: 3;
-  inset-inline: 0;
-  top: calc(100% + 6px);
+.kl-chats li button {
   display: grid;
-  gap: 2px;
-  max-height: min(320px, 50vh);
-  padding: 6px;
-  overflow: auto;
-  border-radius: 14px;
-  background: var(--surface-2);
-  box-shadow:
-    inset 0 0 0 1px var(--rule-2),
-    0 18px 40px rgb(0 0 0 / 45%);
-}
-
-.kl-chats button {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 3px;
   width: 100%;
-  padding: 9px 10px;
-  border-radius: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
   text-align: start;
-  font-size: 14px;
+  transition: background 0.18s;
 }
 
-.kl-chats button span {
+.kl-chats li button span {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
-.kl-chats button small {
-  flex: none;
-  font-size: 12px;
+.kl-chats li button small {
+  font-size: 13px;
   color: var(--fg-3);
 }
 
-.kl-chats button:hover,
-.kl-chats button[aria-selected='true'] {
-  background: var(--surface-3);
+.kl-chats li button:hover {
+  background: var(--surface-2);
+}
+
+.kl-chats li button[aria-current] {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+}
+
+.kl-chats > .btn {
+  justify-self: stretch;
 }
 
 .kl-empty .kl-can {

@@ -9,7 +9,7 @@ import { gsap, rise, useGSAP } from '../motion.ts';
 import { useApp, useT, useTeam } from '../store.ts';
 import { KalemAsk } from '../kalem/KalemAsk.tsx';
 import { Button, EmptyState } from '../ui.tsx';
-import { readText, RubricFileError } from './read.ts';
+import { readText, UnreadableFile } from '../read.ts';
 import './rubric.css';
 
 type T = ReturnType<typeof useT>;
@@ -92,7 +92,7 @@ export function Rubric() {
     try {
       await take(f.name.replace(/\.[^.]+$/, ''), await readText(f));
     } catch (e) {
-      setError(tr(e instanceof RubricFileError ? e.key : 'rubric.unreadable'));
+      setError(tr(e instanceof UnreadableFile ? e.key : 'rubric.unreadable'));
     } finally {
       setBusy(null);
     }

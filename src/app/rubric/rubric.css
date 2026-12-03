@@ -3,10 +3,6 @@
   position: relative;
 }
 
-.rb .page {
-  max-width: 1280px;
-}
-
 .rb-head-act {
   display: flex;
   flex-wrap: wrap;

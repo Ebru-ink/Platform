@@ -140,8 +140,10 @@ export function EmptyState({ title, line, children, color }: { title: string; li
   return (
     <div className="empty-state" style={color ? ({ '--c': color } as React.CSSProperties) : undefined}>
       <span className="empty-drop" aria-hidden="true" />
-      <h3>{title}</h3>
-      <p>{line}</p>
+      <div className="empty-words">
+        <h3>{title}</h3>
+        <p>{line}</p>
+      </div>
       {children && <div className="empty-act">{children}</div>}
     </div>
   );

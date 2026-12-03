@@ -78,12 +78,14 @@ function ProjectForm({ project }: { project: string }) {
         }}
       >
         <h2>{t('settings.project')}</h2>
-        <Field label={t('new.name')} problem={fields.name}>
-          <input required maxLength={120} dir="auto" value={form.name} disabled={locked} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        </Field>
-        <Field label={t('new.course')} optional={t('new.optional')} problem={fields.course}>
-          <input maxLength={160} dir="auto" value={form.course} disabled={locked} onChange={(e) => setForm({ ...form, course: e.target.value })} />
-        </Field>
+        <div className="form-row">
+          <Field label={t('new.name')} problem={fields.name}>
+            <input required maxLength={120} dir="auto" value={form.name} disabled={locked} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          <Field label={t('new.course')} optional={t('new.optional')} problem={fields.course}>
+            <input maxLength={160} dir="auto" value={form.course} disabled={locked} onChange={(e) => setForm({ ...form, course: e.target.value })} />
+          </Field>
+        </div>
         <div className="form-row">
           <Field label={t('new.starts')} problem={fields.starts}>
             <input type="date" value={form.starts} disabled={locked} onChange={(e) => setForm({ ...form, starts: e.target.value })} />
@@ -190,22 +192,24 @@ function MeForm({ project }: { project: string }) {
           </Button>
         </p>
       </div>
-      <Field label={t('me.capacity')} hint={t('me.capacityHint')} problem={fields.capacity}>
-        <input type="number" min={0.5} max={8} step={0.5} value={mine.capacity} onChange={(e) => setMine({ ...mine, capacity: Number(e.target.value) })} />
-      </Field>
-      <fieldset className="field">
-        <legend className="field-label">{t('me.ink')}</legend>
-        <div className="inks" role="radiogroup" aria-label={t('me.ink')}>
-          {INKS.map((ink) => (
-            <label key={ink} className="ink-pick" style={{ '--c': HEX[ink] } as React.CSSProperties} data-taken={taken.has(ink) || undefined}>
-              <input type="radio" name="ink" value={ink} checked={mine.ink === ink} onChange={() => setMine({ ...mine, ink })} />
-              <i aria-hidden="true" />
-              <span className="sr-only">{t(`ink.${ink}` as Key)}</span>
-            </label>
-          ))}
-        </div>
-        <small className="field-hint">{fields.ink ?? t('me.inkHint')}</small>
-      </fieldset>
+      <div className="form-row">
+        <Field label={t('me.capacity')} hint={t('me.capacityHint')} problem={fields.capacity}>
+          <input type="number" min={0.5} max={8} step={0.5} value={mine.capacity} onChange={(e) => setMine({ ...mine, capacity: Number(e.target.value) })} />
+        </Field>
+        <fieldset className="field">
+          <legend className="field-label">{t('me.ink')}</legend>
+          <div className="inks" role="radiogroup" aria-label={t('me.ink')}>
+            {INKS.map((ink) => (
+              <label key={ink} className="ink-pick" style={{ '--c': HEX[ink] } as React.CSSProperties} data-taken={taken.has(ink) || undefined}>
+                <input type="radio" name="ink" value={ink} checked={mine.ink === ink} onChange={() => setMine({ ...mine, ink })} />
+                <i aria-hidden="true" />
+                <span className="sr-only">{t(`ink.${ink}` as Key)}</span>
+              </label>
+            ))}
+          </div>
+          <small className="field-hint">{fields.ink ?? t('me.inkHint')}</small>
+        </fieldset>
+      </div>
       {note && (
         <p className="inline-note" data-tone={note.tone} role="status">
           {note.text}

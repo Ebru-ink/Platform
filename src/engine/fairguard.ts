@@ -1,7 +1,7 @@
 /**
  * FairGuard — predictive auto-rebalancing.
  *
- * Load model: for every working day D from today to the deadline,
+ * Load model: for every working day D from today to the deadline (or the last open due date after it),
  *   load(D) = remaining work due on or before D ÷ capacity available until D.
  * A load above 100% means at least one deadline up to D cannot be met at a
  * sustainable pace. A member's pressure is the peak of that curve.
@@ -66,10 +66,24 @@ export function remainingEffort(task: Task): number {
   return task.points * (1 - progress);
 }
 
+const isOpen = (t: Task) => t.status !== 'done' && t.status !== 'backlog';
+
+/**
+ * The working days the forecast looks at: from today to the deadline, or to the latest open due date when work is
+ * planned after the deadline, and at least today, so an overdue board still has a day to weigh. The Go and Rust
+ * engines do the same, so Kalem and the board never disagree about a load.
+ */
+function horizon(team: Team, tasks: Task[]): number[] {
+  let end = team.deadline;
+  for (const t of tasks) if (isOpen(t) && t.due > end) end = t.due;
+  const days = workingDays(team.today, end, team.weekend);
+  return days.length ? days : [toDay(team.today)];
+}
+
 export function forecast(team: Team, tasks: Task[]): Forecast {
-  const days = workingDays(team.today, team.deadline, team.weekend);
+  const days = horizon(team, tasks);
   const todayDay = toDay(team.today);
-  const open = tasks.filter((t) => t.status !== 'done' && t.status !== 'backlog');
+  const open = tasks.filter(isOpen);
 
   const members = team.members.map((member) => {
     const owned = open

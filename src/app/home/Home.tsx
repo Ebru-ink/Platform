@@ -74,9 +74,9 @@ function SkillsNote() {
       <h3>{unset ? t('home.skillsTitle') : t('home.skillsGap', { skill: gap!.skill })}</h3>
       {unset && <p>{t('home.skillsLine')}</p>}
       <div className="hm-act">
-        <button type="button" className={unset ? 'hm-yes' : 'hm-no'} onClick={() => chrome.open('skills')}>
+        <Button small tone={unset ? 'primary' : 'secondary'} onClick={() => chrome.open('skills')}>
           {unset ? t('home.skillsGo') : t('home.skillsGapGo')}
-        </button>
+        </Button>
       </div>
     </article>
   );
@@ -219,85 +219,82 @@ export function Home() {
 
       <div className="hm-below">
         <div className="hm-side">
-        {orphans > 0 && givable > 0 ? (
-          <article className="hm-decide hm-card" data-tour="decide">
-            <p className="hm-eyebrow">{t('home.decision')}</p>
-            <h3>{givable === 1 ? t('home.findOne') : t('home.findMany', { n: givable })}</h3>
-            <p>{t('home.findLine')}</p>
-            <div className="hm-act">
-              <Button className="hm-yes" busy={busy === 'find'} onClick={() => void find()}>
-                {t('home.findYes')}
-              </Button>
-            </div>
-          </article>
-        ) : orphans > 0 ? (
-          <article className="hm-decide hm-card" data-tour="decide">
-            <p className="hm-eyebrow">{t('home.decision')}</p>
-            <h3>{t('home.takeTitle')}</h3>
-            <p>{t('home.takeLine')}</p>
-            <div className="hm-act">
-              <button type="button" className="hm-yes" onClick={() => go('board')}>
-                {t('home.takeGo')}
-              </button>
-            </div>
-          </article>
-        ) : told && !waiting ? (
-          <article
-            className="hm-decide hm-card"
-            data-tour="decide"
-            key={told.key}
-            onPointerEnter={(e) => e.pointerType !== 'touch' && !quiet.current && setTrying(true)}
-            onPointerLeave={() => {
-              quiet.current = false;
-              setTrying(false);
-            }}
-          >
-            <div className="hm-eyebrow">
-              {t('home.decision')}
-              <span className="hm-faces" aria-hidden="true">
-                <img src={told.from.portrait} alt="" width={190} height={252} style={{ '--c': told.from.hex } as React.CSSProperties} />
-                <svg viewBox="0 0 44 20">
-                  <path d="M2 10q10 -10 20 0t20 0M34 4l8 6-8 6" />
-                </svg>
-                <img src={told.to.portrait} alt="" width={190} height={252} style={{ '--c': told.to.hex } as React.CSSProperties} />
-              </span>
-            </div>
-            <h3>{told.title}</h3>
-            {told.why && <p className="hm-why-line">{told.why}</p>}
-            <ul className="hm-change">
-              {told.lines.map((l) => (
-                <li key={l.who}>
-                  {l.who} <s>{l.was}</s> <b>{l.will}</b>
-                </li>
-              ))}
-            </ul>
-            {!canMove && <p>{t('home.onlySteer', { name: told.from.first })}</p>}
-            <div className="hm-act">
-              {canMove && (
-                <Button className="hm-yes" data-tour="yes" busy={busy === 'move'} onClick={() => void yes()}>
-                  {move!.kind === 'move' ? t('home.yesMove') : t('home.yesShare')}
+          {orphans > 0 && givable > 0 ? (
+            <article className="hm-decide hm-card" data-tour="decide">
+              <p className="hm-eyebrow">{t('home.decision')}</p>
+              <h3>{givable === 1 ? t('home.findOne') : t('home.findMany', { n: givable })}</h3>
+              <p>{t('home.findLine')}</p>
+              <div className="hm-act">
+                <Button busy={busy === 'find'} onClick={() => void find()}>
+                  {t('home.findYes')}
                 </Button>
-              )}
-              <button
-                type="button"
-                className="hm-no"
-                disabled={busy === 'move'}
-                onClick={() => {
-                  setTrying(false);
-                  setLater(told.key);
-                }}
-              >
-                {t('home.notNow')}
-              </button>
-              <button type="button" className="hm-why" onClick={() => go('guard')}>
-                {t('home.why')}
-              </button>
-            </div>
-          </article>
-        ) : (
-          <Calm waiting={waiting ? told.title : null} onAgain={() => setLater(null)} room={room} />
-        )}
-        <SkillsNote />
+              </div>
+            </article>
+          ) : orphans > 0 ? (
+            <article className="hm-decide hm-card" data-tour="decide">
+              <p className="hm-eyebrow">{t('home.decision')}</p>
+              <h3>{t('home.takeTitle')}</h3>
+              <p>{t('home.takeLine')}</p>
+              <div className="hm-act">
+                <Button onClick={() => go('board')}>{t('home.takeGo')}</Button>
+              </div>
+            </article>
+          ) : told && !waiting ? (
+            <article
+              className="hm-decide hm-card"
+              data-tour="decide"
+              key={told.key}
+              onPointerEnter={(e) => e.pointerType !== 'touch' && !quiet.current && setTrying(true)}
+              onPointerLeave={() => {
+                quiet.current = false;
+                setTrying(false);
+              }}
+            >
+              <div className="hm-eyebrow">
+                {t('home.decision')}
+                <span className="hm-faces" aria-hidden="true">
+                  <img src={told.from.portrait} alt="" width={190} height={252} style={{ '--c': told.from.hex } as React.CSSProperties} />
+                  <svg viewBox="0 0 44 20">
+                    <path d="M2 10q10 -10 20 0t20 0M34 4l8 6-8 6" />
+                  </svg>
+                  <img src={told.to.portrait} alt="" width={190} height={252} style={{ '--c': told.to.hex } as React.CSSProperties} />
+                </span>
+              </div>
+              <h3>{told.title}</h3>
+              {told.why && <p className="hm-why-line">{told.why}</p>}
+              <ul className="hm-change">
+                {told.lines.map((l) => (
+                  <li key={l.who}>
+                    {l.who} <s>{l.was}</s> <b>{l.will}</b>
+                  </li>
+                ))}
+              </ul>
+              {!canMove && <p>{t('home.onlySteer', { name: told.from.first })}</p>}
+              <div className="hm-act">
+                {canMove && (
+                  <Button data-tour="yes" busy={busy === 'move'} onClick={() => void yes()}>
+                    {move!.kind === 'move' ? t('home.yesMove') : t('home.yesShare')}
+                  </Button>
+                )}
+                <Button
+                  tone="secondary"
+                  disabled={busy === 'move'}
+                  onClick={() => {
+                    setTrying(false);
+                    setLater(told.key);
+                  }}
+                >
+                  {t('home.notNow')}
+                </Button>
+                <Button tone="ghost" onClick={() => go('guard')}>
+                  {t('home.why')}
+                </Button>
+              </div>
+            </article>
+          ) : (
+            <Calm waiting={waiting ? told.title : null} onAgain={() => setLater(null)} room={room} />
+          )}
+          <SkillsNote />
         </div>
 
         <section className="hm-next hm-card" data-tour="next">
@@ -354,40 +351,45 @@ function Calm({ waiting, onAgain, room }: { waiting: string | null; onAgain: () 
       </article>
     );
   return (
-    <article className="hm-decide hm-card hm-calm" data-calm="true" data-tour="decide">
-      <p className="hm-eyebrow">{t('home.calm')}</p>
-      <h3>{t('home.calmTitle')}</h3>
+    <article className="hm-calm hm-card" data-tour="decide">
+      <header className="hm-calm-head">
+        <span className="hm-calm-mark" aria-hidden="true">
+          <svg viewBox="0 0 20 20">
+            <path d="M5 10.5l3.2 3.2L15 6.5" />
+          </svg>
+        </span>
+        <div>
+          <p className="hm-eyebrow">{t('home.calm')}</p>
+          <h3>{t('home.calmTitle')}</h3>
+        </div>
+      </header>
       <ul className="hm-glance">
-        {mate && (
-          <li>
-            <button type="button" onClick={() => go('guard')}>
-              <small>{t('home.glanceRoom')}</small>
-              <span>
-                <i style={{ background: mate.hex }} aria-hidden="true" />
-                {mate.first}
-              </span>
-              <b>{Math.round(room.ratio * 100)}%</b>
-            </button>
-          </li>
-        )}
+        <li>
+          <button type="button" disabled={!mate} onClick={() => go('guard')}>
+            <small>{t('home.glanceRoom')}</small>
+            <b>{mate ? `${Math.round(room.ratio * 100)}%` : '–'}</b>
+            <span>
+              {mate && <i style={{ background: mate.hex }} aria-hidden="true" />}
+              {mate ? mate.first : t('home.glanceNone')}
+            </span>
+          </button>
+        </li>
         <li>
           <button type="button" disabled={!next} onClick={() => next && openTask(next.id)}>
             <small>{t('home.glanceNext')}</small>
+            <b>{(next && dayOf(lang, next)) || '–'}</b>
             <span dir="auto">{next ? next.title : t('home.glanceNone')}</span>
-            <b>{next ? dayOf(lang, next) : ''}</b>
           </button>
         </li>
         <li>
           <button type="button" onClick={() => go('proof')}>
             <small>{t('home.glanceCheck')}</small>
-            <span>{checks ? t('home.glanceChecks', { n: checks }) : t('home.glanceNone')}</span>
             <b data-tone={checks ? 'warn' : undefined}>{checks}</b>
+            <span>{checks ? t('home.glanceChecks', { n: checks }) : t('home.glanceNone')}</span>
           </button>
         </li>
       </ul>
-      <div className="hm-act">
-        <KalemAsk question={t('kalem.askNext')} />
-      </div>
+      <KalemAsk question={t('kalem.askNext')} />
     </article>
   );
 }

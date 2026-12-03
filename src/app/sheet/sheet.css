@@ -64,21 +64,38 @@
   color: var(--fg-3);
 }
 
-.sheet-close {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
+.sheet-kalem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--h-s);
   margin-inline-start: auto;
+  padding: 0 14px 0 8px;
   border-radius: 12px;
-  font-size: 24px;
-  line-height: 1;
+  font-size: 14px;
+  font-weight: 600;
   color: var(--fg-2);
+  box-shadow: inset 0 0 0 1.5px var(--rule-2);
+  transition:
+    background 0.18s,
+    color 0.18s;
 }
 
-.sheet-close:hover {
-  background: var(--surface-3);
+[dir='rtl'] .sheet-kalem {
+  padding: 0 8px 0 14px;
+}
+
+.sheet-kalem:hover {
+  background: var(--surface-2);
   color: var(--fg);
+}
+
+.sheet-kalem + .sheet-close {
+  margin-inline-start: 0;
+}
+
+.sheet-close {
+  margin-inline-start: auto;
 }
 
 .sheet-title {
@@ -329,8 +346,7 @@
   color: var(--info);
 }
 
-.size-wait i,
-.seen-reading i {
+.size-wait i {
   width: 9px;
   height: 9px;
   border-radius: 50%;
@@ -350,20 +366,102 @@
   overflow-wrap: anywhere;
 }
 
-/* The next step for whoever is looking */
+/* Where the task is: four steps, the one it is on, and the next thing to do */
 
 .sheet-next {
   display: grid;
-  gap: 12px;
-  justify-items: start;
-  padding: 16px;
+  gap: 16px;
+  padding: 18px;
   border-radius: var(--r-m);
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px var(--rule);
 }
 
-.sheet-next p {
+.flow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.flow li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+/* the line between two steps runs from the middle of one dot to the middle of the next */
+.flow li + li::before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  inset-inline: -50% 50%;
+  height: 2px;
+  background: var(--rule-2);
+}
+
+.flow li[data-state='done'] + li::before,
+.flow li[data-state='done'] + li[data-state='now']::before {
+  background: var(--good);
+}
+
+.flow i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font: 700 13px/1 var(--text);
+  font-style: normal;
+  color: var(--fg-3);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 2px var(--rule-2);
+}
+
+.flow li[data-state='done'] i {
+  color: var(--ink);
+  background: var(--good);
+  box-shadow: none;
+}
+
+.flow li[data-state='now'] i {
+  color: var(--ink);
+  background: var(--fg);
+  box-shadow: 0 0 0 4px rgb(244 236 224 / 14%);
+}
+
+.flow span {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--fg-3);
+}
+
+.flow li[data-state='now'] span {
+  color: var(--fg);
+}
+
+.flow li[data-state='done'] span {
+  color: var(--fg-2);
+}
+
+.sheet-next-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.sheet-next-line p {
+  flex: 1;
+  font-size: 15px;
   line-height: 1.5;
+}
+
+.sheet-next-line .btn {
+  flex: none;
 }
 
 .sheet-section {
@@ -377,95 +475,317 @@
   font-weight: 650;
 }
 
-.sheet-section .section-lead {
-  margin: 0;
-  font-size: 14.5px;
+/* The work: every piece of proof, Kalem's check of all of them, and the one thing to do with it */
+
+.work {
+  position: relative;
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--r-m);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  scroll-margin-top: 80px;
+  transition: box-shadow 0.2s;
 }
 
-/* Handing in: a drop zone, each upload with its own progress, a link, and the button */
+.work[data-over] {
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
 
-.drop {
-  border-radius: var(--r-m);
+.work-over {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: rgb(17 17 24 / 88%);
+  font-weight: 650;
+  color: var(--fg);
+  pointer-events: none;
+}
+
+.work-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.work-head h3 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.work-state {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: var(--r-s);
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--fg-2);
+  background: var(--surface-3);
+}
+
+.work-state[data-stage='handed'] {
+  color: var(--warn);
+  background: rgb(255 180 58 / 12%);
+}
+
+.work-state[data-stage='accepted'] {
+  color: var(--good);
+  background: rgb(60 200 180 / 12%);
+}
+
+/* with nothing added yet, the card is one place to drop or choose files: the icon beside the words */
+.work-drop {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 20px;
+  border-radius: 12px;
   border: 1.5px dashed var(--rule-2);
+  text-align: start;
+  color: var(--fg-2);
   transition:
     border-color 0.2s,
     background 0.2s;
 }
 
-.drop[data-over] {
-  border-color: var(--focus);
-  background: rgb(255 180 58 / 6%);
+.work-drop:hover {
+  border-color: rgb(244 236 224 / 34%);
+  background: var(--surface-3);
 }
 
-.drop-pick {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 20px 16px;
-  border-radius: inherit;
-  text-align: center;
-  color: var(--fg-2);
-}
-
-.drop-pick:hover {
-  background: var(--surface-2);
-}
-
-.drop-pick svg {
-  width: 28px;
-  height: 28px;
+.work-drop svg,
+.piece-icon svg {
   fill: none;
-  stroke: var(--fg);
-  stroke-width: 1.6;
+  stroke: currentColor;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.drop-pick b {
+.work-drop svg {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 12px;
+  color: var(--fg);
+  background: var(--surface-3);
+}
+
+.work-drop span {
+  display: grid;
+  gap: 4px;
+}
+
+.work-drop b {
+  font-size: 15.5px;
   color: var(--fg);
 }
 
-.drop-pick small {
-  font-size: 12.5px;
+.work-drop small {
+  font-size: 13px;
+  line-height: 1.45;
   color: var(--fg-3);
 }
 
-.uploads {
+.work-add {
   display: grid;
   gap: 8px;
 }
 
-.uploads li {
+.work-add-row,
+.work-pair {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.work-link {
+  display: flex;
+  gap: 8px;
+}
+
+.work-link input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--rule-2);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 15px;
+}
+
+.work-link input:focus {
+  outline: none;
+  border-color: var(--focus);
+}
+
+/* Pieces: one row each, on one list with the files still going up */
+
+.pieces {
+  display: grid;
+  border-block: 1px solid var(--rule);
+}
+
+.piece {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
   gap: 4px 12px;
-  padding: 10px 12px;
+  padding: 12px 0;
+}
+
+.piece + .piece {
+  border-top: 1px solid var(--rule);
+}
+
+.piece-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
   border-radius: 12px;
-  background: var(--surface-2);
-  font-size: 14px;
-}
-
-.uploads-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.uploads li small {
-  color: var(--fg-3);
-}
-
-.uploads-bar {
-  grid-column: 1 / -1;
-  height: 5px;
-  overflow: hidden;
-  border-radius: 5px;
+  color: var(--fg-2);
   background: var(--surface-3);
 }
 
-.uploads-bar i {
+.piece-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.piece-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.piece-main a,
+.piece-main b {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.piece-main a {
+  text-decoration: underline;
+  text-decoration-color: var(--rule-2);
+  text-underline-offset: 3px;
+}
+
+.piece-main a:hover {
+  text-decoration-color: var(--fg);
+}
+
+.piece-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.piece-meta small,
+.piece-main > small {
+  font-size: 13px;
+  color: var(--fg-3);
+}
+
+.piece[data-state='failed'] .piece-main small {
+  white-space: normal;
+  color: var(--bad);
+}
+
+.piece-reading {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--info);
+}
+
+.piece-reading i,
+.together-wait i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse 1.1s ease-in-out infinite;
+}
+
+.piece-seen,
+.piece-note,
+.piece-bar,
+.piece-act {
+  grid-column: 2 / -1;
+}
+
+.piece-seen {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.piece-seen summary {
+  cursor: pointer;
+  color: var(--fg-2);
+  list-style: none;
+}
+
+.piece-seen summary::-webkit-details-marker {
+  display: none;
+}
+
+.piece-seen summary::after {
+  content: ' ›';
+  color: var(--fg-3);
+}
+
+.piece-seen[open] summary {
+  margin-bottom: 8px;
+  color: var(--fg);
+}
+
+.piece-seen[open] summary::after {
+  content: '';
+}
+
+.piece-seen small {
+  display: block;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--fg-3);
+}
+
+.piece-note {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--fg-3);
+}
+
+.piece-note[data-tone='bad'] {
+  color: var(--bad);
+}
+
+.piece-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-3);
+}
+
+.piece-bar i {
   display: block;
   height: 100%;
   border-radius: inherit;
@@ -473,140 +793,8 @@
   transition: width 0.3s;
 }
 
-.uploads li[data-state='failed'] .field-problem {
-  grid-column: 1 / -1;
-}
-
-.link-form {
-  display: flex;
-  gap: 8px;
-}
-
-.link-form input {
-  flex: 1;
-  min-width: 0;
-  min-height: 40px;
-}
-
-.hand-go {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: 4px;
-}
-
-.check-act {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.check-back {
-  display: grid;
-  gap: 12px;
-}
-
-/* Proof, with what Kalem saw in it */
-
-.proofs {
-  display: grid;
-  gap: 10px;
-}
-
-.proof {
-  display: grid;
-  gap: 6px;
-  padding: 12px 14px;
-  border-radius: var(--r-m);
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--rule);
-}
-
-.proof-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  min-width: 0;
-}
-
-.proof-kind {
-  flex: none;
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--fg-3);
-}
-
-.proof-head a,
-.proof-head b {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.proof-head a {
-  text-decoration: underline;
-  text-decoration-color: var(--rule-2);
-  text-underline-offset: 3px;
-}
-
-.proof-head a:hover {
-  text-decoration-color: var(--fg);
-}
-
-.proof-x {
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  font-size: 18px;
-  color: var(--fg-3);
-}
-
-.proof-x:hover {
-  background: var(--surface-3);
-  color: var(--bad);
-}
-
-.proof-by {
-  font-size: 12.5px;
-  color: var(--fg-3);
-}
-
-.seen {
-  display: grid;
-  gap: 8px;
-  margin-top: 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--rule);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.seen-reading,
-.seen-unread {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--fg-3);
-}
-
-.seen-reading {
-  color: var(--info);
-}
-
-.seen-verdict {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.seen-verdict span {
-  color: var(--fg);
+.piece-bar i[data-waiting] {
+  background: var(--rule-2);
 }
 
 .seen-list {
@@ -636,9 +824,119 @@
   color: var(--bad);
 }
 
-.seen small {
-  font-size: 12.5px;
+/* Kalem's check of all of it */
+
+.together {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.together-wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--info);
+}
+
+.together-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.together-head span {
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.together-head [data-tone='good'] {
+  color: var(--good);
+}
+
+.together-head [data-tone='warn'] {
+  color: var(--warn);
+}
+
+.together-head [data-tone='bad'] {
+  color: var(--bad);
+}
+
+.together-meter {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--surface-3);
+}
+
+.together-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--good);
+}
+
+.together-meter i[data-tone='warn'] {
+  background: var(--warn);
+}
+
+.together-meter i[data-tone='bad'] {
+  background: var(--bad);
+}
+
+.together-lists {
+  display: grid;
+  gap: 12px;
+}
+
+.together-lists small {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--fg-3);
+}
+
+.together-ask {
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  color: var(--fg);
+}
+
+/* The one thing to do with it */
+
+.work-go {
+  display: grid;
+  gap: 10px;
+}
+
+.work-go > .btn {
+  width: 100%;
+}
+
+.work-go-why {
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--fg-3);
+}
+
+.work-go-why[data-tone='bad'] {
+  color: var(--bad);
+}
+
+.check-back {
+  display: grid;
+  gap: 12px;
 }
 
 /* How it counts */

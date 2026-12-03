@@ -69,6 +69,15 @@ export interface EvidenceSeen {
   how: 'image' | 'file' | 'text' | 'link' | 'none';
 }
 
+export interface ProofTogether {
+  /** 0..1, how much of the task the pieces show between them. */
+  complete: number;
+  summary: string;
+  covered: string[];
+  missing: string[];
+  ask?: string;
+}
+
 export interface Assignment {
   member: string;
   /** Fraction of the task owned by this member (all shares sum to 1). */
@@ -126,6 +135,8 @@ export interface Task {
   /** 0..1 progress for work in flight. */
   progress?: number;
   evidence: Evidence[];
+  /** Kalem's check of all the proof read as one hand-in, while it still matches the proof (real projects only). */
+  together?: ProofTogether;
   execution: Execution;
   /** In-flight work FairGuard may split but never move. */
   locked?: boolean;

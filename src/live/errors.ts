@@ -38,6 +38,7 @@ const KEYS: Record<string, string> = {
   slow_down: 'error.slowDown',
   offline: 'error.offline',
   user_unauthorized: 'error.signIn',
+  general_unauthorized_scope: 'error.signIn',
   sign_in: 'error.signIn',
   team_invalid_secret: 'error.inviteUsed',
   team_invite_mismatch: 'error.inviteMismatch',
