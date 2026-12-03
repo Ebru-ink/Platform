@@ -295,6 +295,20 @@
   box-shadow: inset 5px 0 0 var(--verm);
 }
 
+/* The stripe stays on the side a line starts from */
+.hm-decide:dir(rtl) {
+  box-shadow: inset -5px 0 0 var(--saff);
+}
+
+.hm-decide[data-calm='true']:dir(rtl),
+.hm-note:dir(rtl) {
+  box-shadow: inset -5px 0 0 var(--teal);
+}
+
+.hm-note[data-tone='gap']:dir(rtl) {
+  box-shadow: inset -5px 0 0 var(--verm);
+}
+
 .hm-note .hm-eyebrow {
   min-height: 0;
 }
