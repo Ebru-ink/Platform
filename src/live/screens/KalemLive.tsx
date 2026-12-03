@@ -1,25 +1,51 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { makeCriterion } from '../../engine/rubric.ts';
 import { formatDay, type Key } from '../../i18n/index.ts';
-import { useApp, useT, type TaskEdit } from '../../app/store.ts';
+import { useApp, useT } from '../../app/store.ts';
 import { openAt } from '../../app/board/Board.tsx';
 import { Button } from '../../app/ui.tsx';
+import type { LiveBoard } from '../board.ts';
 import { ApiError } from '../errors.ts';
 import { EARLIER, namesFromSteps, runs, splitCitations, type Chat, type KalemAction, type RefInfo, type Run, type Step } from '../kalem.ts';
-import { board, kalem, type CapturedTask } from '../services.ts';
+import { board, kalem, type BatchInput, type CapturedTask } from '../services.ts';
 import './kalem-live.css';
 
 type Tab = 'ask' | 'today' | 'meeting' | 'log';
 
+type AIState = 'checking' | 'on' | 'off' | 'unset';
+
+/** Whether Kalem can answer this person at all: their own provider, or ebru's models switched on for them. */
+function useAI(open: boolean): AIState {
+  const [state, setState] = useState<AIState>('checking');
+  useEffect(() => {
+    if (!open) return;
+    let gone = false;
+    //kept in memory by the service, so opening the panel again costs nothing
+    kalem
+      .myAI()
+      .then((ai) => !gone && setState(ai.own ? 'on' : !ai.ready ? 'unset' : ai.hosted ? 'on' : 'off'))
+      .catch(() => {
+        //an answer the app could not read: Kalem says what is wrong when the person asks
+        if (!gone) setState('on');
+      });
+    return () => {
+      gone = true;
+    };
+  }, [open]);
+  return state;
+}
+
 /**
- * Kalem in a real project. Every answer is a run the person watches: the steps Kalem takes (what it opened, searched,
- * checked), then the answer, each fact linked to the task, person or proof it came from, then the changes it prepared,
- * which the person confirms with one press. Conversations are separate: a new chat starts fresh.
+ * Kalem in a real project, docked beside the board. Every answer is a run the person watches: the steps Kalem takes
+ * (what it opened, searched, checked), then the answer, each fact linked to the task, person or proof it came from,
+ * then the changes it prepared, which the person confirms with one press. Conversations are separate: a new chat
+ * starts fresh. Pages ask it questions too ("Ask Kalem"), and the answer lands here.
  */
 export function KalemLive() {
   const { kalem: open, setKalem, live, kalemTab } = useApp();
   const t = useT();
   const [tab, setTab] = useState<Tab>('ask');
+  const ai = useAI(open && Boolean(live?.kalemOn));
   useEffect(() => {
     if (kalemTab) {
       setTab(kalemTab);
@@ -34,18 +60,22 @@ export function KalemLive() {
     ['log', 'kalem.log'],
   ];
   return (
-    <aside className="kl" data-on={open} aria-hidden={!open} aria-label={t('kalem.title')}>
+    <aside className="kl" data-on={open} aria-hidden={!open} aria-label={t('kalem.title')} inert={!open || undefined}>
       <header className="kl-head">
         <span className="kl-eye" aria-hidden="true">
           <i />
         </span>
         <h2>{t('kalem.title')}</h2>
         <button type="button" className="kl-close" aria-label={t('ui.close')} onClick={() => setKalem(false)}>
-          ×
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="m5 5 10 10M15 5 5 15" />
+          </svg>
         </button>
       </header>
       {!live.kalemOn ? (
-        <p className="kl-off">{t('kalem.off')}</p>
+        <Off title={t('kalem.offTitle')} line={t('kalem.off')} />
+      ) : ai === 'off' || ai === 'unset' ? (
+        <Off title={t('kalem.aiOffTitle')} line={t(ai === 'off' ? 'kalem.aiOffLine' : 'kalem.aiUnsetLine')} act={t('kalem.toSettings')} href="#/settings" />
       ) : (
         <>
           <nav className="kl-tabs" role="tablist">
@@ -65,6 +95,22 @@ export function KalemLive() {
   );
 }
 
+/** Kalem cannot answer here yet: why, said before anyone types, and the way to change it. */
+function Off({ title, line, act, href }: { title: string; line: string; act?: string; href?: string }) {
+  return (
+    <div className="kl-off">
+      <span className="kl-off-mark" aria-hidden="true" />
+      <h3>{title}</h3>
+      <p>{line}</p>
+      {act && href && (
+        <a className="btn btn-primary btn-s" href={href}>
+          <span className="btn-label">{act}</span>
+        </a>
+      )}
+    </div>
+  );
+}
+
 function failText(t: ReturnType<typeof useT>, code: string, fallback: string) {
   const key = `kalem.fail.${code}` as Key;
   const text = t(key);
@@ -73,6 +119,7 @@ function failText(t: ReturnType<typeof useT>, code: string, fallback: string) {
 
 function Ask({ project, userId }: { project: string; userId: string }) {
   const { lang } = useApp();
+  const asked = useApp((s) => s.kalemAsk);
   const t = useT();
   const [chats, setChats] = useState<Chat[] | null>(null);
   const [chat, setChat] = useState<string | null>(null);
@@ -85,6 +132,7 @@ function Ask({ project, userId }: { project: string; userId: string }) {
   const stops = useRef<(() => void)[]>([]);
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const chatBar = useRef<HTMLDivElement>(null);
 
   const loadChats = useCallback(() => {
     runs
@@ -99,6 +147,19 @@ function Ask({ project, userId }: { project: string; userId: string }) {
       stops.current.forEach((s) => s());
     };
   }, [loadChats]);
+
+  //the list of chats closes on a press outside it or on Escape
+  useEffect(() => {
+    if (!showChats) return;
+    const away = (e: PointerEvent) => !chatBar.current?.contains(e.target as Node) && setShowChats(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setShowChats(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [showChats]);
 
   const openChat = async (id: string | null) => {
     setShowChats(false);
@@ -122,14 +183,19 @@ function Ask({ project, userId }: { project: string; userId: string }) {
     end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [list]);
 
-  const ask = async (question: string) => {
+  const ask = async (question: string, fresh = false) => {
     const q = question.trim();
     if (!q || busy) return;
     setBusy(true);
     setProblem('');
     setText('');
+    const where = fresh ? null : chat;
+    if (fresh) {
+      setChat(null);
+      setList([]);
+    }
     try {
-      const started = await runs.ask(project, q, lang, chat, (run) => {
+      const started = await runs.ask(project, q, lang, where, (run) => {
         setList((all) => {
           const i = all.findIndex((r) => r.answerId === run.answerId);
           if (i < 0) return [...all, run];
@@ -140,7 +206,7 @@ function Ask({ project, userId }: { project: string; userId: string }) {
         if (run.status !== 'working') setBusy(false);
       });
       stops.current.push(started.stop);
-      if (!chat) {
+      if (!where) {
         setChat(started.chat);
         loadChats();
       }
@@ -152,30 +218,46 @@ function Ask({ project, userId }: { project: string; userId: string }) {
     }
   };
 
+  // A page asked a question for the person: it starts its own chat, once.
+  const handled = useRef(0);
+  useEffect(() => {
+    if (!asked || asked.at === handled.current || busy) return;
+    handled.current = asked.at;
+    useApp.setState({ kalemAsk: null });
+    void ask(asked.text, true);
+    // ask is a fresh closure each render; the question is what matters here
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, busy]);
+
   const current = chats?.find((c) => c.id === chat);
   return (
     <section className="kl-ask">
-      <div className="kl-chatbar">
-        <button type="button" className="kl-chats-toggle" aria-expanded={showChats} onClick={() => setShowChats(!showChats)} disabled={!chats?.length}>
+      <div className="kl-chatbar" ref={chatBar}>
+        <button type="button" className="kl-chats-toggle" aria-expanded={showChats} aria-haspopup="listbox" onClick={() => setShowChats(!showChats)} disabled={!chats?.length}>
           <span dir="auto">{current ? current.title : t('kalem.newChat')}</span>
           <small>{t('kalem.chats', { n: chats?.length ?? 0 })}</small>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="m6 8 4 4 4-4" />
+          </svg>
         </button>
-        <Button small tone="secondary" onClick={() => void openChat(null)} disabled={busy || (!chat && list.length === 0)}>
-          {t('kalem.newChatGo')}
-        </Button>
+        <button type="button" className="kl-new" onClick={() => void openChat(null)} disabled={busy || (!chat && list.length === 0)} aria-label={t('kalem.newChatGo')} title={t('kalem.newChatGo')}>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 4.5v11M4.5 10h11" />
+          </svg>
+        </button>
+        {showChats && chats && (
+          <ul className="kl-chats" role="listbox" aria-label={t('kalem.chatsTitle')}>
+            {chats.map((c) => (
+              <li key={c.id}>
+                <button type="button" role="option" aria-selected={c.id === chat} onClick={() => void openChat(c.id)}>
+                  <span dir="auto">{c.id === EARLIER ? t('kalem.earlier') : c.title}</span>
+                  <small>{formatDay(lang, c.at.slice(0, 10))}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      {showChats && chats && (
-        <ul className="kl-chats" role="listbox" aria-label={t('kalem.chatsTitle')}>
-          {chats.map((c) => (
-            <li key={c.id}>
-              <button type="button" role="option" aria-selected={c.id === chat} onClick={() => void openChat(c.id)}>
-                <span dir="auto">{c.id === EARLIER ? t('kalem.earlier') : c.title}</span>
-                <small>{formatDay(lang, c.at.slice(0, 10))}</small>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       <div className="kl-thread" aria-live="polite" aria-busy={loading}>
         {loading && <div className="progress" role="progressbar" aria-label={t('live.loading')} />}
         {!loading && list.length === 0 && (
@@ -233,8 +315,10 @@ function Ask({ project, userId }: { project: string; userId: string }) {
             }
           }}
         />
-        <button type="submit" disabled={busy || !text.trim()} aria-busy={busy}>
-          {busy ? <span className="kl-spin" aria-hidden="true" /> : t('kalem.send')}
+        <button type="submit" disabled={busy || !text.trim()} aria-busy={busy || undefined} aria-label={t('kalem.send')}>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 15.5v-11M5 9l5-4.5L15 9" />
+          </svg>
         </button>
       </form>
       <p className="kl-note">{t('kalem.privateThread')}</p>
@@ -269,7 +353,7 @@ function RunView({ run }: { run: Run }) {
               <StepView key={s.n} step={s} refs={run.refs} />
             ))}
             {working && run.text === '' && (
-              <li className="kl-step" data-state="running">
+              <li className="kl-step kl-thinking" data-state="running">
                 <i aria-hidden="true" />
                 <span>{t('kalem.looking')}</span>
               </li>
@@ -325,121 +409,180 @@ function describe(t: ReturnType<typeof useT>, lang: 'en' | 'ar', a: KalemAction)
   }
 }
 
-/** Carries out a prepared change through the board's own functions, with the person's rights; the task it touched. */
-async function carryOut(a: KalemAction): Promise<string | undefined> {
+/**
+ * Carries out prepared changes in one request to the board function, with the person's own rights: new tasks, edits
+ * and decisions together (rubric criteria go to the rubric beside it). Answers, for each change, the task it touched.
+ */
+async function carryOut(actions: KalemAction[]): Promise<Record<string, string | undefined>> {
   const s = useApp.getState();
-  switch (a.kind) {
-    case 'create_task':
-      return s.addTask(a.title ?? '', a.owner ?? null, a.points ?? 0, a.due, a.notes);
-    case 'edit_task': {
-      const id = a.task!;
-      const edit: TaskEdit = {};
-      if (a.title) edit.title = a.title;
-      if (a.notes) edit.notes = a.notes;
-      if (a.due) edit.due = a.due;
-      if (Object.keys(edit).length) await s.editTask(id, edit);
-      if (a.owner) await s.give(id, a.owner);
-      if (a.points) s.setPoints(id, a.points);
-      return id;
+  const live = s.live!;
+  const input: Omit<BatchInput, 'project'> = { create: [], edit: [], decisions: [] };
+  const edits = new Map<string, NonNullable<BatchInput['edit']>[number]>();
+  const criteria: KalemAction['criteria'] = [];
+  for (const a of actions) {
+    switch (a.kind) {
+      case 'create_task':
+        input.create!.push({ title: a.title ?? '', due: a.due ?? live.deadline, owners: a.owner ? [{ member: a.owner }] : [], notes: a.notes || undefined, ...(a.points ? { points: a.points, pointsBy: 'kalem' as const } : {}) });
+        break;
+      case 'edit_task':
+      case 'start_task': {
+        const e = edits.get(a.task!) ?? { task: a.task! };
+        if (a.kind === 'start_task') e.status = 'doing';
+        if (a.title) e.title = a.title;
+        if (a.notes) e.notes = a.notes;
+        if (a.due) e.due = a.due;
+        if (a.owner) e.owners = [{ member: a.owner, share: 1 }];
+        if (a.points) Object.assign(e, { points: a.points, pointsBy: 'kalem' as const });
+        edits.set(a.task!, e);
+        break;
+      }
+      case 'add_criteria':
+        criteria.push(...(a.criteria ?? []));
+        break;
+      case 'record_decision':
+        input.decisions!.push({ body: a.text ?? '' });
+        break;
     }
-    case 'start_task':
-      await s.start(a.task!);
-      return a.task;
-    case 'add_criteria': {
-      const now = s.rubric;
-      const added = (a.criteria ?? []).map((c, i) => makeCriterion(c.name, c.marks, c.asks ?? '', now.criteria.length + i));
-      await s.setRubric(now.criteria.length ? now.name : 'Rubric', [...now.criteria, ...added]);
-      return undefined;
-    }
-    case 'record_decision':
-      await s.addDecision(a.text ?? '');
-      return undefined;
   }
+  input.edit = [...edits.values()];
+  const writes = input.create!.length + input.edit.length + input.decisions!.length;
+  const [tasks] = await Promise.all([
+    writes ? (s.backend as LiveBoard).applyBatch(input) : Promise.resolve([]),
+    criteria.length
+      ? s.setRubric(s.rubric.criteria.length ? s.rubric.name : 'Rubric', [...s.rubric.criteria, ...criteria.map((c, i) => makeCriterion(c.name, c.marks, c.asks ?? '', s.rubric.criteria.length + i))])
+      : Promise.resolve(),
+  ]);
+  const made = tasks.filter((x) => !edits.has(x.$id));
+  const out: Record<string, string | undefined> = {};
+  for (const a of actions) {
+    if (a.kind === 'edit_task' || a.kind === 'start_task') out[a.id] = a.task;
+    else if (a.kind === 'create_task') {
+      const i = made.findIndex((x) => x.title === (a.title ?? '').trim());
+      out[a.id] = i >= 0 ? made.splice(i, 1)[0].$id : undefined;
+    }
+  }
+  return out;
 }
 
-/** The changes Kalem prepared: each confirmed (or skipped) with one press, or all at once. */
+const KIND_ICON: Record<KalemAction['kind'], string> = {
+  create_task: 'M10 5v10M5 10h10',
+  edit_task: 'M5 15h3l7-7-3-3-7 7v3Z',
+  start_task: 'M7 5.5v9l7-4.5-7-4.5Z',
+  add_criteria: 'M6 6h8M6 10h8M6 14h5',
+  record_decision: 'M5 10.5 8.5 14 15 6.5',
+};
+
+/** The changes Kalem prepared: each confirmed (or skipped) with one press, or all of them in one request. */
 function Actions({ run }: { run: Run }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const [state, setState] = useState<Record<string, 'busy' | 'done' | 'skipped'>>(() => Object.fromEntries(run.actions.filter((a) => a.state).map((a) => [a.id, a.state!])));
-  const [problems, setProblems] = useState<Record<string, string>>({});
-  const [opened, setOpened] = useState<Record<string, string>>({});
+  const [problem, setProblem] = useState('');
+  const [opened, setOpened] = useState<Record<string, string | undefined>>({});
+  const [batching, setBatching] = useState(false);
   const open = run.actions.filter((a) => !state[a.id]);
+  const working = Object.values(state).includes('busy');
 
-  const act = async (a: KalemAction, yes: boolean) => {
-    setState((s) => ({ ...s, [a.id]: 'busy' }));
-    setProblems((p) => ({ ...p, [a.id]: '' }));
+  const settle = (list: KalemAction[], to: 'done' | 'skipped' | null) =>
+    setState((s) => {
+      const next = { ...s };
+      for (const a of list) {
+        if (to) next[a.id] = to;
+        else delete next[a.id];
+      }
+      return next;
+    });
+
+  const run_ = async (list: KalemAction[], yes: boolean) => {
+    if (!list.length || working) return;
+    setState((s) => ({ ...s, ...Object.fromEntries(list.map((a) => [a.id, 'busy' as const])) }));
+    setBatching(list.length > 1);
+    setProblem('');
     try {
       if (yes) {
-        const task = await carryOut(a);
-        if (task) setOpened((o) => ({ ...o, [a.id]: task }));
+        const tasks = await carryOut(list);
+        setOpened((o) => ({ ...o, ...tasks }));
       }
-      setState((s) => ({ ...s, [a.id]: yes ? 'done' : 'skipped' }));
-      void runs.mark(run.answerId, a.id, yes ? 'done' : 'skipped').catch(() => undefined);
+      settle(list, yes ? 'done' : 'skipped');
+      void runs.mark(run.answerId, list.length === 1 ? list[0].id : list.map((a) => a.id), yes ? 'done' : 'skipped').catch(() => undefined);
     } catch (e) {
       const b = useApp.getState().backend;
-      setProblems((p) => ({ ...p, [a.id]: b ? b.explain(e) : ApiError.from(e).message }));
-      setState((s) => {
-        const next = { ...s };
-        delete next[a.id];
-        return next;
-      });
+      setProblem(b ? b.explain(e) : ApiError.from(e).message);
+      settle(list, null);
     }
-  };
-  const all = async () => {
-    for (const a of open) await act(a, true);
+    setBatching(false);
   };
 
   return (
-    <div className="kl-actions">
-      <p className="kl-actions-head">
-        <span>{t('action.title')}</span>
-        {open.length > 1 && (
-          <Button small onClick={() => void all()}>
-            {t('action.all', { n: open.length })}
-          </Button>
+    <section className="kl-actions" aria-label={t('action.title')}>
+      <header className="kl-actions-head">
+        <div>
+          <b>{t('action.title')}</b>
+          <small>{t('action.lead')}</small>
+        </div>
+        {(open.length > 1 || batching) && (
+          <span className="kl-actions-all">
+            <Button small tone="ghost" disabled={working} onClick={() => void run_(open, false)}>
+              {t('action.skipAll')}
+            </Button>
+            <Button small busy={batching} disabled={working && !batching} onClick={() => void run_(open, true)}>
+              {t('action.all', { n: batching ? run.actions.filter((a) => state[a.id] === 'busy').length : open.length })}
+            </Button>
+          </span>
         )}
-      </p>
-      {run.actions.map((a) => {
-        const s = state[a.id];
-        const d = describe(t, lang, a);
-        return (
-          <div key={a.id} className="kl-action" data-state={s ?? 'open'}>
-            <div className="kl-action-words" dir="auto">
-              <b>{d.what}</b>
-              {d.detail && <small>{d.detail}</small>}
-              {a.why && <q>{a.why}</q>}
-            </div>
-            {s === 'done' ? (
-              <span className="kl-action-done">
-                {t('action.done')}
-                {opened[a.id] && (
-                  <button type="button" className="text-btn" onClick={() => openAt(opened[a.id])}>
-                    {t('action.open')}
-                  </button>
+      </header>
+      <ul>
+        {run.actions.map((a) => {
+          const s = state[a.id];
+          const d = describe(t, lang, a);
+          return (
+            <li key={a.id} className="kl-action" data-state={s ?? 'open'}>
+              <span className="kl-action-icon" data-kind={a.kind} aria-hidden="true">
+                <svg viewBox="0 0 20 20">
+                  <path d={KIND_ICON[a.kind]} />
+                </svg>
+              </span>
+              <div className="kl-action-words" dir="auto">
+                <b>{d.what}</b>
+                {d.detail && <small>{d.detail}</small>}
+                {a.why && <q>{a.why}</q>}
+              </div>
+              <div className="kl-action-end">
+                {s === 'done' ? (
+                  <span className="kl-action-done">
+                    <svg viewBox="0 0 20 20" aria-hidden="true">
+                      <path d="M5 10.5 8.5 14 15 6.5" />
+                    </svg>
+                    {t('action.done')}
+                    {opened[a.id] && (
+                      <button type="button" className="text-btn" onClick={() => openAt(opened[a.id]!)}>
+                        {t('action.open')}
+                      </button>
+                    )}
+                  </span>
+                ) : s === 'skipped' ? (
+                  <em>{t('action.skipped')}</em>
+                ) : (
+                  <>
+                    <Button small tone="ghost" disabled={working} onClick={() => void run_([a], false)}>
+                      {t('action.skip')}
+                    </Button>
+                    <Button small tone="secondary" busy={s === 'busy' && !batching} disabled={working && s !== 'busy'} onClick={() => void run_([a], true)}>
+                      {t('action.do')}
+                    </Button>
+                  </>
                 )}
-              </span>
-            ) : s === 'skipped' ? (
-              <em>{t('action.skipped')}</em>
-            ) : (
-              <span className="kl-action-act">
-                <Button small tone="ghost" disabled={s === 'busy'} onClick={() => void act(a, false)}>
-                  {t('action.skip')}
-                </Button>
-                <Button small busy={s === 'busy'} onClick={() => void act(a, true)}>
-                  {t('action.do')}
-                </Button>
-              </span>
-            )}
-            {problems[a.id] && (
-              <p className="inline-note" data-tone="bad" role="alert">
-                {problems[a.id]}
-              </p>
-            )}
-          </div>
-        );
-      })}
-    </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {problem && (
+        <p className="inline-note" data-tone="bad" role="alert">
+          {problem}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -494,7 +637,7 @@ function StepView({ step, refs }: { step: Step; refs: Record<string, RefInfo> })
 
 /** A source: the task, person, proof, decision or criterion a fact came from. It opens where it lives on the board. */
 function Chip({ refName, info, fallback }: { refName: string; info?: RefInfo; fallback?: string }) {
-  const { openTask, setMember, go, setKalem } = useApp();
+  const { openTask, setMember, go } = useApp();
   const title = info?.title ?? fallback ?? refName;
   const kind = info?.kind ?? kindOf(refName);
   const openIt = () => {
@@ -511,11 +654,9 @@ function Chip({ refName, info, fallback }: { refName: string; info?: RefInfo; fa
       case 'person':
         setMember(info.id);
         go('report');
-        setKalem(false);
         break;
       case 'criterion':
         go('rubric');
-        setKalem(false);
         break;
       case 'decision':
         go('home');
@@ -544,8 +685,10 @@ function Moves({ ids, refs }: { ids: string[]; refs: Record<string, RefInfo> }) 
     setDone((d) => ({ ...d, [id]: 'busy' }));
     setProblem('');
     try {
-      if (apply) await board.applyMove(id);
-      else await board.dismissMove(id);
+      const live = useApp.getState().backend as LiveBoard | null;
+      //through the live board, so the task shows its new owner at once
+      if (apply) await (live ? live.applyMove(id) : board.applyMove(id));
+      else await (live ? live.dismissMove(id) : board.dismissMove(id));
       setDone((d) => ({ ...d, [id]: apply ? 'applied' : 'dismissed' }));
     } catch (e) {
       setDone((d) => {
@@ -557,35 +700,51 @@ function Moves({ ids, refs }: { ids: string[]; refs: Record<string, RefInfo> }) 
     }
   };
   return (
-    <div className="kl-moves">
-      <p>{t('kalem.proposes')}</p>
-      {ids.map((id) => {
-        const ref = moveRefs.find(([, r]) => r.id === id);
-        const state = done[id];
-        return (
-          <div key={id} className="kl-move" data-state={state ?? 'open'}>
-            <span>{ref ? ref[1].title : id}</span>
-            {state === 'applied' || state === 'dismissed' ? (
-              <em>{t(state === 'applied' ? 'live.moveApplied' : 'live.moveDismissed')}</em>
-            ) : (
-              <span className="kl-move-act">
-                <Button small tone="ghost" disabled={state === 'busy'} onClick={() => void act(id, false)}>
-                  {t('kalem.dismiss')}
-                </Button>
-                <Button small busy={state === 'busy'} onClick={() => void act(id, true)}>
-                  {t('kalem.apply')}
-                </Button>
+    <section className="kl-actions kl-moves" aria-label={t('kalem.proposes')}>
+      <header className="kl-actions-head">
+        <div>
+          <b>{t('kalem.proposes')}</b>
+          <small>{t('kalem.proposesLead')}</small>
+        </div>
+      </header>
+      <ul>
+        {ids.map((id) => {
+          const ref = moveRefs.find(([, r]) => r.id === id);
+          const state = done[id];
+          return (
+            <li key={id} className="kl-action" data-state={state === 'applied' ? 'done' : state === 'dismissed' ? 'skipped' : 'open'}>
+              <span className="kl-action-icon" data-kind="move" aria-hidden="true">
+                <svg viewBox="0 0 20 20">
+                  <path d="M4 10h12M12 6l4 4-4 4" />
+                </svg>
               </span>
-            )}
-          </div>
-        );
-      })}
+              <div className="kl-action-words" dir="auto">
+                <b>{ref ? ref[1].title : id}</b>
+              </div>
+              <div className="kl-action-end">
+                {state === 'applied' || state === 'dismissed' ? (
+                  <em>{t(state === 'applied' ? 'live.moveApplied' : 'live.moveDismissed')}</em>
+                ) : (
+                  <>
+                    <Button small tone="ghost" disabled={state === 'busy'} onClick={() => void act(id, false)}>
+                      {t('kalem.dismiss')}
+                    </Button>
+                    <Button small tone="secondary" busy={state === 'busy'} onClick={() => void act(id, true)}>
+                      {t('kalem.apply')}
+                    </Button>
+                  </>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
       {problem && (
         <p className="inline-note" data-tone="bad" role="alert">
           {problem}
         </p>
       )}
-    </div>
+    </section>
   );
 }
 

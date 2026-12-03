@@ -243,12 +243,12 @@ export function App({ page }: { page?: ReactNode }) {
   }, [open, kalem, go, openTask, setKalem, chrome]);
 
   return (
-    <div className="app" data-view={where} data-touring={touring} data-live={live ? true : undefined} data-sheet={open ? true : undefined}>
+    <div className="app" data-view={where} data-touring={touring} data-live={live ? true : undefined} data-sheet={open ? true : undefined} data-kalem={kalem && live ? true : undefined}>
       <Rail />
       <div className="stage" ref={stage} key={where} data-view={where} style={{ '--accent': page ? HEX.bone : ROOM_INK[view] } as React.CSSProperties}>
         <Header />
         <main className="room" id="main">
-          {page ?? <Current />}
+          {page ? <div className="scroll">{page}</div> : <Current />}
         </main>
       </div>
       <TaskSheet />

@@ -105,6 +105,8 @@ interface State {
   kalem: boolean;
   /** The tab Kalem's panel opens on, when something asked for one (the empty board's "paste your notes"). */
   kalemTab: 'ask' | 'today' | 'meeting' | 'log' | null;
+  /** A question a page asked Kalem for the person ("Ask Kalem" on a page); the panel sends it once. */
+  kalemAsk: { text: string; at: number } | null;
   /** The board opens with its new-task composer ready (from the first steps). */
   composing: boolean;
   /** Person the proof and report views talk about. */
@@ -128,6 +130,8 @@ interface Actions {
   go: (view: View) => void;
   openTask: (id: string | null) => void;
   setKalem: (on: boolean) => void;
+  /** Opens Kalem on its questions and asks this one. */
+  askKalem: (question: string) => void;
   setMember: (id: string) => void;
   setSaving: (id: string, on: boolean) => void;
   start: (id: string) => Promise<void>;
@@ -186,6 +190,7 @@ const demo = (): Omit<State, 'lang'> => ({
   openPart: null,
   kalem: false,
   kalemTab: null,
+  kalemAsk: null,
   composing: false,
   member: 'omar',
   rubric: SAMPLE_RUBRIC,
@@ -219,6 +224,7 @@ export const useApp = create<State & Actions>((set, get) => ({
   go: (view) => set({ view, open: null }),
   openTask: (open) => set({ open, openPart: null }),
   setKalem: (kalem) => set({ kalem }),
+  askKalem: (text) => set({ kalem: true, kalemTab: 'ask', kalemAsk: { text, at: Date.now() } }),
   setMember: (member) => set({ member }),
   setSaving: (id, on) => {
     const saving = { ...get().saving };

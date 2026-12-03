@@ -7,7 +7,7 @@ import { classify, useApp, type BoardBackend, type LiveInfo, type SkillLists, ty
 import { ApiError } from './errors.ts';
 import { report } from './monitor.ts';
 import { toCriteria, toPeople, toTasks, toTeam, type MemberRow, type TaskRow } from './model.ts';
-import { board, projects, type TaskInput } from './services.ts';
+import { board, projects, type BatchInput, type TaskInput } from './services.ts';
 import { apply, follow, loadRows, type Change, type Rows } from './workspace.ts';
 import { tables } from './client.ts';
 import { APPWRITE } from './config.ts';
@@ -329,9 +329,23 @@ export class LiveBoard implements BoardBackend {
 
   /** Kalem's move cards. */
   async applyMove(id: string): Promise<void> {
-    await board.applyMove(id);
-    this.rows = { ...this.rows, moves: this.rows.moves.filter((m) => m.$id !== id) };
+    const { task } = await board.applyMove(id);
+    this.rows = { ...this.rows, moves: this.rows.moves.filter((m) => m.$id !== id), tasks: [...this.rows.tasks.filter((t) => t.$id !== task.$id), task] };
     this.push();
+  }
+
+  /** Changes the person confirmed together, written by the server in one request; the board shows them at once. */
+  async applyBatch(input: Omit<BatchInput, 'project'>): Promise<TaskRow[]> {
+    const out = await board.batch({ project: this.project, ...input });
+    const ids = new Set(out.tasks.map((t) => t.$id));
+    const decided = new Set(out.decisions.map((d) => d.$id));
+    this.rows = {
+      ...this.rows,
+      tasks: [...this.rows.tasks.filter((t) => !ids.has(t.$id)), ...out.tasks],
+      decisions: [...this.rows.decisions.filter((d) => !decided.has(d.$id)), ...out.decisions],
+    };
+    this.push();
+    return out.tasks;
   }
 
   async dismissMove(id: string): Promise<void> {

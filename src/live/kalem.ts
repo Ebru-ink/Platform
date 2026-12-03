@@ -158,8 +158,9 @@ export class KalemRuns {
   }
 
   /** Keeps what the person did with a prepared change, so it is never offered twice. */
-  mark(answer: string, action: string, state: 'done' | 'skipped') {
-    return gateway.call<{ action: string; state: string }>(FUNCTIONS.kalem, 'POST', `/answers/${answer}/actions`, { action, state });
+  mark(answer: string, action: string | string[], state: 'done' | 'skipped') {
+    const body = Array.isArray(action) ? { actions: action, state } : { action, state };
+    return gateway.call<{ state: string }>(FUNCTIONS.kalem, 'POST', `/answers/${answer}/actions`, body);
   }
 
   /**
