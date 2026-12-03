@@ -1,7 +1,7 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { App } from '../../app/App.tsx';
 import { ChromeContext, type Chrome, type Page } from '../../app/chrome.ts';
-import { useApp, type BoardBackend, type LiveInfo } from '../../app/store.ts';
+import { useApp, VIEWS, type BoardBackend, type LiveInfo, type View } from '../../app/store.ts';
 import { demoPeople } from '../../app/people.ts';
 import { HEX } from '../../brand/palette.ts';
 import { tasks as sample, team as atlas } from '../../data/atlas.ts';
@@ -14,6 +14,7 @@ import { Feedback } from '../screens/Feedback.tsx';
 import { NewProject } from '../screens/NewProject.tsx';
 import { ProjectsView } from '../screens/Projects.tsx';
 import { Shell } from '../screens/Shell.tsx';
+import { SkillsPage } from '../screens/SkillsPage.tsx';
 
 /**
  * Development only (never in a production build): the signed-in screens drawn with made-up data, so their design can
@@ -33,6 +34,12 @@ const backend: BoardBackend = {
   start: later, putBack: later, claim: later, progress: nothing, deliver: async () => true, reopen: later, give: later, findOwners: async () => 0, editTask: later, removeTask: later,
   addFile: later, addLink: later, removeEvidence: later, review: later, setPoints: nothing, addTask: async () => '', approve: later, undoLast: nothing, setRubric: later,
   addDecision: later, explain: (e) => String(e), fileUrl: () => '#',
+  // Skills change the drawn board, so their design can be checked as they would look after the server said yes.
+  setTaskSkills: async (id, skills) => useApp.getState().syncLive({ tasks: useApp.getState().tasks.map((t) => (t.id === id ? { ...t, skills } : t)) }),
+  setMySkills: async (lists) => {
+    const s = useApp.getState();
+    s.syncLive({ team: { ...s.team, members: s.team.members.map((m) => (m.id === s.live?.me ? { ...m, ...lists } : m)) } });
+  },
 };
 
 const info = (team: Team, me: string): LiveInfo => ({
@@ -41,7 +48,7 @@ const info = (team: Team, me: string): LiveInfo => ({
 });
 
 /** A real-looking project: the sample team's tasks, or none, drawn as a signed-in member sees them. */
-function LiveCase({ tasks }: { tasks: Task[] }) {
+function LiveCase({ tasks, start = 'home' }: { tasks: Task[]; start?: Page }) {
   useEffect(() => {
     const team: Team = tasks.length ? { ...atlas, name: 'Atlas, the campus app' } : { id: 'dev', name: 'Campus food survey', project: 'dev', today: day(0), deadline: day(18), weekend: [5, 6], members: [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', skills: [], capacity: 2, color: HEX.blue, tint: HEX.bone }] };
     const people = tasks.length ? demoPeople : [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', ink: 'blue' as const, hex: HEX.blue, text: HEX.bone, portrait: '' }];
@@ -49,11 +56,23 @@ function LiveCase({ tasks }: { tasks: Task[] }) {
     return () => useApp.getState().openDemo();
   }, [tasks]);
   const view = useApp((s) => s.view);
-  const chrome: Chrome = useMemo(() => ({ page: view as Page, open: (p: Page) => (p === 'team' || p === 'settings' ? undefined : useApp.getState().go(p)), KalemPanel: KalemLive, Me: () => <Me user={user} onSignOut={nothing} /> }), [view]);
+  const [page, setPage] = useState<Page>(start);
+  const chrome: Chrome = useMemo(
+    () => ({
+      page: page === 'skills' ? page : (view as Page),
+      open: (p: Page) => {
+        setPage(p);
+        if ((VIEWS as Page[]).includes(p)) useApp.getState().go(p as View);
+      },
+      KalemPanel: KalemLive,
+      Me: () => <Me user={user} onSignOut={nothing} />,
+    }),
+    [view, page],
+  );
   const live = useApp((s) => s.live);
   return live ? (
     <ChromeContext.Provider value={chrome}>
-      <App />
+      <App page={page === 'skills' ? <SkillsPage /> : undefined} />
     </ChromeContext.Provider>
   ) : null;
 }
@@ -87,8 +106,10 @@ export default function Preview({ which }: { which: string }) {
     case 'empty-board':
       return <LiveCase tasks={NONE} />;
     case 'board':
-      return <LiveCase tasks={sample} />;
+      return <LiveCase key="board" tasks={sample} />;
+    case 'skills':
+      return <LiveCase key="skills" tasks={sample} start="skills" />;
     default:
-      return <p style={{ padding: 40 }}>Cases: projects, projects-empty, new, empty-board, board</p>;
+      return <p style={{ padding: 40 }}>Cases: projects, projects-empty, new, empty-board, board, skills</p>;
   }
 }

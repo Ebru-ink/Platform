@@ -3,7 +3,7 @@ import { planOwners } from '../engine/fairguard.ts';
 import type { Criterion } from '../engine/rubric.ts';
 import { translate, type Key, type Lang } from '../i18n/index.ts';
 import { rightsOf } from '../app/rights.ts';
-import { classify, useApp, type BoardBackend, type LiveInfo, type TaskEdit } from '../app/store.ts';
+import { classify, useApp, type BoardBackend, type LiveInfo, type SkillLists, type TaskEdit } from '../app/store.ts';
 import { ApiError } from './errors.ts';
 import { report } from './monitor.ts';
 import { toCriteria, toPeople, toTasks, toTeam, type MemberRow, type TaskRow } from './model.ts';
@@ -226,6 +226,17 @@ export class LiveBoard implements BoardBackend {
     if (edit.notes !== undefined) input.notes = edit.notes;
     if (edit.due !== undefined) input.due = edit.due;
     return this.send(id, this.update(id, input));
+  }
+
+  setTaskSkills(id: string, skills: string[]): Promise<void> {
+    return this.send(id, this.update(id, { skills }));
+  }
+
+  /** The person's skills; the board shows them once the server kept them (Realtime brings them to the others). */
+  async setMySkills(lists: SkillLists): Promise<void> {
+    const row = await projects.updateMe(this.project, lists);
+    this.rows = { ...this.rows, members: this.rows.members.map((m) => (m.$id === row.$id ? row : m)) };
+    this.push();
   }
 
   async removeTask(id: string): Promise<void> {

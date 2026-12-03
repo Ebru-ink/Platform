@@ -231,6 +231,18 @@
   line-height: 1.5;
 }
 
+/* The person's skills in their settings: a line, and the way to the skills page */
+
+.me-skills-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  line-height: 1.5;
+  color: var(--fg-2);
+}
+
 /* People */
 
 .people,

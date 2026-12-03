@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { applySuggestion, type Suggestion } from '../../engine/fairguard.ts';
+import { applySuggestion, skillsToLearn, type Suggestion } from '../../engine/fairguard.ts';
+import { coverage } from '../../engine/skills.ts';
 import type { Task, Team } from '../../engine/types.ts';
-import { formatWeekday } from '../../i18n/index.ts';
+import { formatList, formatWeekday, type Lang } from '../../i18n/index.ts';
 import { plop, settle } from '../../site/ui/sound.ts';
+import { useChrome } from '../chrome.ts';
 import { gsap, reducedMotion, rise } from '../motion.ts';
 import { personIn, type Person } from '../people.ts';
 import { rightsOf } from '../rights.ts';
@@ -20,8 +22,18 @@ const ROWS = 6;
 
 type T = ReturnType<typeof useT>;
 
+/** Why the move fits, from the skills: who can do the task, or who shares it to learn what it needs. */
+function because(t: T, lang: Lang, team: Team, s: Suggestion, tasks: Task[], from: Person, to: Person): string | null {
+  const task = tasks.find((x) => x.id === s.taskId);
+  const mate = team.members.find((m) => m.id === s.to);
+  if (!task || !mate || task.skills.length === 0) return null;
+  const learn = s.kind === 'split' ? skillsToLearn(mate, task) : [];
+  if (learn.length) return t('home.becauseLearn', { name: to.first, skills: formatList(lang, learn), owner: from.first });
+  return t(s.kind === 'move' ? 'home.becauseCan' : 'home.becausePair', { name: to.first, skills: formatList(lang, task.skills), owner: from.first });
+}
+
 /** The move in plain words, and what it changes for the two people. */
-function words(t: T, team: Team, people: Person[], s: Suggestion, tasks: Task[]) {
+function words(t: T, lang: Lang, team: Team, people: Person[], s: Suggestion, tasks: Task[]) {
   const before = weekOf(team, people, tasks);
   const after = weekOf(team, people, applySuggestion(tasks, s));
   const load = (w: typeof before, id: string) => `${Math.round(w.loads.find((l) => l.id === id)!.ratio * 100)}%`;
@@ -31,6 +43,7 @@ function words(t: T, team: Team, people: Person[], s: Suggestion, tasks: Task[])
     from,
     to,
     title: t(s.kind === 'move' ? 'home.give' : 'home.share', { task: s.taskTitle, name: to.first }),
+    why: because(t, lang, team, s, tasks, from, to),
     lines: [
       { who: from.first, was: load(before, s.from), will: load(after, s.from) },
       { who: to.first, was: load(before, s.to), will: load(after, s.to) },
@@ -38,6 +51,34 @@ function words(t: T, team: Team, people: Person[], s: Suggestion, tasks: Task[])
     after,
     key: `${s.kind}-${s.taskId}-${s.to}`,
   };
+}
+
+/**
+ * What the skills say, in a real project, when it needs saying: the person has not added theirs (ebru then plans as if
+ * they could do anything), or open work needs a skill nobody on the team has. Quiet otherwise.
+ */
+function SkillsNote() {
+  const t = useT();
+  const { live, tasks } = useApp();
+  const team = useTeam();
+  const chrome = useChrome();
+  const gap = useMemo(() => coverage(team, tasks).find((c) => c.cover === 'gap'), [team, tasks]);
+  if (!live || !chrome || live.archived) return null;
+  const me = team.members.find((m) => m.id === live.me);
+  const unset = me !== undefined && me.skills.length === 0 && (me.learning?.length ?? 0) === 0;
+  if (!unset && !gap) return null;
+  return (
+    <article className="hm-note hm-card" data-tone={unset ? 'ask' : 'gap'}>
+      <p className="hm-eyebrow">{t('home.skillsEyebrow')}</p>
+      <h3>{unset ? t('home.skillsTitle') : t('home.skillsGap', { skill: gap!.skill })}</h3>
+      {unset && <p>{t('home.skillsLine')}</p>}
+      <div className="hm-act">
+        <button type="button" className={unset ? 'hm-yes' : 'hm-no'} onClick={() => chrome.open('skills')}>
+          {unset ? t('home.skillsGo') : t('home.skillsGapGo')}
+        </button>
+      </div>
+    </article>
+  );
 }
 
 /**
@@ -66,7 +107,7 @@ export function Home() {
   // In a real project only some people may give a task nobody has; everybody may take one.
   const givable = live ? open.filter((x) => rightsOf(x, live).steers).length : orphans;
   const move = useMemo(() => planFor(team, tasks).suggestions[0] ?? null, [team, tasks]);
-  const told = useMemo(() => (move ? words(t, team, people, move, tasks) : null), [t, team, people, move, tasks]);
+  const told = useMemo(() => (move ? words(t, lang, team, people, move, tasks) : null), [t, lang, team, people, move, tasks]);
   const moveTask = move ? tasks.find((x) => x.id === move.taskId) : undefined;
   const canMove = !live || (moveTask !== undefined && rightsOf(moveTask, live).steers);
   const waiting = told !== null && told.key === later;
@@ -176,6 +217,7 @@ export function Home() {
       </section>
 
       <div className="hm-below">
+        <div className="hm-side">
         {orphans > 0 && givable > 0 ? (
           <article className="hm-decide hm-card" data-tour="decide">
             <p className="hm-eyebrow">{t('home.decision')}</p>
@@ -220,6 +262,7 @@ export function Home() {
               </span>
             </div>
             <h3>{told.title}</h3>
+            {told.why && <p className="hm-why-line">{told.why}</p>}
             <ul className="hm-change">
               {told.lines.map((l) => (
                 <li key={l.who}>
@@ -268,6 +311,8 @@ export function Home() {
             </div>
           </article>
         )}
+        <SkillsNote />
+        </div>
 
         <section className="hm-next hm-card" data-tour="next">
           <header>

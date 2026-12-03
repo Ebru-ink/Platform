@@ -30,7 +30,7 @@ export class ProjectService {
     return gateway.call<ProjectRow>(FUNCTIONS.projects, 'PATCH', `/projects/${project}`, input);
   }
 
-  updateMe(project: string, input: { name?: string; first?: string; skills?: string[]; capacity?: number; ink?: string }) {
+  updateMe(project: string, input: { name?: string; first?: string; skills?: string[]; leads?: string[]; learning?: string[]; capacity?: number; ink?: string }) {
     return gateway.call<MemberRow>(FUNCTIONS.projects, 'PATCH', `/projects/${project}/me`, input);
   }
 

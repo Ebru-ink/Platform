@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { daysBetween } from '../../engine/calendar.ts';
 import { evidenceConfidence, evidenceStrength, executionFactor, PENDING_THRESHOLD, round1 } from '../../engine/fairproof.ts';
+import { cleanSkill, fitFor, MAX_SKILL, MAX_SKILLS, teamSkills } from '../../engine/skills.ts';
 import type { Evidence, Task } from '../../engine/types.ts';
-import { formatDay, type Key } from '../../i18n/index.ts';
+import { formatDay, formatList, type Key } from '../../i18n/index.ts';
 import { rightsOf, stageOf } from '../rights.ts';
 import { nextPoints, useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
 import { Avatar, Badge, Button, Confirm } from '../ui.tsx';
@@ -261,6 +262,7 @@ function Facts({ task }: { task: Task }) {
           <Size task={task} />
         </dd>
       </div>
+      <SkillsFact task={task} steers={rights.steers} />
       {creator && (
         <div>
           <dt>{t('task.madeBy')}</dt>
@@ -273,6 +275,146 @@ function Facts({ task }: { task: Task }) {
         </p>
       )}
     </dl>
+  );
+}
+
+/**
+ * What the task needs, in the team's words, and who on the team can do it or is learning it. Those who shape the task
+ * change it here: the team's skills to pick from, and another one when none fits.
+ */
+function SkillsFact({ task, steers }: { task: Task; steers: boolean }) {
+  const t = useT();
+  const live = useApp((s) => s.live);
+  const lang = useApp((s) => s.lang);
+  const tasks = useApp((s) => s.tasks);
+  const setTaskSkills = useApp((s) => s.setTaskSkills);
+  const team = useTeam();
+  const explain = useExplain();
+  const [editing, setEditing] = useState(false);
+  const [picked, setPicked] = useState<string[]>(task.skills);
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const fit = fitFor(team, task);
+  const locked = live?.archived || task.status === 'done';
+  const names = (list: { first: string }[]) => formatList(lang, list.map((m) => m.first));
+
+  if (!editing) {
+    return (
+      <div className="facts-skills">
+        <dt>{t('task.skills')}</dt>
+        <dd>
+          {task.skills.length ? (
+            <span className="chips">
+              {task.skills.map((s) => (
+                <span key={s} className="chip" dir="auto">
+                  {s}
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span className="quiet">{t('task.noSkills')}</span>
+          )}
+          {steers && !locked && (
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => {
+                setPicked(task.skills);
+                setProblem('');
+                setEditing(true);
+              }}
+            >
+              {t('ui.change')}
+            </button>
+          )}
+          {task.skills.length > 0 && (
+            <small className="facts-fit">
+              {fit.can.length ? t('task.skillsWho', { names: names(fit.can) }) : t('task.skillsNobody')}
+              {fit.learning.length > 0 && ` · ${t('task.skillsLearning', { names: names(fit.learning) })}`}
+            </small>
+          )}
+        </dd>
+      </div>
+    );
+  }
+
+  const words = [...new Set([...teamSkills(team.members, tasks), ...picked])];
+  const toggle = (s: string) => setPicked((p) => (p.includes(s) ? p.filter((x) => x !== s) : [...p, s]));
+  const add = () => {
+    const s = cleanSkill(word);
+    if (!s) return;
+    if ([...s].length > MAX_SKILL) {
+      setProblem(t('skills.tooLong', { n: MAX_SKILL }));
+      return;
+    }
+    setProblem('');
+    setWord('');
+    if (!picked.includes(s)) setPicked((p) => [...p, s]);
+  };
+  const save = async () => {
+    setBusy(true);
+    setProblem('');
+    try {
+      await setTaskSkills(task.id, picked);
+      setEditing(false);
+    } catch (e) {
+      setProblem(explain(e));
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="facts-skills">
+      <dt>{t('task.skills')}</dt>
+      <dd>
+        <form
+          className="skills-edit"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <p className="field-label">{t('task.skillsPick')}</p>
+          {words.length > 0 && (
+            <div className="toggles" role="group" aria-label={t('task.skillsPick')}>
+              {words.map((s) => (
+                <button key={s} type="button" className="toggle" aria-pressed={picked.includes(s)} disabled={busy} onClick={() => toggle(s)}>
+                  <span dir="auto">{s}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <span className="skills-edit-add">
+            <input
+              dir="auto"
+              value={word}
+              placeholder={t('task.skillsAdd')}
+              aria-label={t('task.skillsAdd')}
+              disabled={busy}
+              onChange={(e) => setWord(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                add();
+              }}
+            />
+            <Button tone="secondary" small disabled={busy || !cleanSkill(word)} onClick={add}>
+              {t('skills.addButton')}
+            </Button>
+          </span>
+          {picked.length > MAX_SKILLS && <small className="field-problem">{t('skills.tooMany', { n: MAX_SKILLS })}</small>}
+          {problem && <small className="field-problem">{problem}</small>}
+          <span className="sheet-edit-act">
+            <Button tone="ghost" small onClick={() => setEditing(false)} disabled={busy}>
+              {t('new.cancel')}
+            </Button>
+            <Button type="submit" small busy={busy} disabled={picked.length > MAX_SKILLS}>
+              {t('ui.save')}
+            </Button>
+          </span>
+        </form>
+      </dd>
+    </div>
   );
 }
 

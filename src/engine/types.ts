@@ -3,22 +3,20 @@
  * FairProof / FairGuard engines. Plain data only: no framework types here.
  */
 
-export type Skill =
-  | 'design'
-  | 'research'
-  | 'frontend'
-  | 'backend'
-  | 'mobile'
-  | 'data'
-  | 'qa'
-  | 'devops';
+/** A skill's name from the project's own list, in lower case: "research", "slides", "data analysis". */
+export type Skill = string;
 
 export interface Member {
   id: string;
   name: string;
   first: string;
   role: string;
+  /** What this member can do. A task goes to someone only when they can do every one of its skills. */
   skills: Skill[];
+  /** The skills they can lead; each one is also in `skills`. */
+  leads?: Skill[];
+  /** Skills they want to learn, never in `skills`: they can pair on such a task with someone who has it, not take it alone. */
+  learning?: Skill[];
   /** Sustainable effort points per working day, learned from past velocity. */
   capacity: number;
   /** Identity colour used for charts and avatars (CSS colour). */

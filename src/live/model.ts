@@ -24,7 +24,12 @@ export interface MemberRow extends Models.Row {
   name: string;
   first: string;
   ink: InkName;
+  /** What they can do, the skills they lead included. */
   skills: string[];
+  /** The skills they lead; null on rows from before levels. */
+  leads?: string[] | null;
+  /** What they want to learn; null on rows from before levels. */
+  learning?: string[] | null;
   capacity: number;
   active: boolean;
 }
@@ -162,7 +167,9 @@ export function toTeam(p: ProjectRow, members: MemberRow[]): Team {
     name: p.name,
     project: p.course || p.name,
     members: active.map(
-      (m): Member => ({ id: m.$id, name: m.name, first: m.first, role: '', skills: m.skills as Member['skills'], capacity: m.capacity, color: HEX[m.ink], tint: HEX.bone }),
+      (m): Member => ({
+        id: m.$id, name: m.name, first: m.first, role: '', skills: m.skills ?? [], leads: m.leads ?? [], learning: m.learning ?? [], capacity: m.capacity, color: HEX[m.ink], tint: HEX.bone,
+      }),
     ),
     today: todayIn(p.timezone),
     deadline: p.deadline,
@@ -191,7 +198,7 @@ export function toTasks(rows: TaskRow[], evidence: EvidenceRow[], members: Membe
         id: t.$id,
         title: t.title,
         epic: t.stage || '',
-        skills: t.skills as Task['skills'],
+        skills: t.skills ?? [],
         status: t.status,
         points: t.points,
         ...estimateOf(t),

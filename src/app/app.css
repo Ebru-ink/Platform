@@ -914,6 +914,54 @@ textarea {
   }
 }
 
+/* Where a task stands, as one mark (Glyph.tsx): a ring to do, filling as it goes, full when handed in, a check once accepted */
+
+.glyph {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+}
+
+.glyph-ring {
+  fill: none;
+  stroke: var(--fg-3);
+  stroke-width: 1.6;
+}
+
+.glyph[data-stage='doing'] .glyph-ring {
+  stroke: var(--saff);
+}
+
+.glyph[data-stage='doing'] .glyph-fill {
+  fill: var(--saff);
+}
+
+.glyph[data-stage='handed'] .glyph-ring {
+  stroke: var(--info);
+}
+
+.glyph[data-stage='handed'] .glyph-fill {
+  fill: var(--info);
+}
+
+.glyph[data-stage='accepted'] .glyph-ring {
+  fill: var(--good);
+  stroke: var(--good);
+}
+
+.glyph-check {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.glyph[data-late] .glyph-ring {
+  stroke: var(--bad);
+}
+
 /* Menus */
 
 .menu-box {

@@ -1,8 +1,8 @@
 import { createContext, useContext, type ComponentType } from 'react';
 import type { View } from './store.ts';
 
-/** A page inside a real project: one of the rooms, the team, or the settings. */
-export type Page = View | 'team' | 'settings';
+/** A page inside a real project: one of the rooms, the team, its skills, or the settings. */
+export type Page = View | 'team' | 'skills' | 'settings';
 
 /**
  * What a real project adds around the board: its pages (each with its own address, so the back button and a reload

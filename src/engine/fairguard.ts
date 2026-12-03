@@ -12,9 +12,13 @@
  * The optimiser greedily searches single moves and 50/50 splits that respect
  * skills and locks, keeps only those that never create a new overload, and
  * stops as soon as the gain becomes marginal — the fewest moves that restore balance.
+ *
+ * Skills: a task moves only to someone who can do all of its skills. A split may also
+ * go to someone who wants to learn the ones they lack: they pair with the owner, who
+ * keeps half, so the work is shared and the strongest member is not handed everything.
  */
 import { toDay, toIso, weekdayName, workingDays } from './calendar.ts';
-import type { Member, Task, Team } from './types.ts';
+import type { Member, Skill, Task, Team } from './types.ts';
 
 export const OVERLOAD = 1;
 export const WARNING = 0.85;
@@ -40,6 +44,20 @@ export interface Forecast {
   balance: number;
   tasksAtRisk: number;
   days: string[];
+}
+
+/** The member can do every skill the task needs (a task with no skills fits anyone). */
+export function canDo(member: Member, task: Task): boolean {
+  return task.skills.every((s) => member.skills.includes(s));
+}
+
+/**
+ * The skills of the task the member would learn by pairing on it: empty when they can already do it all, or when it
+ * needs a skill they neither have nor want to learn (then they cannot pair on it either).
+ */
+export function skillsToLearn(member: Member, task: Task): Skill[] {
+  const missing = task.skills.filter((s) => !member.skills.includes(s));
+  return missing.every((s) => (member.learning ?? []).includes(s)) ? missing : [];
 }
 
 export function remainingEffort(task: Task): number {
@@ -177,7 +195,7 @@ export function planRebalance(team: Team, tasks: Task[], { moves = MAX_MOVES, ga
     if (!best) break;
     const gain = best.forecast.balance - currentForecast.balance;
     if (gain < least && !anyOverload) break;
-    best.suggestion.reasons = explainMove(team, best.suggestion, currentForecast, best.forecast);
+    best.suggestion.reasons = explainMove(team, current, best.suggestion, currentForecast, best.forecast);
     suggestions.push(best.suggestion);
     current = best.tasks;
     currentForecast = best.forecast;
@@ -193,7 +211,10 @@ export interface OwnerIdea {
   reasons: string[];
 }
 
-/** An owner for every open task that has none: somebody with the skills, and with the most room. */
+/**
+ * An owner for every open task that has none: somebody who can do it, with the most room. When nobody can, somebody
+ * who wants to learn what it needs comes before somebody who does not.
+ */
 export function planOwners(team: Team, tasks: Task[]): { ideas: OwnerIdea[]; tasks: Task[] } {
   const ideas: OwnerIdea[] = [];
   let current = tasks;
@@ -202,9 +223,10 @@ export function planOwners(team: Team, tasks: Task[]): { ideas: OwnerIdea[]; tas
     .filter((t) => t.status !== 'done' && t.status !== 'backlog' && t.assignees.length === 0)
     .sort((a, b) => b.points - a.points || a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
   for (const task of orphans) {
-    const able = team.members.filter((m) => task.skills.every((s) => m.skills.includes(s)));
+    const able = team.members.filter((m) => canDo(m, task));
+    const learners = able.length ? [] : team.members.filter((m) => skillsToLearn(m, task).length > 0);
     const before = forecast(team, current);
-    const ranked = (able.length ? able : team.members)
+    const ranked = (able.length ? able : learners.length ? learners : team.members)
       .map((member) => {
         const next = current.map((t) => (t.id === task.id ? { ...t, assignees: [{ member: member.id, share: 1 }] } : t));
         const f = forecast(team, next);
@@ -213,12 +235,12 @@ export function planOwners(team: Team, tasks: Task[]): { ideas: OwnerIdea[]; tas
       .sort((a, b) => a.peak - b.peak || b.balance - a.balance);
     const best = ranked[0];
     const was = before.members.find((m) => m.member.id === best.member.id)!.peak.ratio;
-    ideas.push({
-      taskId: task.id,
-      taskTitle: task.title,
-      member: best.member.id,
-      reasons: [able.length ? `${best.member.first} has the skills` : `Nobody has all the skills; ${best.member.first} has the most room`, `${pct(was)} to ${pct(best.peak)} peak load`],
-    });
+    const why = able.length
+      ? `${best.member.first} has the skills`
+      : learners.length
+        ? `Nobody can do it yet; ${best.member.first} wants to learn ${skillsToLearn(best.member, task).join(', ')}`
+        : `Nobody has all the skills; ${best.member.first} has the most room`;
+    ideas.push({ taskId: task.id, taskTitle: task.title, member: best.member.id, reasons: [why, `${pct(was)} to ${pct(best.peak)} peak load`] });
     current = best.next;
   }
   return { ideas, tasks: current };
@@ -236,7 +258,9 @@ function candidateMoves(team: Team, tasks: Task[], target: MemberForecast): Sugg
   for (const task of owned) {
     for (const mate of team.members) {
       if (mate.id === target.member.id) continue;
-      if (!task.skills.every((s) => mate.skills.includes(s))) continue;
+      const able = canDo(mate, task);
+      // Someone who lacks a skill may still pair on it, when it is one they want to learn.
+      if (!able && skillsToLearn(mate, task).length === 0) continue;
       const base = {
         taskId: task.id,
         taskTitle: task.title,
@@ -247,7 +271,7 @@ function candidateMoves(team: Team, tasks: Task[], target: MemberForecast): Sugg
         balanceAfter: 0,
         reasons: [] as string[],
       };
-      if (!task.locked && task.status === 'todo') out.push({ ...base, kind: 'move', share: 1 });
+      if (able && !task.locked && task.status === 'todo') out.push({ ...base, kind: 'move', share: 1 });
       if (task.points >= 3) out.push({ ...base, kind: 'split', share: 0.5 });
     }
   }
@@ -268,11 +292,19 @@ export function applySuggestion(tasks: Task[], s: Suggestion): Task[] {
   });
 }
 
-function explainMove(team: Team, s: Suggestion, before: Forecast, after: Forecast): string[] {
+function explainMove(team: Team, tasks: Task[], s: Suggestion, before: Forecast, after: Forecast): string[] {
   const name = (id: string) => team.members.find((m) => m.id === id)?.first ?? id;
   const peakOf = (f: Forecast, id: string) => f.members.find((m) => m.member.id === id)!.peak.ratio;
   const task = s.taskTitle;
-  const skill = s.kind === 'move' ? `${name(s.to)} has the skills for ${task}` : `${name(s.to)} can pair on ${task}`;
+  const mate = team.members.find((m) => m.id === s.to);
+  const source = tasks.find((t) => t.id === s.taskId);
+  const learn = s.kind === 'split' && mate && source ? skillsToLearn(mate, source) : [];
+  const skill =
+    s.kind === 'move'
+      ? `${name(s.to)} has the skills for ${task}`
+      : learn.length
+        ? `${name(s.to)} wants to learn ${learn.join(', ')} and pairs with ${name(s.from)} on ${task}`
+        : `${name(s.to)} can pair on ${task}`;
   return [
     skill,
     `${name(s.from)}: ${pct(peakOf(before, s.from))} → ${pct(peakOf(after, s.from))} peak load`,

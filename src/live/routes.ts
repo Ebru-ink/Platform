@@ -14,7 +14,7 @@ export type Route =
   | { name: 'demo' }
   | { name: 'project'; id: string; page: ProjectPage };
 
-const PAGES: readonly string[] = [...VIEWS, 'team', 'settings'];
+const PAGES: readonly string[] = [...VIEWS, 'team', 'skills', 'settings'];
 
 export function readRoute(hash = location.hash): Route {
   const path = hash.replace(/^#\/?/, '').replace(/\/+$/, '');

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { HEX, type InkName } from '../../brand/palette.ts';
+import { useChrome } from '../../app/chrome.ts';
 import { useApp, usePeople, useT, useTeam } from '../../app/store.ts';
 import { Button, Confirm, Field } from '../../app/ui.tsx';
-import type { Key } from '../../i18n/index.ts';
+import { formatList, type Key } from '../../i18n/index.ts';
 import { ApiError } from '../errors.ts';
 import { goTo } from '../routes.ts';
 import { projects } from '../services.ts';
@@ -152,27 +153,16 @@ function ProjectForm({ project }: { project: string }) {
 /** The person's own place in this project: what the team sees of them, and what ebru plans with. */
 function MeForm({ project }: { project: string }) {
   const t = useT();
-  const { live } = useApp();
+  const { live, lang } = useApp();
   const team = useTeam();
   const people = usePeople();
   const me = team.members.find((m) => m.id === live?.me);
   const myInk = people.find((p) => p.id === live?.me)?.ink ?? 'blue';
   const taken = new Set(people.filter((p) => p.id !== live?.me).map((p) => p.ink));
-  const [mine, setMine] = useState({ name: me?.name ?? '', first: me?.first ?? '', skills: (me?.skills ?? []).join(', '), capacity: me?.capacity ?? 2, ink: myInk });
+  const chrome = useChrome();
+  const [mine, setMine] = useState({ name: me?.name ?? '', first: me?.first ?? '', capacity: me?.capacity ?? 2, ink: myInk });
   const { busy, note, fields, run } = useSaver();
-  const save = () =>
-    run(() =>
-      projects.updateMe(project, {
-        name: mine.name,
-        first: mine.first,
-        skills: mine.skills
-          .split(/[,،]/)
-          .map((s) => s.trim())
-          .filter(Boolean),
-        capacity: Number(mine.capacity),
-        ink: mine.ink,
-      }),
-    );
+  const save = () => run(() => projects.updateMe(project, { name: mine.name, first: mine.first, capacity: Number(mine.capacity), ink: mine.ink }));
   return (
     <form
       className="card section form"
@@ -191,9 +181,15 @@ function MeForm({ project }: { project: string }) {
           <input dir="auto" maxLength={40} required value={mine.first} onChange={(e) => setMine({ ...mine, first: e.target.value })} />
         </Field>
       </div>
-      <Field label={t('me.skills')} hint={t('me.skillsHint')} problem={fields.skills}>
-        <input dir="auto" value={mine.skills} placeholder={t('me.skillsPlaceholder')} onChange={(e) => setMine({ ...mine, skills: e.target.value })} />
-      </Field>
+      <div className="field me-skills">
+        <span className="field-label">{t('me.skills')}</span>
+        <p className="me-skills-row">
+          <span>{me?.skills.length || me?.learning?.length ? formatList(lang, [...(me?.skills ?? []), ...(me?.learning ?? [])]) : t('me.skillsLine')}</span>
+          <Button tone="secondary" small onClick={() => chrome?.open('skills')}>
+            {t('me.skillsOpen')}
+          </Button>
+        </p>
+      </div>
       <Field label={t('me.capacity')} hint={t('me.capacityHint')} problem={fields.capacity}>
         <input type="number" min={0.5} max={8} step={0.5} value={mine.capacity} onChange={(e) => setMine({ ...mine, capacity: Number(e.target.value) })} />
       </Field>

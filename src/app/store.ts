@@ -44,6 +44,13 @@ export interface LiveInfo {
   timezone: string;
 }
 
+/** A person's skills as the server keeps them: everything they can do (leads included), what they lead, what they learn. */
+export interface SkillLists {
+  skills: string[];
+  leads: string[];
+  learning: string[];
+}
+
 /** What can be changed of a task's words and date. */
 export interface TaskEdit {
   title?: string;
@@ -66,6 +73,10 @@ export interface BoardBackend {
   /** Gives every task nobody has, that this person may give, to somebody with the skills and the room; how many. */
   findOwners(): Promise<number>;
   editTask(id: string, edit: TaskEdit): Promise<void>;
+  /** The skills a task needs, in the team's words. */
+  setTaskSkills(id: string, skills: string[]): Promise<void>;
+  /** The signed-in person's skills: what they lead, can do, and want to learn. */
+  setMySkills(lists: SkillLists): Promise<void>;
   removeTask(id: string): Promise<void>;
   addFile(id: string, file: File, onProgress?: (percent: number) => void): Promise<void>;
   addLink(id: string, url: string): Promise<void>;
@@ -132,8 +143,11 @@ interface Actions {
   /** Finds somebody for every open task that belongs to nobody; resolves with how many got somebody. */
   findOwners: () => Promise<number>;
   editTask: (id: string, edit: TaskEdit) => Promise<void>;
+  setTaskSkills: (id: string, skills: string[]) => Promise<void>;
+  /** Someone's skills: the signed-in person in a real project, the person the rooms talk about in the sample. */
+  setMySkills: (lists: SkillLists) => Promise<void>;
   removeTask: (id: string) => Promise<void>;
-  addEvidence: (id: string, e: Omit<Evidence, 'id' | 'author' | 'at'> & { author?: string }) => void;
+  addEvidence:(id: string, e: Omit<Evidence, 'id' | 'author' | 'at'> & { author?: string }) => void;
   /** A file as proof: uploaded in a real project (with its progress), read by its name in the sample. */
   addFile: (id: string, file: File, onProgress?: (percent: number) => void) => Promise<void>;
   /** A link as proof. */
@@ -275,6 +289,17 @@ export const useApp = create<State & Actions>((set, get) => ({
     const b = get().backend;
     if (b) return b.editTask(id, edit);
     set({ tasks: patch(get().tasks, id, (t) => ({ ...t, title: edit.title ?? t.title, description: edit.notes ?? t.description, due: edit.due ?? t.due })) });
+  },
+  setTaskSkills: async (id, skills) => {
+    const b = get().backend;
+    if (b) return b.setTaskSkills(id, skills);
+    set({ tasks: patch(get().tasks, id, (t) => ({ ...t, skills })) });
+  },
+  setMySkills: async (lists) => {
+    const b = get().backend;
+    if (b) return b.setMySkills(lists);
+    const { team, member } = get();
+    set({ team: { ...team, members: team.members.map((m) => (m.id === member ? { ...m, ...lists } : m)) } });
   },
   removeTask: async (id) => {
     const b = get().backend;

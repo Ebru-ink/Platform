@@ -12,6 +12,7 @@ import { InviteBox } from './InviteBox.tsx';
 import { KalemLive } from './KalemLive.tsx';
 import { Me } from './Me.tsx';
 import { ProjectSettings } from './ProjectSettings.tsx';
+import { SkillsPage } from './SkillsPage.tsx';
 import { TeamPage } from './TeamPage.tsx';
 
 const isView = (p: Page): p is View => (VIEWS as string[]).includes(p);
@@ -119,7 +120,8 @@ export function ProjectScreen({ project, page, user, onSignOut }: { project: str
       </main>
     );
   }
-  const extra = page === 'team' ? <TeamPage project={project} user={user} /> : page === 'settings' ? <ProjectSettings project={project} /> : undefined;
+  const extra =
+    page === 'team' ? <TeamPage project={project} user={user} /> : page === 'skills' ? <SkillsPage /> : page === 'settings' ? <ProjectSettings project={project} /> : undefined;
   return (
     <ChromeContext.Provider value={chrome}>
       <App page={extra} />

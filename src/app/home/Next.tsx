@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { daysBetween } from '../../engine/calendar.ts';
 import { forecast } from '../../engine/fairguard.ts';
 import type { Task } from '../../engine/types.ts';
 import { formatList } from '../../i18n/index.ts';
+import { StatusGlyph } from '../Glyph.tsx';
 import { rightsOf } from '../rights.ts';
 import { handOver, useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
-import { dayOf, shortTitle, stateOf, weekOf } from './week.ts';
+import { dayOf, isOpen, shortTitle, weekOf } from './week.ts';
 
 /** Who does a task, and what everybody would carry if somebody else did. Only people who may give it away can. */
 function Owner({ task }: { task: Task }) {
@@ -102,17 +104,33 @@ function Owner({ task }: { task: Task }) {
   );
 }
 
-/** One line of work: when, what, how far, and who. It shows that it is saving while the server has a change. */
+/**
+ * One line of work: how far it is (one mark), what it is, the skill it needs, by when, and who. It shows that it is
+ * saving while the server has a change.
+ */
 export function NextRow({ task, onOpen }: { task: Task; onOpen: (id: string) => void }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
+  const today = useApp((s) => s.team.today);
   const saving = useApp((s) => s.saving[task.id] === true);
+  const late = isOpen(task) && task.due < today;
   return (
     <li className="next-row" data-saving={saving || undefined} aria-busy={saving || undefined}>
       <button type="button" className="next-open" onClick={() => onOpen(task.id)}>
-        <b>{dayOf(lang, task)}</b>
-        <span dir="auto">{shortTitle(task)}</span>
-        <small data-state={task.status}>{stateOf(t, task)}</small>
+        <StatusGlyph task={task} late={late} />
+        <span className="next-title" dir="auto">
+          {shortTitle(task)}
+        </span>
+        {task.skills[0] ? (
+          <small className="next-skill" dir="auto">
+            {task.skills[0]}
+          </small>
+        ) : (
+          <small className="next-skill" aria-hidden="true" />
+        )}
+        <b className="next-day" data-late={late || undefined} title={late ? t('task.late', { n: daysBetween(task.due, today) }) : undefined}>
+          {dayOf(lang, task)}
+        </b>
       </button>
       <Owner task={task} />
     </li>

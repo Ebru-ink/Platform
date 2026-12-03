@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { applySuggestion, forecast, type Forecast, type Suggestion } from '../../engine/fairguard.ts';
+import { applySuggestion, forecast, skillsToLearn, type Forecast, type Suggestion } from '../../engine/fairguard.ts';
 import type { Task, Team } from '../../engine/types.ts';
-import { formatShortDay } from '../../i18n/index.ts';
+import { formatList, formatShortDay, type Lang } from '../../i18n/index.ts';
 import { clamp, lerp, smooth } from '../../ink/random.ts';
 import { pixelRatio, reducedMotion } from '../../ink/quality.ts';
 import { GuardStage, type Pour } from '../../site/sections/guardStage.ts';
@@ -30,18 +30,28 @@ const word = (t: T, person: (id: string) => Person | undefined, s: Suggestion) =
   return t(s.kind === 'move' ? 'guard.move' : 'guard.share', { task: s.taskTitle, from, to });
 };
 
-/** Why each move, in the open language: who can take it, and what it does to both people, one move after the other. */
-function reasonsOf(t: T, team: Team, tasks: Task[], suggestions: Suggestion[], person: (id: string) => Person | undefined): string[][] {
+/**
+ * Why each move, in the open language: who can take it (or who shares it to learn what it needs), and what it does to
+ * both people, one move after the other.
+ */
+function reasonsOf(t: T, lang: Lang, team: Team, tasks: Task[], suggestions: Suggestion[], person: (id: string) => Person | undefined): string[][] {
   const peak = (f: Forecast, id: string) => Math.round((f.members.find((m) => m.member.id === id)?.peak.ratio ?? 0) * 100);
   let current = tasks;
   return suggestions.map((s) => {
     const before = forecast(team, current);
+    const task = current.find((x) => x.id === s.taskId);
+    const mate = team.members.find((m) => m.id === s.to);
+    const learn = s.kind === 'split' && task && mate ? skillsToLearn(mate, task) : [];
     current = applySuggestion(current, s);
     const after = forecast(team, current);
     const from = person(s.from)?.first ?? '';
     const to = person(s.to)?.first ?? '';
     return [
-      t(s.kind === 'move' ? 'guard.skills' : 'guard.pair', { name: to, task: s.taskTitle }),
+      s.kind === 'move'
+        ? t('guard.skills', { name: to, task: s.taskTitle })
+        : learn.length
+          ? t('guard.learn', { name: to, skills: formatList(lang, learn), owner: from, task: s.taskTitle })
+          : t('guard.pair', { name: to, task: s.taskTitle }),
       t('guard.load', { name: from, a: peak(before, s.from), b: peak(after, s.from) }),
       t('guard.load', { name: to, a: peak(before, s.to), b: peak(after, s.to) }),
     ];
@@ -151,7 +161,7 @@ export function Guard() {
     say(tr('guard.done', { what: word(tr, person, s) }), 'good', undoLast);
   };
 
-  const reasons = useMemo(() => reasonsOf(tr, team, tasks, plan.suggestions, person), [tr, team, tasks, plan, person]);
+  const reasons = useMemo(() => reasonsOf(tr, lang, team, tasks, plan.suggestions, person), [tr, lang, team, tasks, plan, person]);
   const steers = (s: Suggestion) => {
     const task = tasks.find((x) => x.id === s.taskId);
     return !project || (task !== undefined && rightsOf(task, project).steers);

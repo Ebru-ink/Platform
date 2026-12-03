@@ -17,6 +17,7 @@ import { LINKS } from '../links.ts';
 import { useApp, usePeople, useT, useTeam, VIEWS, type View } from './store.ts';
 import { useChrome } from './chrome.ts';
 import { TourHand } from './TourHand.tsx';
+import { Palette, openPalette, PALETTE_KEY } from './palette/Palette.tsx';
 import { Avatar, Button } from './ui.tsx';
 
 /** Each room keeps one of ebru's inks: its drop in the rail, its accent inside. */
@@ -95,6 +96,21 @@ function Due() {
   );
 }
 
+/** The way to everything from the keyboard: looks like a search, opens the palette. */
+function Search() {
+  const t = useT();
+  return (
+    <button type="button" className="top-search" onClick={openPalette} aria-label={`${t('palette.label')} (${PALETTE_KEY})`} aria-keyshortcuts="Control+K Meta+K">
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="8.5" cy="8.5" r="5.5" />
+        <path d="m13 13 4 4" />
+      </svg>
+      <span>{t('palette.search')}</span>
+      <kbd>{PALETTE_KEY}</kbd>
+    </button>
+  );
+}
+
 /** The project's name and deadline, its people, and the ways to the team and the settings. */
 function Header() {
   const { live, reset } = useApp();
@@ -111,6 +127,7 @@ function Header() {
           </p>
         </div>
         <div className="top-end">
+          <Search />
           <Button tone="secondary" small onClick={reset}>
             Reset the demo
           </Button>
@@ -130,6 +147,7 @@ function Header() {
         </p>
       </div>
       <div className="top-end">
+        <Search />
         <button type="button" className="top-team" onClick={() => chrome.open('team')} aria-label={t('top.teamOf', { n: people.length })}>
           <span className="top-faces">
             {shown.map((p) => (
@@ -138,6 +156,9 @@ function Header() {
           </span>
           {people.length > shown.length && <span className="top-more">+{people.length - shown.length}</span>}
         </button>
+        <Button tone="secondary" small aria-current={chrome.page === 'skills' ? 'page' : undefined} onClick={() => chrome.open('skills')}>
+          {t('skills.open')}
+        </Button>
         {!live.archived && (
           <Button tone="secondary" small onClick={() => chrome.open('team', 'invite')}>
             {t('top.invite')}
@@ -234,6 +255,7 @@ export function App({ page }: { page?: ReactNode }) {
       <Kalem />
       <Toast />
       <TourHand />
+      <Palette />
     </div>
   );
 }
