@@ -1,0 +1,13 @@
+{
+  "name": "ebru-platform-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:browserstack": "npx browserstack-node-sdk playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "browserstack-node-sdk": "1.81.3"
+  }
+}
