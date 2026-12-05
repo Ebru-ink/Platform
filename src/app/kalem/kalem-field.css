@@ -1,0 +1,183 @@
+/* Kalem under a field: a line to write or drop a file, and what Kalem would change, right there */
+.kf {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  transition: box-shadow 0.18s;
+}
+
+.kf[data-over] {
+  box-shadow: inset 0 0 0 1.5px var(--saff);
+}
+
+.kf-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.kf-eye {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--saff);
+}
+
+.kf-eye i {
+  width: 16px;
+  height: 8px;
+  border-radius: 6px;
+  background: var(--ink);
+}
+
+.kf-row input:not([type='file']) {
+  width: 100%;
+  min-height: var(--h-s);
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--fg);
+  font-size: 15px;
+}
+
+.kf-row input:focus {
+  outline: none;
+  background: var(--surface-2);
+}
+
+.kf-send {
+  min-width: 88px;
+}
+
+.kf-files {
+  display: grid;
+  gap: 6px;
+}
+
+.kf-files li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 40px;
+  align-items: center;
+  gap: 10px;
+  padding-block: 4px;
+  padding-inline: 12px 4px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
+.kf-files li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kf-files small {
+  color: var(--fg-3);
+}
+
+.kf-files li[data-problem] small,
+.kf-problem {
+  color: var(--bad);
+}
+
+.kf-problem {
+  padding-inline: 4px;
+  font-size: 14px;
+}
+
+.kf-draft {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.kf-note {
+  font-size: 14.5px;
+  line-height: 1.45;
+  color: var(--fg-2);
+}
+
+.kf-changes {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.kf-changes > div {
+  display: grid;
+  gap: 3px;
+}
+
+.kf-changes dt {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--fg-3);
+}
+
+.kf-changes dd {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.kf-changes s {
+  color: var(--fg-3);
+}
+
+.kf-act {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 10px;
+}
+
+.kf-act .btn {
+  width: 100%;
+}
+
+.kf-tasks {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.kf-tasks li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13.5px;
+}
+
+.kf-tasks li b {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--fg-2);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 560px) {
+  .kf-row {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+  }
+
+  .kf-send {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}

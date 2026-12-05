@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Flower } from '../brand/Mark.tsx';
 import { HEX } from '../brand/palette.ts';
 import { daysBetween } from '../engine/calendar.ts';
@@ -32,53 +32,121 @@ export const ROOM_INK: Record<View, string> = {
 
 const VIEW = { home: Home, board: Board, proof: Proof, rubric: Rubric, guard: Guard, report: Report };
 
-/** One drop per room, Kalem, and (in a real project) the person. */
+/** The rooms a phone keeps behind "More", so its bar holds five even places. */
+const MORE_ROOMS: View[] = ['rubric', 'guard', 'report'];
+
+/** On a phone: the rest of the rooms and the person's own entries, in a small sheet above the bar. */
+function More({ onClose }: { onClose: () => void }) {
+  const { view, go } = useApp();
+  const chrome = useChrome();
+  const t = useT();
+  const onPage = chrome?.page && chrome.page !== view;
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [onClose]);
+  return (
+    <>
+      <div className="more-scrim" onClick={onClose} />
+      <div className="menu more-sheet" role="menu" aria-label={t('rail.moreLabel')}>
+        {MORE_ROOMS.map((v) => (
+          <button
+            key={v}
+            type="button"
+            role="menuitem"
+            aria-current={!onPage && view === v ? 'page' : undefined}
+            style={{ '--c': ROOM_INK[v] } as React.CSSProperties}
+            onClick={() => {
+              onClose();
+              if (chrome) chrome.open(v);
+              else go(v);
+            }}
+          >
+            <i aria-hidden="true" />
+            {t(`room.${v}` as Key)}
+          </button>
+        ))}
+        {chrome?.MeMenu && (
+          <>
+            <hr />
+            <chrome.MeMenu close={onClose} />
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** One drop per room, Kalem, and (in a real project) the person. On a phone: five even places, Kalem large in the middle. */
 function Rail() {
   const { view, go, kalem, setKalem, live } = useApp();
   const chrome = useChrome();
   const t = useT();
+  const [more, setMore] = useState(false);
+  const closeMore = useCallback(() => setMore(false), []);
   const onPage = chrome?.page && chrome.page !== view;
+  // the sheet closes whenever a place is opened, from the bar or from inside it
+  useEffect(() => setMore(false), [view, chrome?.page]);
+  const inMore = !onPage && MORE_ROOMS.includes(view);
   return (
-    <nav className="rail" aria-label={t('rail.label')} data-tour="rail">
-      <a
-        className="rail-home"
-        href={live ? '#/' : LINKS.site}
-        aria-label={live ? t('rail.projects') : embedded ? 'ebru' : t('rail.site')}
-        title={live ? t('rail.projects') : undefined}
-        onClick={(e) => {
-          if (!embedded) return;
-          e.preventDefault();
-          go('home');
-        }}
-      >
-        <Flower />
-      </a>
-      <ul>
-        {VIEWS.map((v, i) => (
-          <li key={v}>
-            <button
-              type="button"
-              className="rail-drop"
-              aria-current={!onPage && view === v ? 'page' : undefined}
-              data-view={v}
-              style={{ '--c': ROOM_INK[v] } as React.CSSProperties}
-              onClick={() => (chrome ? chrome.open(v) : go(v))}
-            >
-              <i />
-              <span>{t(`room.${v}` as Key)}</span>
-              <kbd>{i + 1}</kbd>
-            </button>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="rail-eye" aria-pressed={kalem} aria-label={t('rail.kalem')} onClick={() => setKalem(!kalem)}>
-        <i>
-          <u />
-        </i>
-        <span>{t('kalem.title')}</span>
-      </button>
-      {chrome?.Me && <chrome.Me />}
-    </nav>
+    <>
+      <nav className="rail" aria-label={t('rail.label')} data-tour="rail">
+        <a
+          className="rail-home"
+          href={live ? '#/' : LINKS.site}
+          aria-label={live ? t('rail.projects') : embedded ? 'ebru' : t('rail.site')}
+          title={live ? t('rail.projects') : undefined}
+          onClick={(e) => {
+            if (!embedded) return;
+            e.preventDefault();
+            go('home');
+          }}
+        >
+          <Flower />
+        </a>
+        <ul role="list">
+          {VIEWS.map((v, i) => (
+            <li key={v} data-view={v} data-more={MORE_ROOMS.includes(v) || undefined}>
+              <button
+                type="button"
+                className="rail-drop"
+                aria-current={!onPage && view === v ? 'page' : undefined}
+                data-view={v}
+                style={{ '--c': ROOM_INK[v] } as React.CSSProperties}
+                onClick={() => (chrome ? chrome.open(v) : go(v))}
+              >
+                <i />
+                <span>{t(`room.${v}` as Key)}</span>
+                <kbd>{i + 1}</kbd>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="rail-eye" aria-pressed={kalem} aria-label={t('rail.kalem')} onClick={() => setKalem(!kalem)}>
+          <i>
+            <u />
+          </i>
+          <span>{t('kalem.title')}</span>
+        </button>
+        <button
+          type="button"
+          className="rail-drop rail-more"
+          aria-label={t('rail.moreLabel')}
+          aria-haspopup="menu"
+          aria-expanded={more}
+          aria-current={inMore ? 'page' : undefined}
+          onClick={() => setMore(!more)}
+        >
+          <i>
+            <b />
+          </i>
+          <span>{t('rail.more')}</span>
+        </button>
+        {chrome?.Me && <chrome.Me />}
+      </nav>
+      {more && <More onClose={closeMore} />}
+    </>
   );
 }
 

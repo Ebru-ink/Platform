@@ -30,9 +30,11 @@
     background 0.2s;
 }
 
-.project-card:hover {
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--rule-2);
+@media (hover: hover) {
+  .project-card:hover {
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--rule-2);
+  }
 }
 
 .project-card::after {
@@ -48,8 +50,10 @@
   transition: opacity 0.3s;
 }
 
-.project-card:hover::after {
-  opacity: 0.2;
+@media (hover: hover) {
+  .project-card:hover::after {
+    opacity: 0.2;
+  }
 }
 
 .project-card[data-archived] {
@@ -197,12 +201,6 @@
   line-height: 1.5;
 }
 
-.start-go {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px;
-}
 
 .start-wait {
   display: grid;
@@ -233,14 +231,16 @@
 
 /* The person's skills in their settings: a line, and the way to the skills page */
 
+/* what they lead, can do and learn, and under it the way to the skills page */
 .me-skills-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
+  display: grid;
+  gap: 12px;
   line-height: 1.5;
   color: var(--fg-2);
+}
+
+.me-skills-row > .btn {
+  width: 100%;
 }
 
 /* People */
@@ -315,15 +315,21 @@
   margin-top: 16px;
 }
 
+/* the field takes the whole width of its place, and the button sits beside it (or under it, both as wide as the place, when narrow) */
 .invite-form {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(150px, auto);
   align-items: end;
   gap: 12px;
 }
 
 .invite-form[data-compact] {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, auto);
+}
+
+.invite-form input {
+  width: 100%;
+  min-width: 0;
 }
 
 /* Settings */
@@ -387,12 +393,13 @@
     grid-template-columns: 1fr;
   }
 
-  .invite-form {
-    grid-template-columns: 1fr;
+  .invite-form,
+  .invite-form[data-compact] {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .invite-form .btn {
-    justify-self: start;
+    width: 100%;
   }
 
   .person,
@@ -401,7 +408,18 @@
   }
 
   .row-act {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     width: 100%;
-    padding-inline-start: 52px;
+  }
+
+  .row-act > .btn {
+    width: 100%;
+  }
+
+  .search,
+  .search input {
+    width: 100%;
   }
 }

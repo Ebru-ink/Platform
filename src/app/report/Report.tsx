@@ -49,7 +49,7 @@ export function Report() {
   const f = useMemo(() => forecast(team, tasks), [team, tasks]);
   const m = report.members.find((x) => x.member.id === member)!;
   const p = person(member)!;
-  const load = f.members.find((x) => x.member.id === member)!.peak;
+  const load = f.members.find((x) => x.member.id === member)!;
   const lines = m.lines.map((l) => ({ ...l, task: tasks.find((t) => t.id === l.taskId)! }));
   const open = tasks.filter((t) => t.status !== 'done' && t.status !== 'backlog' && t.assignees.some((a) => a.member === member));
 
@@ -121,8 +121,8 @@ export function Report() {
               <dt>{t('report.share')}</dt>
             </div>
             <div>
-              <dd>{Math.round(load.ratio * 100)}%</dd>
-              <dt>{t('report.hardest')}</dt>
+              <dd>{Math.round(load.load * 100)}%</dd>
+              <dt>{t('report.load')}</dt>
             </div>
           </dl>
         </header>

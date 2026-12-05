@@ -3,17 +3,33 @@ import { makeCriterion } from '../../engine/rubric.ts';
 import { formatDay, type Key } from '../../i18n/index.ts';
 import { useApp, useT } from '../../app/store.ts';
 import { openAt } from '../../app/board/Board.tsx';
-import { Button, Skeleton } from '../../app/ui.tsx';
+import { VisualList } from '../../app/kalem/Visuals.tsx';
+import { Button, Progress, Skeleton } from '../../app/ui.tsx';
 import { readText, UnreadableFile } from '../../app/read.ts';
 import type { LiveBoard } from '../board.ts';
+import { tables } from '../client.ts';
 import { ApiError } from '../errors.ts';
-import { ASK_LIMITS, EARLIER, mergeChats, namesFromSteps, runs, splitCitations, type Attachment, type Chat, type KalemAction, type RefInfo, type Run, type Step } from '../kalem.ts';
+import { ASK_LIMITS, EARLIER, mergeChats, namesFromSteps, runs, splitCitations, type Attachment, type Chat, type KalemAction, type RefInfo, type Run, type Step, type Visual } from '../kalem.ts';
+import type { BriefRow } from '../model.ts';
+import { Query } from '../records.ts';
 import { board, kalem, type BatchInput, type CapturedTask } from '../services.ts';
 import './kalem-live.css';
 
 type Tab = 'ask' | 'today' | 'meeting' | 'log';
 
 type AIState = 'checking' | 'on' | 'off' | 'unset';
+
+const POINTS = [1, 2, 3, 5, 8, 13] as const;
+
+const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+
+function safeIdemKey(prefix: string, answerId: string, ids: string[]): string {
+  const raw = `${prefix}-${answerId}-${ids.join('.')}`.replace(/[^A-Za-z0-9_.:-]/g, '_');
+  if (raw.length >= 8 && raw.length <= 128) return raw;
+  let hash = 2166136261;
+  for (let i = 0; i < raw.length; i++) hash = Math.imul(hash ^ raw.charCodeAt(i), 16777619);
+  return `${prefix}-${answerId.slice(0, 32)}-${(hash >>> 0).toString(36)}`.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 128);
+}
 
 /** Whether Kalem can answer this person at all: their own provider, or ebru's models switched on for them. */
 function useAI(open: boolean): AIState {
@@ -38,13 +54,13 @@ function useAI(open: boolean): AIState {
 
 /** The panel's two widths: beside the page, or wide for long answers. Kept per device. */
 const WIDE_KEY = 'ebru.kalem.wide';
+const DRAFT_PREFIX = 'ebru.kalem.draft:';
+const ANSWERED_STORAGE = 'ebru.kalem.answered';
 
 /**
  * Kalem in a real project, docked beside the board. Every answer is a run the person watches: the steps Kalem takes
  * (what it opened, searched, checked), then the answer, each fact linked to the task, person or proof it came from,
- * then the changes it prepared, which the person confirms with one press. Conversations are separate: a new chat
- * starts fresh, and the chats list opens in the panel itself. Pages ask it questions too ("Ask Kalem"), and the answer
- * lands here.
+ * verified visuals, then the changes it prepared, which the person confirms with one press.
  */
 export function KalemLive() {
   const { kalem: open, setKalem, live, kalemTab } = useApp();
@@ -175,7 +191,6 @@ function failText(t: ReturnType<typeof useT>, code: string, fallback: string) {
   const key = `kalem.fail.${code}` as Key;
   const text = t(key);
   if (text !== key) return text;
-  //appwrite's own refusals have words of their own
   const own = new ApiError(0, code, fallback).key;
   return own ? t(own as Key) : fallback || t('error.generic');
 }
@@ -207,6 +222,7 @@ function Chats({ project, userId, current, onPick }: { project: string; userId: 
       }
       setBusy(false);
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [project, userId],
   );
   useEffect(() => {
@@ -216,7 +232,7 @@ function Chats({ project, userId, current, onPick }: { project: string; userId: 
     <section className="kl-pane kl-chats" aria-busy={busy}>
       {list === null && busy && (
         <>
-          <div className="progress" role="progressbar" aria-label={t('live.loading')} />
+          <Progress label={t('live.loading')} />
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} h={58} r={12} />
           ))}
@@ -259,17 +275,49 @@ interface Attached extends Attachment {
 
 let attachSeq = 0;
 
+function readDraft(project: string): { text: string; files: Attached[] } {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_PREFIX + project);
+    if (!raw) return { text: '', files: [] };
+    const parsed = JSON.parse(raw) as { text?: string; files?: Attachment[] };
+    return {
+      text: typeof parsed.text === 'string' ? parsed.text : '',
+      files: Array.isArray(parsed.files)
+        ? parsed.files
+            .filter((f) => f && typeof f.name === 'string' && typeof f.text === 'string')
+            .slice(0, ASK_LIMITS.files)
+            .map((f) => ({ id: ++attachSeq, name: f.name, text: f.text, reading: false, clipped: false }))
+        : [],
+    };
+  } catch {
+    return { text: '', files: [] };
+  }
+}
+
+function writeDraft(project: string, text: string, files: Attached[]) {
+  try {
+    const kept = files.filter((f) => !f.reading && !f.problem && f.text).map(({ name, text: words }) => ({ name, text: words }));
+    if (!text && !kept.length) sessionStorage.removeItem(DRAFT_PREFIX + project);
+    else sessionStorage.setItem(DRAFT_PREFIX + project, JSON.stringify({ text, files: kept }));
+  } catch {
+    //sessionStorage may be full or unavailable in private browsing
+  }
+}
+
 function Ask({ project, userId, picked, onChat }: { project: string; userId: string; picked: Picked; onChat: (id: string | null, title: string) => void }) {
   const { lang } = useApp();
   const asked = useApp((s) => s.kalemAsk);
   const t = useT();
+  const initial = useMemo(() => readDraft(project), [project]);
   const [chat, setChat] = useState<string | null>(null);
   const [list, setList] = useState<Run[]>([]);
   const [loading, setLoading] = useState(false);
-  const [text, setText] = useState('');
-  const [files, setFiles] = useState<Attached[]>([]);
+  const [text, setText] = useState(initial.text);
+  const [files, setFiles] = useState<Attached[]>(initial.files);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [touch] = useState(isCoarsePointer);
+  const sending = useRef(false);
   const stops = useRef<(() => void)[]>([]);
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -281,6 +329,11 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
     },
     [],
   );
+
+  //draft stays in sessionStorage per project so 401 or a reload never wipes unsent text or files
+  useEffect(() => {
+    writeDraft(project, text, files);
+  }, [project, text, files]);
 
   const enter = useCallback(
     (id: string | null, title: string) => {
@@ -304,10 +357,10 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
     setLoading(true);
     runs
       .history(project, userId, picked.id)
-      .then((runs) => {
+      .then((history) => {
         if (gone) return;
-        setList(runs);
-        enter(picked.id, picked.id === EARLIER ? t('kalem.earlier') : (runs[0]?.question ?? ''));
+        setList(history);
+        enter(picked.id, picked.id === EARLIER ? t('kalem.earlier') : (history[0]?.question ?? ''));
       })
       .catch((e) => !gone && setProblem(failOf(t, e)))
       .finally(() => !gone && setLoading(false));
@@ -330,10 +383,10 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
     el.style.height = `${Math.min(el.scrollHeight, 260)}px`;
   }, [text]);
 
-  const attach = (picked: File[]) => {
+  const attach = (chosen: File[]) => {
     const room = ASK_LIMITS.files - files.length;
-    const taken = picked.slice(0, Math.max(0, room));
-    if (picked.length > taken.length) setProblem(t('kalem.filesMost', { n: ASK_LIMITS.files }));
+    const taken = chosen.slice(0, Math.max(0, room));
+    if (chosen.length > taken.length) setProblem(t('kalem.filesMost', { n: ASK_LIMITS.files }));
     for (const f of taken) {
       const id = ++attachSeq;
       setFiles((all) => [...all, { id, name: f.name.slice(0, ASK_LIMITS.name), text: '', reading: true, clipped: false }]);
@@ -343,8 +396,8 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
           setFiles((all) => {
             //the files share one limit: each takes what is left of it
             const used = all.filter((x) => x.id !== id).reduce((n, x) => n + x.text.length, 0);
-            const room = Math.max(0, ASK_LIMITS.text - used);
-            const kept = words.slice(0, room);
+            const left = Math.max(0, ASK_LIMITS.text - used);
+            const kept = words.slice(0, left);
             return all.map((x) => (x.id === id ? { ...x, text: kept, reading: false, clipped: kept.length < words.length, problem: kept ? undefined : t(words ? 'kalem.fileFull' : 'kalem.fileEmpty') } : x));
           });
         })
@@ -355,16 +408,25 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
   const ready = files.filter((f) => !f.reading && !f.problem && f.text);
   const reading = files.some((f) => f.reading);
 
-  const ask = async (question: string, fresh = false) => {
+  const ask = async (question: string, options: { fresh?: boolean; keepDraft?: boolean } = {}) => {
     const q = question.trim();
-    if (!q || busy || reading) return;
+    if (!q || sending.current || busy || reading) return;
+    sending.current = true;
     setBusy(true);
     setProblem('');
+    const fresh = Boolean(options.fresh);
+    const keepDraft = fresh || Boolean(options.keepDraft);
     const where = fresh ? null : chat;
-    const sent: Attachment[] = fresh ? [] : ready.map(({ name, text }) => ({ name, text }));
+    const sent: Attachment[] = keepDraft ? [] : ready.map(({ name, text: words }) => ({ name, text: words }));
     if (fresh) {
       enter(null, '');
       setList([]);
+    }
+    const typed = text;
+    const kept = files;
+    if (!keepDraft) {
+      setText('');
+      setFiles([]);
     }
     try {
       const started = await runs.ask(
@@ -380,30 +442,34 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
             next[i] = run;
             return next;
           });
-          if (run.status !== 'working') setBusy(false);
+          if (run.status !== 'working') {
+            sending.current = false;
+            setBusy(false);
+          }
         },
         sent,
       );
       stops.current.push(started.stop);
-      if (!fresh) {
-        setText('');
-        setFiles([]);
-      }
       if (!where) enter(started.chat, q);
     } catch (e) {
       const err = ApiError.from(e);
       setProblem(failText(t, err.code, err.message));
+      if (!keepDraft) {
+        setText((now) => now || typed);
+        setFiles((now) => (now.length ? now : kept));
+      }
+      sending.current = false;
       setBusy(false);
     }
   };
 
-  // A page asked a question for the person: it starts its own chat, once.
+  // A page asked a question for the person: it starts its own chat, once, without touching their typed draft.
   const handled = useRef(0);
   useEffect(() => {
-    if (!asked || asked.at === handled.current || busy) return;
+    if (!asked || asked.at === handled.current || busy || sending.current) return;
     handled.current = asked.at;
     useApp.setState({ kalemAsk: null });
-    void ask(asked.text, true);
+    void ask(asked.text, { fresh: true, keepDraft: true });
     // ask is a fresh closure each render; the question is what matters here
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked, busy]);
@@ -420,7 +486,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
       }}
     >
       <div className="kl-thread" aria-live="polite" aria-busy={loading}>
-        {loading && <div className="progress" role="progressbar" aria-label={t('live.loading')} />}
+        {loading && <Progress label={t('live.loading')} />}
         {!loading && list.length === 0 && (
           <div className="kl-empty">
             <p>{t('kalem.empty')}</p>
@@ -428,7 +494,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
             <ul className="kl-starts">
               {(['kalem.start1', 'kalem.start2', 'kalem.start3', 'kalem.start4'] as Key[]).map((k) => (
                 <li key={k}>
-                  <button type="button" disabled={busy} onClick={() => void ask(t(k))}>
+                  <button type="button" disabled={busy} onClick={() => void ask(t(k), { keepDraft: true })}>
                     {t(k)}
                   </button>
                 </li>
@@ -437,7 +503,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
           </div>
         )}
         {list.map((run) => (
-          <RunView key={run.answerId} run={run} />
+          <RunView key={run.answerId} run={run} busy={busy} onRetry={(q) => void ask(q, { keepDraft: true })} />
         ))}
         <div ref={end} />
       </div>
@@ -485,7 +551,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
           aria-label={t('kalem.ask')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (!touch && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               void ask(text);
             }
@@ -509,7 +575,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
             }}
           />
           <small className="kl-count" data-long={long || undefined}>
-            {long ? t('kalem.left', { n: ASK_LIMITS.question - text.length }) : t('kalem.enter')}
+            {long ? t('kalem.left', { n: ASK_LIMITS.question - text.length }) : t(touch ? 'kalem.enterTouch' : 'kalem.enter')}
           </small>
           <button type="submit" className="kl-send" disabled={busy || reading || !text.trim()} aria-busy={busy || undefined} aria-label={t('kalem.send')}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -523,8 +589,8 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
   );
 }
 
-/** One question and its run: the steps, the answer with its sources, the changes to confirm, the proposed moves. */
-function RunView({ run }: { run: Run }) {
+/** One question and its run: the steps, the answer with its sources, verified visuals, the changes to confirm, the proposed moves. */
+function RunView({ run, busy, onRetry }: { run: Run; busy: boolean; onRetry: (question: string) => void }) {
   const t = useT();
   const working = run.status === 'working';
   const [showSteps, setShowSteps] = useState(true);
@@ -533,6 +599,7 @@ function RunView({ run }: { run: Run }) {
     if (run.status === 'done') setShowSteps(false);
   }, [run.status]);
   const names = useMemo(() => namesFromSteps(run.steps), [run.steps]);
+  const retryable = run.status === 'failed' && run.error !== 'ai_off' && run.error !== 'daily_limit' && run.error !== 'project_budget' && run.error !== 'ebru_budget';
   return (
     <article className="kl-run" data-status={run.status}>
       <div className="kl-q">
@@ -579,15 +646,23 @@ function RunView({ run }: { run: Run }) {
           {working && <span className="kl-caret" aria-hidden="true" />}
         </div>
       )}
+      {run.visuals.length > 0 && <VisualList visuals={run.visuals} />}
       {run.status === 'failed' && (
-        <p className="kl-problem">
-          {failText(t, run.error ?? 'kalem_unavailable', '')}
-          {run.error === 'ai_off' && (
-            <a href="#/settings" className="kl-link">
-              {t('kalem.toSettings')}
-            </a>
+        <div className="kl-fail-box">
+          <p className="kl-problem" role="alert">
+            {failText(t, run.error ?? 'kalem_unavailable', '')}
+            {run.error === 'ai_off' && (
+              <a href="#/settings" className="kl-link">
+                {t('kalem.toSettings')}
+              </a>
+            )}
+          </p>
+          {retryable && (
+            <Button small tone="secondary" disabled={busy} onClick={() => onRetry(run.question)}>
+              {t('kalem.retry')}
+            </Button>
           )}
-        </p>
+        </div>
       )}
       {run.actions.length > 0 && <Actions run={run} />}
       {run.moves.length > 0 && <Moves ids={run.moves} refs={run.refs} />}
@@ -596,15 +671,16 @@ function RunView({ run }: { run: Run }) {
 }
 
 /** One line that says what a prepared change will do. */
-function describe(t: ReturnType<typeof useT>, lang: 'en' | 'ar', a: KalemAction): { what: string; detail: string } {
+function describe(t: ReturnType<typeof useT>, lang: 'en' | 'ar', a: KalemAction, points?: number): { what: string; detail: string } {
   const bits = (xs: (string | false | undefined)[]) => xs.filter(Boolean).join(' · ');
+  const pts = points ?? a.points;
   switch (a.kind) {
     case 'create_task':
-      return { what: t('action.create', { title: a.title ?? '' }), detail: bits([a.ownerName, a.due && t('action.due', { day: formatDay(lang, a.due) }), a.points ? t('task.points', { n: a.points }) : undefined]) };
+      return { what: t('action.create', { title: a.title ?? '' }), detail: bits([a.ownerName, a.due && t('action.due', { day: formatDay(lang, a.due) }), pts ? t('task.points', { n: pts }) : undefined]) };
     case 'edit_task':
       return {
         what: t('action.edit', { title: a.taskTitle ?? '' }),
-        detail: bits([a.title && t('action.newTitle', { title: a.title }), a.ownerName && t('action.to', { name: a.ownerName }), a.due && t('action.due', { day: formatDay(lang, a.due) }), a.points ? t('task.points', { n: a.points }) : undefined, a.notes && t('action.notes')]),
+        detail: bits([a.title && t('action.newTitle', { title: a.title }), a.ownerName && t('action.to', { name: a.ownerName }), a.due && t('action.due', { day: formatDay(lang, a.due) }), pts ? t('task.points', { n: pts }) : undefined, a.notes && t('action.notes')]),
       };
     case 'start_task':
       return { what: t('action.start', { title: a.taskTitle ?? '' }), detail: '' };
@@ -615,20 +691,31 @@ function describe(t: ReturnType<typeof useT>, lang: 'en' | 'ar', a: KalemAction)
   }
 }
 
+interface CarryOutResult {
+  succeeded: KalemAction[];
+  failed: KalemAction[];
+  opened: Record<string, string | undefined>;
+  error?: unknown;
+}
+
 /**
- * Carries out prepared changes in one request to the board function, with the person's own rights: new tasks, edits
- * and decisions together (rubric criteria go to the rubric beside it). Answers, for each change, the task it touched.
+ * Carries out prepared changes with deterministic Idempotency-Keys, separating board writes from rubric writes so
+ * partial failure never retries already-succeeded actions.
  */
-async function carryOut(actions: KalemAction[]): Promise<Record<string, string | undefined>> {
+async function carryOut(answerId: string, actions: KalemAction[], pointOverrides: Record<string, number>): Promise<CarryOutResult> {
   const s = useApp.getState();
   const live = s.live!;
+  const boardActions = actions.filter((a) => a.kind !== 'add_criteria');
+  const rubricActions = actions.filter((a) => a.kind === 'add_criteria');
   const input: Omit<BatchInput, 'project'> = { create: [], edit: [], decisions: [] };
   const edits = new Map<string, NonNullable<BatchInput['edit']>[number]>();
-  const criteria: KalemAction['criteria'] = [];
-  for (const a of actions) {
+  const criteria: NonNullable<KalemAction['criteria']> = [];
+
+  for (const a of boardActions) {
+    const pts = pointOverrides[a.id] ?? a.points;
     switch (a.kind) {
       case 'create_task':
-        input.create!.push({ title: a.title ?? '', due: a.due ?? live.deadline, owners: a.owner ? [{ member: a.owner }] : [], notes: a.notes || undefined, ...(a.points ? { points: a.points, pointsBy: 'kalem' as const } : {}) });
+        input.create!.push({ title: a.title ?? '', due: a.due ?? live.deadline, owners: a.owner ? [{ member: a.owner }] : [], notes: a.notes || undefined, ...(pts ? { points: pts, pointsBy: 'kalem' as const } : {}) });
         break;
       case 'edit_task':
       case 'start_task': {
@@ -638,36 +725,64 @@ async function carryOut(actions: KalemAction[]): Promise<Record<string, string |
         if (a.notes) e.notes = a.notes;
         if (a.due) e.due = a.due;
         if (a.owner) e.owners = [{ member: a.owner, share: 1 }];
-        if (a.points) Object.assign(e, { points: a.points, pointsBy: 'kalem' as const });
+        if (pts) Object.assign(e, { points: pts, pointsBy: 'kalem' as const });
         edits.set(a.task!, e);
         break;
       }
-      case 'add_criteria':
-        criteria.push(...(a.criteria ?? []));
-        break;
       case 'record_decision':
         input.decisions!.push({ body: a.text ?? '' });
         break;
     }
   }
+  for (const a of rubricActions) criteria.push(...(a.criteria ?? []));
   input.edit = [...edits.values()];
+
+  const succeeded: KalemAction[] = [];
+  const failed: KalemAction[] = [];
+  const opened: Record<string, string | undefined> = {};
+  let firstError: unknown;
+
+  const liveBoard = s.backend as LiveBoard;
   const writes = input.create!.length + input.edit.length + input.decisions!.length;
-  const [tasks] = await Promise.all([
-    writes ? (s.backend as LiveBoard).applyBatch(input) : Promise.resolve([]),
+
+  const [boardRes, rubricRes] = await Promise.allSettled([
+    writes ? liveBoard.applyBatch(input, safeIdemKey('klb', answerId, boardActions.map((a) => a.id))) : Promise.resolve([]),
     criteria.length
-      ? s.setRubric(s.rubric.criteria.length ? s.rubric.name : 'Rubric', [...s.rubric.criteria, ...criteria.map((c, i) => makeCriterion(c.name, c.marks, c.asks ?? '', s.rubric.criteria.length + i))])
+      ? liveBoard.setRubric(
+          s.rubric.criteria.length ? s.rubric.name : 'Rubric',
+          [...s.rubric.criteria, ...criteria.map((c, i) => makeCriterion(c.name, c.marks, c.asks ?? '', s.rubric.criteria.length + i))],
+          false,
+          safeIdemKey('klr', answerId, rubricActions.map((a) => a.id)),
+        )
       : Promise.resolve(),
   ]);
-  const made = tasks.filter((x) => !edits.has(x.$id));
-  const out: Record<string, string | undefined> = {};
-  for (const a of actions) {
-    if (a.kind === 'edit_task' || a.kind === 'start_task') out[a.id] = a.task;
-    else if (a.kind === 'create_task') {
-      const i = made.findIndex((x) => x.title === (a.title ?? '').trim());
-      out[a.id] = i >= 0 ? made.splice(i, 1)[0].$id : undefined;
+
+  if (boardActions.length) {
+    if (boardRes.status === 'fulfilled') {
+      succeeded.push(...boardActions);
+      const made = boardRes.value.filter((x) => !edits.has(x.$id));
+      for (const a of boardActions) {
+        if (a.kind === 'edit_task' || a.kind === 'start_task') opened[a.id] = a.task;
+        else if (a.kind === 'create_task') {
+          const i = made.findIndex((x) => x.title === (a.title ?? '').trim());
+          opened[a.id] = i >= 0 ? made.splice(i, 1)[0].$id : undefined;
+        }
+      }
+    } else {
+      failed.push(...boardActions);
+      firstError ??= boardRes.reason;
     }
   }
-  return out;
+
+  if (rubricActions.length) {
+    if (rubricRes.status === 'fulfilled') succeeded.push(...rubricActions);
+    else {
+      failed.push(...rubricActions);
+      firstError ??= rubricRes.reason;
+    }
+  }
+
+  return { succeeded, failed, opened, error: firstError };
 }
 
 const KIND_ICON: Record<KalemAction['kind'], string> = {
@@ -678,14 +793,56 @@ const KIND_ICON: Record<KalemAction['kind'], string> = {
   record_decision: 'M5 10.5 8.5 14 15 6.5',
 };
 
-/** The changes Kalem prepared: each confirmed (or skipped) with one press, or all of them in one request. */
+/** Persisted answered map so reloads before server mark settles never re-offer completed actions. */
+function loadAnswered(): Map<string, 'done' | 'skipped'> {
+  const map = new Map<string, 'done' | 'skipped'>();
+  try {
+    const raw = sessionStorage.getItem(ANSWERED_STORAGE);
+    if (!raw) return map;
+    for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, string>)) {
+      if (v === 'done' || v === 'skipped') map.set(k, v);
+    }
+  } catch {
+    //ignore storage errors
+  }
+  return map;
+}
+
+const answered = loadAnswered();
+const answeredKey = (run: Run, a: KalemAction) => `${run.answerId}:${a.id}`;
+
+function persistAnswered() {
+  try {
+    const entries = [...answered.entries()].slice(-200);
+    sessionStorage.setItem(ANSWERED_STORAGE, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    //ignore storage errors
+  }
+}
+
+/** The changes Kalem prepared: each confirmed (or skipped) with one press, with interactive point controls on tasks. */
 function Actions({ run }: { run: Run }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
-  const [state, setState] = useState<Record<string, 'busy' | 'done' | 'skipped'>>(() => Object.fromEntries(run.actions.filter((a) => a.state).map((a) => [a.id, a.state!])));
+  const [state, setState] = useState<Record<string, 'busy' | 'done' | 'skipped'>>(() => {
+    const first: Record<string, 'busy' | 'done' | 'skipped'> = {};
+    for (const a of run.actions) {
+      const s = a.state ?? answered.get(answeredKey(run, a));
+      if (s) first[a.id] = s;
+    }
+    return first;
+  });
+  const [points, setPoints] = useState<Record<string, number>>(() => {
+    const init: Record<string, number> = {};
+    for (const a of run.actions) {
+      if ((a.kind === 'create_task' || a.kind === 'edit_task') && a.points) init[a.id] = a.points;
+    }
+    return init;
+  });
   const [problem, setProblem] = useState('');
   const [opened, setOpened] = useState<Record<string, string | undefined>>({});
   const [batching, setBatching] = useState(false);
+  const busyLock = useRef(false);
   const open = run.actions.filter((a) => !state[a.id]);
   const working = Object.values(state).includes('busy');
 
@@ -699,24 +856,44 @@ function Actions({ run }: { run: Run }) {
       return next;
     });
 
-  const run_ = async (list: KalemAction[], yes: boolean) => {
-    if (!list.length || working) return;
+  const run_ = async (asked: KalemAction[], yes: boolean) => {
+    const list = asked.filter((a) => !answered.has(answeredKey(run, a)));
+    if (!list.length || working || busyLock.current) return;
+    busyLock.current = true;
     setState((s) => ({ ...s, ...Object.fromEntries(list.map((a) => [a.id, 'busy' as const])) }));
     setBatching(list.length > 1);
     setProblem('');
     try {
       if (yes) {
-        const tasks = await carryOut(list);
-        setOpened((o) => ({ ...o, ...tasks }));
+        const res = await carryOut(run.answerId, list, points);
+        if (Object.keys(res.opened).length) setOpened((o) => ({ ...o, ...res.opened }));
+        if (res.succeeded.length) {
+          for (const a of res.succeeded) answered.set(answeredKey(run, a), 'done');
+          persistAnswered();
+          settle(res.succeeded, 'done');
+          await runs
+            .mark(run.answerId, res.succeeded.length === 1 ? res.succeeded[0].id : res.succeeded.map((a) => a.id), 'done')
+            .catch(() => undefined);
+        }
+        if (res.failed.length) {
+          const b = useApp.getState().backend;
+          setProblem(b ? b.explain(res.error) : ApiError.from(res.error).message);
+          settle(res.failed, null);
+        }
+      } else {
+        for (const a of list) answered.set(answeredKey(run, a), 'skipped');
+        persistAnswered();
+        settle(list, 'skipped');
+        await runs.mark(run.answerId, list.length === 1 ? list[0].id : list.map((a) => a.id), 'skipped').catch(() => undefined);
       }
-      settle(list, yes ? 'done' : 'skipped');
-      void runs.mark(run.answerId, list.length === 1 ? list[0].id : list.map((a) => a.id), yes ? 'done' : 'skipped').catch(() => undefined);
     } catch (e) {
       const b = useApp.getState().backend;
       setProblem(b ? b.explain(e) : ApiError.from(e).message);
       settle(list, null);
+    } finally {
+      busyLock.current = false;
+      setBatching(false);
     }
-    setBatching(false);
   };
 
   return (
@@ -740,7 +917,9 @@ function Actions({ run }: { run: Run }) {
       <ul>
         {run.actions.map((a) => {
           const s = state[a.id];
-          const d = describe(t, lang, a);
+          const chosenPts = points[a.id] ?? a.points;
+          const d = describe(t, lang, a, chosenPts);
+          const canSize = !s && (a.kind === 'create_task' || (a.kind === 'edit_task' && a.points !== undefined));
           return (
             <li key={a.id} className="kl-action" data-state={s ?? 'open'}>
               <span className="kl-action-icon" data-kind={a.kind} aria-hidden="true">
@@ -752,6 +931,21 @@ function Actions({ run }: { run: Run }) {
                 <b>{d.what}</b>
                 {d.detail && <small>{d.detail}</small>}
                 {a.why && <q>{a.why}</q>}
+                {canSize && (
+                  <div className="kl-pts" role="group" aria-label={t('kalem.pointsPick')}>
+                    {POINTS.map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={chosenPts === n}
+                        disabled={working}
+                        onClick={() => setPoints((p) => ({ ...p, [a.id]: n }))}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="kl-action-end">
                 {s === 'done' ? (
@@ -773,7 +967,7 @@ function Actions({ run }: { run: Run }) {
                     <Button small tone="ghost" disabled={working} onClick={() => void run_([a], false)}>
                       {t('action.skip')}
                     </Button>
-                    <Button small tone="secondary" busy={s === 'busy' && !batching} disabled={working && s !== 'busy'} onClick={() => void run_([a], true)}>
+                    <Button small tone="secondary" busy={s === 'busy' && !batching} disabled={working} onClick={() => void run_([a], true)}>
                       {t('action.do')}
                     </Button>
                   </>
@@ -958,29 +1152,143 @@ interface BriefBody {
   headline: string;
   items: { kind: string; text: string }[];
   decision: { text: string };
+  visuals?: Visual[];
+}
+
+function parseBrief(row: BriefRow | undefined): BriefBody | null {
+  if (!row?.body) return null;
+  try {
+    return JSON.parse(row.body) as BriefBody;
+  } catch {
+    return null;
+  }
+}
+
+function pickBrief(rows: BriefRow[], lang: string): BriefRow | undefined {
+  return rows.find((r) => r.language === lang) ?? rows[0];
 }
 
 function Today({ project }: { project: string }) {
   const { lang } = useApp();
   const t = useT();
-  const [body, setBody] = useState<BriefBody | null>(null);
-  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
+  const [body, setBody] = useState<BriefBody | null>(() => {
+    const live = useApp.getState().backend as LiveBoard | null;
+    return parseBrief(pickBrief(live?.briefs ?? [], lang));
+  });
+  const [state, setState] = useState<'idle' | 'working' | 'failed'>('idle');
   const [problem, setProblem] = useState('');
+  const closedRef = useRef(false);
+  const timerRef = useRef(0);
+  const requestingRef = useRef(false);
+
+  const loadLatest = useCallback(async () => {
+    const page = await tables.listRows<BriefRow>({
+      tableId: 'briefs',
+      queries: [Query.equal('project', project), Query.orderDesc('day'), Query.limit(4)],
+    });
+    const chosen = pickBrief(page.rows, lang);
+    if (chosen) {
+      (useApp.getState().backend as LiveBoard | null)?.keepBrief(chosen);
+      const parsed = parseBrief(chosen);
+      if (parsed && !closedRef.current) setBody(parsed);
+    }
+  }, [project, lang]);
+
+  const pollStatus = useCallback(
+    (startedAt: number) => {
+      window.clearTimeout(timerRef.current);
+      const tick = async () => {
+        if (closedRef.current) return;
+        if (Date.now() - startedAt > 160_000) {
+          setProblem(failText(t, 'kalem_slow', ''));
+          setState('failed');
+          return;
+        }
+        try {
+          const res = await kalem.briefStatus(project, lang);
+          if (closedRef.current) return;
+          if (res.status === 'done') {
+            await loadLatest();
+            if (!closedRef.current) setState('idle');
+            return;
+          }
+          if (res.status === 'failed') {
+            setProblem(failText(t, res.error || 'kalem_unavailable', ''));
+            setState('failed');
+            return;
+          }
+          if (res.status === 'idle') {
+            await loadLatest();
+            if (!closedRef.current) setState('idle');
+            return;
+          }
+        } catch (e) {
+          const err = ApiError.from(e);
+          if (err.status === 401 || err.status === 403 || err.status === 404) {
+            setProblem(failText(t, err.code, err.message));
+            setState('failed');
+            return;
+          }
+        }
+        if (!closedRef.current) {
+          timerRef.current = window.setTimeout(() => void tick(), document.hidden ? 6000 : 2500);
+        }
+      };
+      timerRef.current = window.setTimeout(() => void tick(), 2000);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [project, lang, loadLatest],
+  );
+
+  //hydrate existing brief and resume in-progress brief after page reload
+  useEffect(() => {
+    closedRef.current = false;
+    void loadLatest().catch(() => undefined);
+    kalem
+      .briefStatus(project, lang)
+      .then((res) => {
+        if (closedRef.current) return;
+        if (res.status === 'working') {
+          setState('working');
+          pollStatus(Date.now());
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      closedRef.current = true;
+      window.clearTimeout(timerRef.current);
+    };
+  }, [project, lang, loadLatest, pollStatus]);
+
   const make = async () => {
-    setState('busy');
+    if (requestingRef.current || state === 'working') return;
+    requestingRef.current = true;
+    setProblem('');
+    setState('working');
     try {
-      const { brief } = await kalem.brief(project, lang);
-      setBody(JSON.parse(brief.body) as BriefBody);
-      setState('idle');
+      await kalem.briefAsync(project, lang);
+      if (!closedRef.current) pollStatus(Date.now());
     } catch (e) {
       const err = ApiError.from(e);
-      setProblem(failText(t, err.code, err.message));
-      setState('failed');
+      if (!closedRef.current) {
+        setProblem(failText(t, err.code, err.message));
+        setState('failed');
+      }
+    } finally {
+      requestingRef.current = false;
     }
   };
+
   return (
     <section className="kl-pane">
       <p className="kl-lead">{t('kalem.briefLead')}</p>
+      {state === 'working' && (
+        <div className="kl-writing" role="status" aria-live="polite">
+          <span className="kl-writing-spin" aria-hidden="true" />
+          <b>{t('kalem.briefWriting')}</b>
+          <small>{t('kalem.briefWritingHint')}</small>
+        </div>
+      )}
       {body ? (
         <div className="kl-brief" dir="auto">
           <h3>{body.headline}</h3>
@@ -992,12 +1300,13 @@ function Today({ project }: { project: string }) {
             ))}
           </ul>
           {body.decision?.text && <p className="kl-decide">{body.decision.text}</p>}
+          {body.visuals && body.visuals.length > 0 && <VisualList visuals={body.visuals} />}
         </div>
       ) : (
-        <p className="kl-empty">{t('kalem.briefNone')}</p>
+        state !== 'working' && <p className="kl-empty">{t('kalem.briefNone')}</p>
       )}
-      {state === 'failed' && <p className="kl-problem">{problem}</p>}
-      <Button busy={state === 'busy'} onClick={() => void make()}>
+      {state === 'failed' && <p className="kl-problem" role="alert">{problem}</p>}
+      <Button busy={state === 'working'} disabled={state === 'working'} onClick={() => void make()}>
         {body ? t('kalem.briefAgain') : t('kalem.briefMake')}
       </Button>
     </section>
@@ -1102,7 +1411,7 @@ function Meeting({ project }: { project: string }) {
           </div>
         </div>
       )}
-      {problem && <p className="kl-problem">{problem}</p>}
+      {problem && <p className="kl-problem" role="alert">{problem}</p>}
     </section>
   );
 }
@@ -1117,6 +1426,7 @@ function Log({ project }: { project: string }) {
   const draft = async () => {
     setBusy(true);
     setProblem('');
+    setCopied(false);
     try {
       setLog(await kalem.log(project, lang));
     } catch (e) {
@@ -1131,6 +1441,7 @@ function Log({ project }: { project: string }) {
       <p className="kl-lead">{t('kalem.logLead')}</p>
       {log && (
         <div className="kl-log" dir="auto">
+          {log.visuals && log.visuals.length > 0 && <VisualList visuals={log.visuals} />}
           {log.people.map((p) => (
             <div key={p.member}>
               <h4>{p.first}</h4>
@@ -1156,7 +1467,7 @@ function Log({ project }: { project: string }) {
           </Button>
         </div>
       )}
-      {problem && <p className="kl-problem">{problem}</p>}
+      {problem && <p className="kl-problem" role="alert">{problem}</p>}
       <Button busy={busy} onClick={() => void draft()}>
         {log ? t('kalem.logAgain') : t('kalem.logMake')}
       </Button>

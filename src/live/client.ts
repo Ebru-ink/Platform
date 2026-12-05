@@ -1,11 +1,20 @@
-import { Account, Client, Functions, Realtime, Storage, TablesDB, Teams } from 'appwrite';
-import { APPWRITE } from './config.ts';
+import { api } from './api.ts';
+import type { Membership, Row } from './records.ts';
+export const account = {
+  updateName: ({ name }: { name: string }) => api('/auth/account', 'PATCH', { name }),
+};
 
-/** One Appwrite client for the whole app, and the services the board uses. */
-export const client = new Client().setEndpoint(APPWRITE.endpoint).setProject(APPWRITE.project);
-export const account = new Account(client);
-export const tables = new TablesDB(client);
-export const teams = new Teams(client);
-export const functions = new Functions(client);
-export const storage = new Storage(client);
-export const realtime = new Realtime(client);
+export const tables = {
+  getRow: <T extends Row>({ tableId, rowId }: { tableId: string; rowId: string }) =>
+    api<T>('/rows/' + encodeURIComponent(tableId) + '/' + encodeURIComponent(rowId)),
+  listRows: <T extends Row>({ tableId, queries }: { tableId: string; queries: string[] }): Promise<{ rows: T[] }> => {
+    const search = new URLSearchParams(queries.map((q) => ['queries[]', q]));
+    return api<{ rows: T[] }>('/rows/' + encodeURIComponent(tableId) + '?' + search);
+  },
+};
+
+export const teams = {
+  list: () => api<{ teams: Array<{ $id: string; name: string }> }>('/teams'),
+  listMemberships: ({ teamId }: { teamId: string }) =>
+    api<{ memberships: Membership[] }>('/teams/' + encodeURIComponent(teamId) + '/memberships'),
+};

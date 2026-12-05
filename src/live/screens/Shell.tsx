@@ -25,7 +25,7 @@ export function Shell({ user, place, onSignOut, children }: { user: User; place:
         <a className="rail-home" href="#/" aria-label={t('rail.projects')}>
           <Flower />
         </a>
-        <ul>
+        <ul role="list">
           {drops.map((d) => (
             <li key={d.id}>
               <a className="rail-drop" href={d.href} aria-current={place === d.id ? 'page' : undefined} style={{ '--c': d.color } as React.CSSProperties}>

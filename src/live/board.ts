@@ -6,11 +6,10 @@ import { rightsOf } from '../app/rights.ts';
 import { classify, useApp, type BoardBackend, type LiveInfo, type SkillLists, type TaskEdit } from '../app/store.ts';
 import { ApiError } from './errors.ts';
 import { report } from './monitor.ts';
-import { toCriteria, toPeople, toTasks, toTeam, type MemberRow, type TaskRow } from './model.ts';
+import { toCriteria, toPeople, toTasks, toTeam, type BriefRow, type MemberRow, type TaskRow } from './model.ts';
 import { board, projects, type BatchInput, type TaskInput } from './services.ts';
 import { apply, follow, loadRows, type Change, type Rows } from './workspace.ts';
 import { tables } from './client.ts';
-import { APPWRITE } from './config.ts';
 
 /**
  * A real project on the board. It loads the rows, keeps them live through Realtime, and carries out the board's
@@ -36,7 +35,10 @@ export class LiveBoard implements BoardBackend {
     const owner = memberships.some((m) => m.userId === this.userId && m.roles.includes('owner'));
     const { team, people, tasks, rubric } = this.derive();
     useApp.getState().openLive(this.info(me, owner), team, people, tasks, rubric, this);
-    this.stopFollowing = await follow(this.project, (c) => this.onChange(c)).catch(() => null);
+    this.stopFollowing = follow(this.project, (rows, owner) => {
+      this.rows = rows;
+      this.push(owner);
+    });
   }
 
   /** Stops listening; the board goes back to whatever opens next. */
@@ -53,7 +55,7 @@ export class LiveBoard implements BoardBackend {
     const p = this.rows.project;
     return {
       project: p.$id, name: p.name, course: p.course, me: me.$id, userId: this.userId, owner, kalemOn: p.kalem, archived: p.archived, language: p.language,
-      starts: p.starts, deadline: p.deadline, weekend: p.weekend ?? [5, 6], timezone: p.timezone,
+      starts: p.starts, deadline: p.deadline, description: p.description ?? '', timezone: p.timezone,
     };
   }
 
@@ -66,10 +68,10 @@ export class LiveBoard implements BoardBackend {
   }
 
   /** Whatever changed, the board is drawn again from the rows. */
-  private push(): void {
+  private push(owner?: boolean): void {
     const me = this.me();
     const live = useApp.getState().live;
-    useApp.getState().syncLive({ ...this.derive(), live: me && live ? { ...live, ...this.info(me, live.owner) } : live });
+    useApp.getState().syncLive({ ...this.derive(), live: me && live ? { ...live, ...this.info(me, owner ?? live.owner) } : live });
   }
 
   private onChange(c: Change): void {
@@ -149,7 +151,7 @@ export class LiveBoard implements BoardBackend {
   /** Reads one task again, after someone else changed it. */
   private async refresh(id: string): Promise<void> {
     try {
-      const row = await tables.getRow<TaskRow>({ databaseId: APPWRITE.database, tableId: 'tasks', rowId: id });
+      const row = await tables.getRow<TaskRow>({ tableId: 'tasks', rowId: id });
       this.onChange({ table: 'tasks', row: row as unknown as Change['row'], deleted: row.removed });
     } catch {
       this.onChange({ table: 'tasks', row: { $id: id } as Change['row'], deleted: true });
@@ -261,7 +263,7 @@ export class LiveBoard implements BoardBackend {
     const task = useApp.getState().tasks.find((t) => t.id === id);
     if (!task) return;
     const c = classify(file.name, task);
-    const fileId = await board.upload(file, this.userId, onProgress);
+    const fileId = await board.upload(file, this.project, onProgress);
     const row = await board.addEvidence({ task: id, kind: c.kind, title: file.name.slice(0, 200), file: fileId, source: 'Upload' });
     this.onChange({ table: 'evidence', row: row as unknown as Change['row'], deleted: false });
   }
@@ -317,8 +319,17 @@ export class LiveBoard implements BoardBackend {
     this.quietly(this.send(last.task, this.update(last.task, { owners })));
   }
 
-  async setRubric(name: string, criteria: Criterion[], sample = false): Promise<void> {
-    const row = await projects.setRubric(this.project, { name, sample, criteria: criteria.map((c) => ({ name: c.name, marks: c.marks, asks: c.asks })) });
+  /** Keeps a freshly fetched brief row in the live workspace cache. */
+  keepBrief(row: BriefRow): void {
+    this.onChange({ table: 'briefs', row: row as unknown as Change['row'], deleted: false });
+  }
+
+  async setRubric(name: string, criteria: Criterion[], sample = false, idempotencyKey?: string): Promise<void> {
+    const row = await projects.setRubric(
+      this.project,
+      { name, sample, criteria: criteria.map((c) => ({ name: c.name, marks: c.marks, asks: c.asks })) },
+      idempotencyKey,
+    );
     this.onChange({ table: 'rubrics', row: row as unknown as Change['row'], deleted: false });
   }
 
@@ -335,8 +346,8 @@ export class LiveBoard implements BoardBackend {
   }
 
   /** Changes the person confirmed together, written by the server in one request; the board shows them at once. */
-  async applyBatch(input: Omit<BatchInput, 'project'>): Promise<TaskRow[]> {
-    const out = await board.batch({ project: this.project, ...input });
+  async applyBatch(input: Omit<BatchInput, 'project'>, idempotencyKey?: string): Promise<TaskRow[]> {
+    const out = await board.batch({ project: this.project, ...input }, idempotencyKey);
     const ids = new Set(out.tasks.map((t) => t.$id));
     const decided = new Set(out.decisions.map((d) => d.$id));
     this.rows = {
@@ -360,6 +371,6 @@ export class LiveBoard implements BoardBackend {
   }
 
   fileUrl(id: string): string {
-    return board.fileUrl(id);
+    return board.fileUrl(this.project, id);
   }
 }

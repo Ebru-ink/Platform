@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run engine:report
+      - name: Verify production CSP includes Enzonic API and Rapidfile origins
+        run: |
+          grep -q 'https://api.ebru.ink' dist/index.html
+          grep -q 'https://api.rapidfile.cc' dist/index.html
+          grep -q 'https://cdn.rapidfile.cc' dist/index.html

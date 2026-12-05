@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { OVERLOAD } from '../../engine/fairguard.ts';
 import { reducedMotion } from '../motion.ts';
 import { Ring } from './Ring.tsx';
 import { feel } from './week.ts';
@@ -29,7 +30,7 @@ export function Mate({ id, ratio, was, index, paper, chosen, onChoose }: Props) 
   }, [index]);
 
   return (
-    <li className="mate" data-member={id} data-full={ratio > 1} data-trying={changed} style={{ '--c': p.hex } as React.CSSProperties}>
+    <li className="mate" data-member={id} data-full={ratio > OVERLOAD} data-trying={changed} style={{ '--c': p.hex } as React.CSSProperties}>
       <button type="button" aria-pressed={chosen} aria-label={t('mate.label', { name: p.name, n: percent })} onClick={() => onChoose(id)}>
         <span className="mate-ring">
           <Ring person={p} ratio={drawn ? ratio : 0} paper={paper} />

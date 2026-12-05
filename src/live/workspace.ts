@@ -1,6 +1,6 @@
-import { Channel, Query, type Models, type RealtimeResponseEvent } from 'appwrite';
-import { realtime, tables } from './client.ts';
-import { APPWRITE } from './config.ts';
+import { Query, type Row } from './records.ts';
+import { api } from './api.ts';
+import { tables } from './client.ts';
 import { ApiError } from './errors.ts';
 import type { BriefRow, DecisionRow, EvidenceRow, MemberRow, MoveRow, ProjectRow, RubricRow, TaskRow } from './model.ts';
 
@@ -19,15 +19,13 @@ export interface Rows {
 const TABLES = ['members', 'tasks', 'evidence', 'decisions', 'rubrics', 'moves', 'briefs'] as const;
 type Table = (typeof TABLES)[number];
 
-async function all<T extends Models.Row>(table: string, queries: string[]): Promise<T[]> {
+async function all<T extends Row>(table: string, queries: string[]): Promise<T[]> {
   const out: T[] = [];
   let cursor: string | null = null;
   for (;;) {
-    const page: Models.RowList<T> = await tables.listRows<T>({
-      databaseId: APPWRITE.database,
+    const page: { rows: T[] } = await tables.listRows<T>({
       tableId: table,
       queries: [...queries, Query.limit(500), ...(cursor ? [Query.cursorAfter(cursor)] : [])],
-      total: false,
     });
     out.push(...page.rows);
     if (page.rows.length < 500) return out;
@@ -45,12 +43,12 @@ export async function myProjects(teamIds: string[]): Promise<ProjectRow[]> {
   }
 }
 
-/** Loads a project's board. Appwrite returns only the rows the person may read. */
+/** Loads a project's board through its authorized data routes. */
 export async function loadRows(project: string): Promise<Rows> {
   const of = [Query.equal('project', project)];
   try {
     const [p, members, tasks, evidence, decisions, rubrics, moves, briefs] = await Promise.all([
-      tables.getRow<ProjectRow>({ databaseId: APPWRITE.database, tableId: 'projects', rowId: project }),
+      tables.getRow<ProjectRow>({ tableId: 'projects', rowId: project }),
       all<MemberRow>('members', of),
       all<TaskRow>('tasks', [...of, Query.equal('removed', false)]),
       all<EvidenceRow>('evidence', [...of, Query.equal('removed', false)]),
@@ -68,13 +66,13 @@ export async function loadRows(project: string): Promise<Rows> {
 /** A change Realtime delivered: which table, the row, and whether it is gone. */
 export interface Change {
   table: Table | 'projects';
-  row: Models.Row & Record<string, unknown>;
+  row: Row & Record<string, unknown>;
   deleted: boolean;
 }
 
 /** Applies a change to the rows: replaces, adds or removes the row; leaves the rest as it was. */
 export function apply(rows: Rows, c: Change): Rows {
-  const upsert = <T extends Models.Row>(list: T[], keep: (r: T) => boolean): T[] => {
+  const upsert = <T extends Row>(list: T[], keep: (r: T) => boolean): T[] => {
     const row = c.row as unknown as T;
     const rest = list.filter((r) => r.$id !== row.$id);
     return c.deleted || !keep(row) ? rest : [...rest, row];
@@ -102,15 +100,42 @@ export function apply(rows: Rows, c: Change): Rows {
   return rows;
 }
 
-/** Listens to every change of a project's rows. Returns the way to stop. */
-export async function follow(project: string, onChange: (c: Change) => void): Promise<() => void> {
-  const db = Channel.tablesdb(APPWRITE.database);
-  const channels = [...TABLES.map((t) => db.table(t).row()), db.table('projects').row(project)];
-  const sub = await realtime.subscribe(channels, (event: RealtimeResponseEvent<Models.Row & Record<string, unknown>>) => {
-    const row = event.payload;
-    const table = (event.channels.map((ch) => /\.tables\.([a-z]+)\.rows/.exec(ch)?.[1]).find(Boolean) ?? '') as Change['table'];
-    if (!row || (table !== 'projects' && row.project !== project)) return;
-    onChange({ table, row, deleted: event.events.some((e) => e.endsWith('.delete')) });
-  });
-  return () => void sub.close();
+/** Check one revision while the board is visible, and fetch rows only when it changes. */
+export function follow(project: string, onChange: (rows: Rows, owner: boolean) => void): () => void {
+  let closed = false;
+  let inFlight = false;
+  let timer = 0;
+  let previous = '';
+  let delay = 6_000;
+  const schedule = () => {
+    if (!closed && !document.hidden) timer = window.setTimeout(check, delay + Math.random() * 1000);
+  };
+  const check = async () => {
+    window.clearTimeout(timer);
+    if (closed || document.hidden || inFlight) return;
+    inFlight = true;
+    try {
+      const state = await api<{ revision: string; owner: boolean }>('/projects/' + encodeURIComponent(project) + '/revision');
+      if (state.revision !== previous && !closed) {
+        const rows = await loadRows(project);
+        if (!closed) onChange(rows, state.owner);
+        previous = state.revision;
+      }
+      delay = 6_000;
+    } catch (e) {
+      const problem = ApiError.from(e);
+      if (problem.status === 401 || problem.status === 403 || problem.status === 404) closed = true;
+      delay = Math.min(60_000, delay * 2);
+    } finally {
+      inFlight = false;
+      schedule();
+    }
+  };
+  document.addEventListener('visibilitychange', check);
+  void check();
+  return () => {
+    closed = true;
+    window.clearTimeout(timer);
+    document.removeEventListener('visibilitychange', check);
+  };
 }

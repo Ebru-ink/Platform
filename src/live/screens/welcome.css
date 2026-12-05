@@ -105,9 +105,11 @@
     background 0.2s;
 }
 
-.wl-lang:hover {
-  color: var(--fg);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .wl-lang:hover {
+    color: var(--fg);
+    background: var(--surface-2);
+  }
 }
 
 .wl-stack {
@@ -158,17 +160,15 @@
     box-shadow 0.18s;
 }
 
-.wl-google:hover:not(:disabled) {
-  background: #1d1d1f;
-  box-shadow: inset 0 0 0 1px #c4c7c5;
+@media (hover: hover) {
+  .wl-google:hover:not(:disabled) {
+    background: #1d1d1f;
+    box-shadow: inset 0 0 0 1px #c4c7c5;
+  }
 }
 
 .wl-google:disabled {
   cursor: progress;
-}
-
-.wl-google[aria-busy='true'] span {
-  opacity: 0.6;
 }
 
 .wl-google svg {
@@ -262,6 +262,7 @@
   text-decoration-thickness: 1.5px;
 }
 
+/* Narrow screens: the page scrolls as one (not inside itself), the ink is a short banner above the form, and the form is reachable at once */
 @media (max-width: 900px) {
   .wl {
     grid-template-columns: minmax(0, 1fr);
@@ -270,10 +271,27 @@
   .wl-ink {
     position: relative;
     top: 0;
-    height: auto;
-    min-height: min(520px, 60svh);
+    gap: 16px;
+    height: clamp(180px, 28svh, 250px);
+    min-height: 0;
     margin: 10px 10px 0;
+    padding: 20px;
     border-radius: 26px;
+  }
+
+  .wl-mark {
+    width: 40px;
+    height: 40px;
+  }
+
+  .wl-words h1 {
+    font-size: clamp(30px, 8.6vw, 46px);
+  }
+
+  .wl-words p {
+    margin-top: 10px;
+    font-size: 15px;
+    line-height: 1.45;
   }
 
   .wl-door {
@@ -286,6 +304,28 @@
 
   .wl-stack {
     margin: 0 auto;
+    padding-block: 8px 32px;
+  }
+}
+
+/* where the document itself scrolls (app.css, 860px), the page is not a scroller of its own */
+@media (max-width: 860px) {
+  .wl {
+    height: auto;
+    min-height: 100svh;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+}
+
+/* a short screen (a phone on its side) keeps only the headline on the banner */
+@media (max-width: 900px) and (max-height: 520px) {
+  .wl-words p {
+    display: none;
+  }
+
+  .wl-ink {
+    height: 150px;
   }
 }
 

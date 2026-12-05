@@ -1,6 +1,6 @@
-import { Channel, ExecutionMethod, Query, type Models, type RealtimeResponseEvent } from 'appwrite';
-import { functions, realtime, tables } from './client.ts';
-import { APPWRITE, FUNCTIONS } from './config.ts';
+import { Query, type Row } from './records.ts';
+import { tables } from './client.ts';
+import { FUNCTIONS } from './config.ts';
 import { ApiError } from './errors.ts';
 import { gateway } from './gateway.ts';
 
@@ -46,6 +46,26 @@ export interface KalemAction {
   state?: 'done' | 'skipped';
 }
 
+/** One bar in a verified visual chart built from the engines' own numbers. */
+export interface VisualBar {
+  ref?: string;
+  id?: string;
+  label: string;
+  value: number;
+  max?: number;
+  share?: number;
+  extra?: number;
+  status?: string;
+}
+
+/** A structured chart or card attached to Kalem's answer, brief or contribution log. */
+export interface Visual {
+  kind: 'workload' | 'progress' | 'proof' | 'rubric' | 'points';
+  balance?: number;
+  total?: number;
+  bars: VisualBar[];
+}
+
 /** A question and Kalem's answer to it, live while Kalem works. */
 export interface Run {
   question: string;
@@ -60,6 +80,7 @@ export interface Run {
   cited: string[];
   moves: string[];
   actions: KalemAction[];
+  visuals: Visual[];
   /** Why it failed, as a code the app turns into words. */
   error?: string;
   at: string;
@@ -83,7 +104,7 @@ export interface Chat {
   at: string;
 }
 
-interface ThreadRow extends Models.Row {
+interface ThreadRow extends Row {
   project: string;
   userId: string;
   chat?: string | null;
@@ -110,8 +131,8 @@ function parse<T>(raw: string | null | undefined, fallback: T): T {
 }
 
 /** Reads the answer's row into the parts of a run. */
-function answerOf(row: ThreadRow): Pick<Run, 'status' | 'text' | 'steps' | 'refs' | 'cited' | 'moves' | 'actions' | 'error'> {
-  const cites = parse<{ refs?: Record<string, RefInfo>; cited?: string[]; actions?: KalemAction[]; error?: string }>(row.cites, {});
+function answerOf(row: ThreadRow): Pick<Run, 'status' | 'text' | 'steps' | 'refs' | 'cited' | 'moves' | 'actions' | 'visuals' | 'error'> {
+  const cites = parse<{ refs?: Record<string, RefInfo>; cited?: string[]; actions?: KalemAction[]; visuals?: Visual[]; error?: string }>(row.cites, {});
   return {
     status: row.status ?? 'done',
     text: row.body === WORKING ? '' : row.body,
@@ -120,6 +141,7 @@ function answerOf(row: ThreadRow): Pick<Run, 'status' | 'text' | 'steps' | 'refs
     cited: cites.cited ?? [],
     moves: row.moves ?? [],
     actions: cites.actions ?? [],
+    visuals: cites.visuals ?? [],
     error: cites.error,
   };
 }
@@ -156,7 +178,7 @@ export class KalemRuns {
   async chats(project: string, userId: string, after?: string): Promise<{ chats: Chat[]; next?: string }> {
     const queries = [Query.equal('project', project), Query.equal('userId', userId), Query.equal('role', 'user'), Query.orderDesc('at'), Query.limit(CHAT_PAGE), Query.select(['$id', 'chat', 'body', 'at'])];
     if (after) queries.push(Query.cursorAfter(after));
-    const page = await tables.listRows<ThreadRow>({ databaseId: APPWRITE.database, tableId: 'threads', queries });
+    const page = await tables.listRows<ThreadRow>({ tableId: 'threads', queries });
     const chats = new Map<string, Chat>();
     // Newest first: the first row seen of a chat is its last message; its first question comes last.
     for (const row of page.rows) {
@@ -172,7 +194,7 @@ export class KalemRuns {
   async history(project: string, userId: string, chat: string): Promise<Run[]> {
     const queries = [Query.equal('project', project), Query.equal('userId', userId), Query.orderDesc('at'), Query.limit(40)];
     queries.push(chat === EARLIER ? Query.isNull('chat') : Query.equal('chat', chat));
-    const page = await tables.listRows<ThreadRow>({ databaseId: APPWRITE.database, tableId: 'threads', queries });
+    const page = await tables.listRows<ThreadRow>({ tableId: 'threads', queries });
     const rows = [...page.rows].reverse();
     const runs: Run[] = [];
     for (let i = 0; i < rows.length; i++) {
@@ -211,53 +233,48 @@ export class KalemRuns {
       cited: [],
       moves: [],
       actions: [],
+      visuals: [],
       files: files.map((f) => f.name),
     };
     let closed = false;
-    let lastHeard = Date.now();
-    let sub: { close(): Promise<void> } | null = null;
-    let watchdog = 0;
+    const started = Date.now();
+    let version = '';
+    let timer = 0;
     const stop = () => {
       if (closed) return;
       closed = true;
-      window.clearInterval(watchdog);
-      void sub?.close();
+      window.clearTimeout(timer);
     };
-    const update = (row: ThreadRow) => {
-      if (closed) return;
-      lastHeard = Date.now();
-      run = { ...run, ...answerOf(row) };
-      onUpdate(run);
-      if (run.status !== 'working') stop();
-    };
-    // Listen before starting, so no step is missed; then read the row once in case one already was.
-    sub = await realtime.subscribe(Channel.tablesdb(APPWRITE.database).table('threads').row(ids.answer), (event: RealtimeResponseEvent<ThreadRow>) => {
-      if (event.payload?.$id === ids.answer) update(event.payload);
-    });
-    watchdog = window.setInterval(() => {
-      if (Date.now() - lastHeard > PATIENCE_MS) {
-        run = { ...run, status: 'failed', error: 'kalem_slow' };
-        onUpdate(run);
-        stop();
-      }
-    }, 5000);
-    onUpdate(run);
-    try {
-      await functions.createExecution({
-        functionId: FUNCTIONS.kalem,
-        body: JSON.stringify({ question: ids.question, lang }),
-        async: true,
-        xpath: `/runs/${ids.answer}`,
-        method: ExecutionMethod.POST,
-        headers: { 'content-type': 'application/json' },
-      });
-      const row = await tables.getRow<ThreadRow>({ databaseId: APPWRITE.database, tableId: 'threads', rowId: ids.answer });
-      update(row);
-    } catch (e) {
-      const error = ApiError.from(e);
-      run = { ...run, status: 'failed', error: error.code };
+    const failed = (error: string) => {
+      run = { ...run, status: 'failed', error };
       onUpdate(run);
       stop();
+    };
+    const poll = async () => {
+      if (closed) return;
+      if (Date.now() - started > PATIENCE_MS) return failed('kalem_slow');
+      try {
+        const row = await tables.getRow<ThreadRow>({ tableId: 'threads', rowId: ids.answer });
+        if (closed) return;
+        if (row.$updatedAt !== version) {
+          version = row.$updatedAt;
+          run = { ...run, ...answerOf(row) };
+          onUpdate(run);
+          if (run.status !== 'working') return stop();
+        }
+      } catch (e) {
+        const error = ApiError.from(e);
+        if (!closed && (error.status === 401 || error.status === 403 || error.status === 404)) return failed(error.code);
+      }
+      if (!closed) timer = window.setTimeout(poll, document.hidden ? 6000 : 2000);
+    };
+    onUpdate(run);
+    try {
+      await gateway.call(FUNCTIONS.kalem, 'POST', `/runs/${ids.answer}`, { question: ids.question, lang });
+      void poll();
+    } catch (e) {
+      const error = ApiError.from(e);
+      failed(error.code);
     }
     return { stop, chat: ids.chat };
   }

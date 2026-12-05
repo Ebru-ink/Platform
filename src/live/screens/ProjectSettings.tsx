@@ -3,11 +3,12 @@ import { HEX, type InkName } from '../../brand/palette.ts';
 import { useChrome } from '../../app/chrome.ts';
 import { useApp, usePeople, useT, useTeam } from '../../app/store.ts';
 import { Button, Confirm, Field } from '../../app/ui.tsx';
-import { formatList, type Key } from '../../i18n/index.ts';
+import { formatDay, formatList, type Key } from '../../i18n/index.ts';
 import { ApiError } from '../errors.ts';
 import { goTo } from '../routes.ts';
 import { projects } from '../services.ts';
-import { DaysOff, LanguagePick } from './NewProject.tsx';
+import { KalemField, type FieldChange } from '../../app/kalem/KalemField.tsx';
+import { LanguagePick, type ProjectDraft } from './NewProject.tsx';
 
 const INKS: InkName[] = ['blue', 'verm', 'saff', 'pink', 'teal', 'bone'];
 
@@ -60,14 +61,34 @@ export function ProjectSettings({ project }: { project: string }) {
 
 function ProjectForm({ project }: { project: string }) {
   const t = useT();
-  const { live } = useApp();
-  const [form, setForm] = useState({ name: live!.name, course: live!.course ?? '', starts: live!.starts ?? '', deadline: live!.deadline, weekend: live!.weekend, language: live!.language, kalem: live!.kalemOn });
+  const { live, lang } = useApp();
+  const [form, setForm] = useState({ name: live!.name, course: live!.course ?? '', description: live!.description, starts: live!.starts ?? '', deadline: live!.deadline, language: live!.language, kalem: live!.kalemOn });
   const { busy, note, fields, run } = useSaver();
   const [archiving, setArchiving] = useState(false);
   const archive = useSaver();
   const owner = live!.owner;
   const locked = !owner || live!.archived;
-  const toggleDay = (d: number) => setForm((f) => ({ ...f, weekend: f.weekend.includes(d) ? f.weekend.filter((x) => x !== d) : [...f.weekend, d].sort() }));
+  const isDay = (s: string | null): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
+  //kalem fills the project's own fields here; tasks and rubric live on their own pages
+  const changes = (d: ProjectDraft): FieldChange[] => {
+    const out: FieldChange[] = [];
+    const text = (label: string, was: string, now: string | null) => now && now !== was && out.push({ label, was: was || undefined, now });
+    text(t('new.name'), form.name, d.name);
+    text(t('new.course'), form.course, d.course);
+    text(t('new.description'), form.description, d.description);
+    if (isDay(d.starts) && d.starts !== form.starts) out.push({ label: t('new.starts'), was: form.starts ? formatDay(lang, form.starts) : undefined, now: formatDay(lang, d.starts) });
+    if (isDay(d.deadline) && d.deadline !== form.deadline) out.push({ label: t('new.deadline'), was: form.deadline ? formatDay(lang, form.deadline) : undefined, now: formatDay(lang, d.deadline) });
+    return out;
+  };
+  const use = (d: ProjectDraft) =>
+    setForm((f) => ({
+      ...f,
+      name: d.name ?? f.name,
+      course: d.course ?? f.course,
+      description: d.description ?? f.description,
+      starts: isDay(d.starts) ? d.starts : f.starts,
+      deadline: isDay(d.deadline) ? d.deadline : f.deadline,
+    }));
   return (
     <>
       <form
@@ -86,6 +107,10 @@ function ProjectForm({ project }: { project: string }) {
             <input maxLength={160} dir="auto" value={form.course} disabled={locked} onChange={(e) => setForm({ ...form, course: e.target.value })} />
           </Field>
         </div>
+        <Field label={t('new.description')} optional={t('new.optional')} problem={fields.description}>
+          <textarea maxLength={1000} dir="auto" rows={3} value={form.description} disabled={locked} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        </Field>
+        {!locked && <KalemField<ProjectDraft> form="project" project={project} field="description" values={form} changes={changes} onUse={use} placeholder={t('kf.settingsPlaceholder')} />}
         <div className="form-row">
           <Field label={t('new.starts')} problem={fields.starts}>
             <input type="date" value={form.starts} disabled={locked} onChange={(e) => setForm({ ...form, starts: e.target.value })} />
@@ -94,7 +119,6 @@ function ProjectForm({ project }: { project: string }) {
             <input type="date" required min={form.starts || undefined} value={form.deadline} disabled={locked} onChange={(e) => setForm({ ...form, deadline: e.target.value })} />
           </Field>
         </div>
-        <DaysOff weekend={form.weekend} onToggle={toggleDay} problem={fields.weekend} disabled={locked} />
         <LanguagePick value={form.language} onPick={(language) => setForm({ ...form, language })} disabled={locked} />
         <label className="switch-row">
           <input type="checkbox" checked={form.kalem} disabled={locked} onChange={(e) => setForm({ ...form, kalem: e.target.checked })} />
@@ -139,7 +163,7 @@ function ProjectForm({ project }: { project: string }) {
       {archiving && (
         <Confirm
           title={live!.archived ? t('settings.unarchiveTitle') : t('settings.archiveTitle')}
-          body={live!.archived ? t('settings.unarchiveHint') : t('settings.archiveHint')}
+          body={live!.archived ? t('settings.unarchiveHint') : t('settings.archiveConfirmBody')}
           yes={live!.archived ? t('settings.unarchive') : t('settings.archive')}
           no={t('new.cancel')}
           danger={!live!.archived}
@@ -162,9 +186,9 @@ function MeForm({ project }: { project: string }) {
   const myInk = people.find((p) => p.id === live?.me)?.ink ?? 'blue';
   const taken = new Set(people.filter((p) => p.id !== live?.me).map((p) => p.ink));
   const chrome = useChrome();
-  const [mine, setMine] = useState({ name: me?.name ?? '', first: me?.first ?? '', capacity: me?.capacity ?? 2, ink: myInk });
+  const [mine, setMine] = useState({ name: me?.name ?? '', first: me?.first ?? '', ink: myInk });
   const { busy, note, fields, run } = useSaver();
-  const save = () => run(() => projects.updateMe(project, { name: mine.name, first: mine.first, capacity: Number(mine.capacity), ink: mine.ink }));
+  const save = () => run(() => projects.updateMe(project, { name: mine.name, first: mine.first, ink: mine.ink }));
   return (
     <form
       className="card section form"
@@ -192,11 +216,7 @@ function MeForm({ project }: { project: string }) {
           </Button>
         </p>
       </div>
-      <div className="form-row">
-        <Field label={t('me.capacity')} hint={t('me.capacityHint')} problem={fields.capacity}>
-          <input type="number" min={0.5} max={8} step={0.5} value={mine.capacity} onChange={(e) => setMine({ ...mine, capacity: Number(e.target.value) })} />
-        </Field>
-        <fieldset className="field">
+      <fieldset className="field">
           <legend className="field-label">{t('me.ink')}</legend>
           <div className="inks" role="radiogroup" aria-label={t('me.ink')}>
             {INKS.map((ink) => (
@@ -209,7 +229,6 @@ function MeForm({ project }: { project: string }) {
           </div>
           <small className="field-hint">{fields.ink ?? t('me.inkHint')}</small>
         </fieldset>
-      </div>
       {note && (
         <p className="inline-note" data-tone={note.tone} role="status">
           {note.text}

@@ -5,7 +5,7 @@
 import { contributionReport, evidenceConfidence, proveTask, round1 } from '../../engine/fairproof.ts';
 import { alerts, forecast } from '../../engine/fairguard.ts';
 import type { Task, Team } from '../../engine/types.ts';
-import { formatList, formatWeekday, type Key, type Lang } from '../../i18n/index.ts';
+import { formatList, type Key, type Lang } from '../../i18n/index.ts';
 import { personIn, type Person } from '../people.ts';
 import { checkRubric, type Criterion } from '../../engine/rubric.ts';
 import { planFor, type View } from '../store.ts';
@@ -48,12 +48,12 @@ export function answer(id: string, t: T, lang: Lang, team: Team, people: Person[
       const a = alerts(f);
       const go = { view: 'guard' as const, label: t('kp.go.workload') };
       if (a.length === 0) {
-        const top = [...f.members].sort((x, y) => y.peak.ratio - x.peak.ratio)[0];
+        const top = [...f.members].sort((x, y) => y.load - x.load)[0];
         if (!top) return { text: t('kp.a.unknown'), about: [] };
-        return { text: t('kp.a.nobody', { name: top.member.first, n: pct(top.peak.ratio) }), about: [top.member.id], go };
+        return { text: t('kp.a.nobody', { name: top.member.first, n: pct(top.load) }), about: [top.member.id], go };
       }
       return {
-        text: t('kp.a.who', { name: a[0].member.first, day: formatWeekday(lang, a[0].day), n: pct(a[0].ratio), room: a[0].roomWith.first, m: pct(a[0].roomRatio) }),
+        text: t('kp.a.who', { name: a[0].member.first, n: pct(a[0].ratio), room: a[0].roomWith.first, m: pct(a[0].roomRatio) }),
         about: [a[0].member.id, a[0].roomWith.id],
         go,
       };

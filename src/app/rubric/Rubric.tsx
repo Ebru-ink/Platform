@@ -2,15 +2,22 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { HEX } from '../../brand/palette.ts';
 import { evidenceConfidence } from '../../engine/fairproof.ts';
 import { forecast } from '../../engine/fairguard.ts';
-import { checkRubric, parseRubric, type Criterion } from '../../engine/rubric.ts';
+import { checkRubric, makeCriterion, parseRubric, type Criterion } from '../../engine/rubric.ts';
 import type { Task } from '../../engine/types.ts';
 import { plain } from '../../i18n/index.ts';
 import { gsap, rise, useGSAP } from '../motion.ts';
 import { useApp, useT, useTeam } from '../store.ts';
 import { KalemAsk } from '../kalem/KalemAsk.tsx';
+import { KalemField, type FieldChange } from '../kalem/KalemField.tsx';
 import { Button, EmptyState } from '../ui.tsx';
 import { readText, UnreadableFile } from '../read.ts';
 import './rubric.css';
+
+interface RubricDraft {
+  name: string | null;
+  criteria: { name: string; marks: number; asks: string }[];
+  note?: string;
+}
 
 type T = ReturnType<typeof useT>;
 
@@ -33,7 +40,8 @@ function firstStep(t: T, c: Criterion): string {
  */
 export function Rubric() {
   const { tasks, rubric, setRubric, openTask, addTask, say, backend } = useApp();
-  const realProject = useApp((s) => s.live !== null);
+  const liveProject = useApp((s) => s.live);
+  const realProject = liveProject !== null;
   const [adding, setAdding] = useState(false);
   const tr = useT();
   const team = useTeam();
@@ -53,7 +61,7 @@ export function Rubric() {
   const found = checks.reduce((s, c) => s + c.criterion.marks * c.cover, 0);
   const missing = checks.filter((c) => !c.criterion.live && c.cover === 0).length;
   const current = checks[Math.min(picked, checks.length - 1)];
-  const helper = useMemo(() => [...forecast(team, tasks).members].sort((a, b) => a.peak.ratio - b.peak.ratio)[0], [team, tasks]);
+  const helper = useMemo(() => [...forecast(team, tasks).members].sort((a, b) => a.load - b.load)[0], [team, tasks]);
 
   useEffect(() => setPicked(0), [rubric.name, rubric.criteria]);
 
@@ -117,6 +125,27 @@ export function Rubric() {
     if (f) void load(f);
   };
 
+  const rubricChanges = (d: RubricDraft): FieldChange[] => {
+    const out: FieldChange[] = [];
+    if (d.name && d.name !== rubric.name) out.push({ label: tr('kf.rubricName'), was: rubric.name || undefined, now: d.name });
+    if (d.criteria.length) {
+      out.push({
+        label: tr('kf.criteria', { n: d.criteria.length }),
+        now: d.criteria.map((c) => `${c.name} (${c.marks})`).join(' · '),
+      });
+    }
+    return out;
+  };
+  const useRubricDraft = (d: RubricDraft) => {
+    const nextCriteria = d.criteria.length ? d.criteria.map((c, i) => makeCriterion(c.name, c.marks, c.asks, i)) : rubric.criteria;
+    if (!nextCriteria.length) return;
+    const nextName = d.name || rubric.name || tr('rubric.pasted');
+    setError(null);
+    void setRubric(nextName, nextCriteria)
+      .then(() => say(tr('rubric.found', { n: nextCriteria.length, marks: nextCriteria.reduce((s, c) => s + c.marks, 0) }), 'good'))
+      .catch((e) => setError(backend ? backend.explain(e) : tr('error.generic')));
+  };
+
   const loaders = (
     <>
       <Button busy={busy !== null && !pasting} disabled={busy !== null} onClick={() => file.current?.click()}>
@@ -172,6 +201,19 @@ export function Rubric() {
           <p className="inline-note rb-error" data-tone="bad" role="alert">
             {error}
           </p>
+        )}
+        {liveProject?.kalemOn && !liveProject.archived && (
+          <div className="rb-kalem">
+            <KalemField<RubricDraft>
+              form="rubric"
+              project={liveProject.project}
+              field="rubric"
+              values={{ name: rubric.name, criteria: rubric.criteria.map((c) => ({ name: c.name, marks: c.marks, asks: c.asks })) }}
+              changes={rubricChanges}
+              onUse={useRubricDraft}
+              placeholder={tr('kf.rubricPlaceholder')}
+            />
+          </div>
         )}
         {pasting && (
           <form
@@ -305,7 +347,7 @@ export function Rubric() {
                       <p>{tr('rubric.allProven')}</p>
                     ) : helper ? (
                       <div className="rb-add">
-                        <p>{tr('rubric.addFor', { task: firstStep(tr, current.criterion), name: helper.member.first, n: Math.round(helper.peak.ratio * 100) })}</p>
+                        <p>{tr('rubric.addFor', { task: firstStep(tr, current.criterion), name: helper.member.first, n: Math.round(helper.load * 100) })}</p>
                         <Button small busy={adding} onClick={() => void addFirst(current.criterion)}>
                           {tr('rubric.addIt', { name: helper.member.first })}
                         </Button>

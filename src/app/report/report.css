@@ -1,8 +1,21 @@
 .rp-head-act {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  align-items: stretch;
   gap: 8px;
+  width: min(100%, 560px);
+}
+
+.rp-head-act > .btn,
+.rp-head-act > .kalem-ask {
+  width: 100%;
+  max-width: none;
+  white-space: normal;
+  text-align: center;
+}
+
+.rp-head-act > .kalem-ask {
+  text-align: start;
 }
 
 .rp-bar {
@@ -52,8 +65,10 @@
   color: var(--ink);
 }
 
-.rp-pick button:not([aria-checked='true']):hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .rp-pick button:not([aria-checked='true']):hover {
+    background: var(--surface-2);
+  }
 }
 
 .rp-pick .rp-print {
@@ -165,8 +180,10 @@
   cursor: pointer;
 }
 
-.rp-page tbody tr:hover td {
-  background: rgb(8 8 13 / 5%);
+@media (hover: hover) {
+  .rp-page tbody tr:hover td {
+    background: rgb(8 8 13 / 5%);
+  }
 }
 
 .rp-page td button {

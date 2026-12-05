@@ -1,0 +1,162 @@
+/* Verified visuals inside Kalem answers, briefs and contribution logs: calm, high-contrast, RTL-safe */
+.kv-list {
+  display: grid;
+  gap: 10px;
+}
+
+.kv-card {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+.kv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.kv-head b {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--fg);
+}
+
+.kv-head small {
+  font-size: 12px;
+  color: var(--fg-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.kv-empty {
+  font-size: 13.5px;
+  color: var(--fg-3);
+}
+
+.kv-bars {
+  display: grid;
+  gap: 9px;
+}
+
+.kv-row {
+  display: grid;
+  gap: 5px;
+}
+
+.kv-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.kv-label {
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 550;
+  color: var(--fg);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.kv-label {
+  transition: color 0.16s;
+}
+
+@media (hover: hover) {
+  button.kv-label:hover {
+    color: var(--saff);
+  }
+}
+
+.kv-num {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex: none;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.kv-num b {
+  font-weight: 650;
+  color: var(--fg);
+}
+
+.kv-num small {
+  color: var(--fg-3);
+}
+
+.kv-row[data-status='over'] .kv-num b {
+  color: var(--bad);
+}
+
+.kv-row[data-status='warn'] .kv-num b {
+  color: var(--warn);
+}
+
+.kv-track {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: visible;
+}
+
+.kv-claim {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background: rgb(244 236 224 / 16%);
+}
+
+.kv-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: inherit;
+  background: var(--c, var(--teal));
+  transition: width 0.35s var(--ease-out);
+}
+
+.kv-row[data-status='over'] .kv-fill {
+  background: var(--bad);
+}
+
+.kv-row[data-status='warn'] .kv-fill {
+  background: var(--warn);
+}
+
+.kv-row[data-status='doing'] .kv-fill {
+  background: var(--blue);
+}
+
+.kv-row[data-status='todo'] .kv-fill {
+  background: var(--fg-3);
+}
+
+.kv-even {
+  position: absolute;
+  inset-block: -3px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--fg-2);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kv-fill {
+    transition: none;
+  }
+}

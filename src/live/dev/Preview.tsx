@@ -10,7 +10,7 @@ import type { Evidence, Task, Team } from '../../engine/types.ts';
 import type { User } from '../auth.ts';
 import type { ProjectRow } from '../model.ts';
 import { KalemLive } from '../screens/KalemLive.tsx';
-import { Me } from '../screens/Me.tsx';
+import { Me, MeEntries } from '../screens/Me.tsx';
 import { Feedback } from '../screens/Feedback.tsx';
 import { NewProject } from '../screens/NewProject.tsx';
 import { ProjectsView } from '../screens/Projects.tsx';
@@ -26,7 +26,7 @@ const user = { $id: 'dev', name: 'ebru test 1', email: 'ebru-1@example.com', lab
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const row = (id: string, name: string, course: string, deadline: string, archived = false) =>
-  ({ $id: id, name, course, deadline, archived, timezone: 'Africa/Cairo', starts: day(-10), weekend: [5, 6], language: 'en', kalem: true, createdBy: 'dev' }) as unknown as ProjectRow;
+  ({ $id: id, name, course, deadline, archived, timezone: 'Africa/Cairo', starts: day(-10), language: 'en', kalem: true, createdBy: 'dev' }) as unknown as ProjectRow;
 const ROWS = [row('a1', 'Campus food survey', 'Technical English', day(5)), row('b2', 'Smart parking prototype', 'Intro to Engineering', day(19)), row('c3', 'Physics lab report', 'Physics I', day(-3), true)];
 
 const nothing = () => undefined;
@@ -46,7 +46,7 @@ const backend: BoardBackend = {
 
 const info = (team: Team, me: string): LiveInfo => ({
   project: 'dev', name: team.name, course: 'Technical English', me, userId: 'dev', owner: true, kalemOn: true, archived: false, language: 'en',
-  starts: day(-10), deadline: team.deadline, weekend: team.weekend, timezone: 'Africa/Cairo',
+  starts: day(-10), deadline: team.deadline, description: 'A campus app for students: events, the map and bookings, made by five people in a term.', timezone: 'Africa/Cairo',
 });
 
 /** A task handed in with three pieces of proof: one Kalem is still reading, two it read, and its check of them together. */
@@ -73,7 +73,7 @@ const settled = (() => {
 /** A real-looking project: the sample team's tasks, or none, drawn as a signed-in member sees them. */
 function LiveCase({ tasks, start = 'home', me, open }: { tasks: Task[]; start?: Page; me?: string; open?: string }) {
   useEffect(() => {
-    const team: Team = tasks.length ? { ...atlas, name: 'Atlas, the campus app' } : { id: 'dev', name: 'Campus food survey', project: 'dev', today: day(0), deadline: day(18), weekend: [5, 6], members: [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', skills: [], capacity: 2, color: HEX.blue, tint: HEX.bone }] };
+    const team: Team = tasks.length ? { ...atlas, name: 'Atlas, the campus app' } : { id: 'dev', name: 'Campus food survey', project: 'dev', today: day(0), deadline: day(18), members: [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', skills: [], color: HEX.blue, tint: HEX.bone }] };
     const people = tasks.length ? demoPeople : [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', ink: 'blue' as const, hex: HEX.blue, text: HEX.bone, portrait: '' }];
     useApp.getState().openLive(info(team, me ?? people[0].id), team, people, tasks, { name: 'Rubric', criteria: [], sample: false }, backend);
     if (open) {
@@ -93,6 +93,7 @@ function LiveCase({ tasks, start = 'home', me, open }: { tasks: Task[]; start?: 
       },
       KalemPanel: KalemLive,
       Me: () => <Me user={user} onSignOut={nothing} />,
+      MeMenu: ({ close }) => <MeEntries user={user} onSignOut={nothing} close={close} />,
     }),
     [view, page],
   );

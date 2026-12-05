@@ -17,8 +17,6 @@ export interface Member {
   leads?: Skill[];
   /** Skills they want to learn, never in `skills`: they can pair on such a task with someone who has it, not take it alone. */
   learning?: Skill[];
-  /** Sustainable effort points per working day, learned from past velocity. */
-  capacity: number;
   /** Identity colour used for charts and avatars (CSS colour). */
   color: string;
   /** Soft tint used for cards and highlights. */
@@ -153,6 +151,4 @@ export interface Team {
   today: string;
   /** Final project deadline (ISO date). */
   deadline: string;
-  /** Week days off, 0 = Sunday. */
-  weekend: number[];
 }

@@ -5,7 +5,6 @@ import { useApp } from '../app/store.ts';
 import { Progress } from '../app/ui.tsx';
 import { applyLang } from '../i18n/index.ts';
 import { auth, readLanding, type User } from './auth.ts';
-import { client } from './client.ts';
 import { ApiError } from './errors.ts';
 import { identify, inProject } from './monitor.ts';
 import { AdminPage } from './screens/AdminPage.tsx';
@@ -39,8 +38,6 @@ export function Root() {
   const sample = embedded;
   useEffect(() => {
     applyLang(sample ? 'en' : lang, !sample);
-    // Appwrite writes its own emails (the sign-in code) in this language; ebru's Arabic template is kept as ar-eg.
-    client.setLocale(lang === 'ar' ? 'ar-eg' : 'en');
   }, [lang, sample]);
 
   //sentry knows who and where by ID only, so an issue points at the right person and project
@@ -50,8 +47,13 @@ export function Root() {
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute());
+    const onExpired = () => setSession({ state: 'out', problem: new ApiError(401, 'session_expired', '') });
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    window.addEventListener('ebru:session-expired', onExpired);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('ebru:session-expired', onExpired);
+    };
   }, []);
 
   const refresh = useCallback(async () => {
@@ -63,8 +65,7 @@ export function Root() {
     } else setSession((s) => ({ state: 'out', invited: s.state === 'out' ? s.invited : undefined }));
   }, [setLang]);
 
-  // A sign-in link, an invitation email or the end of a Google sign-in lands here first; the URL is cleaned at once, so
-  // a secret never stays in the address bar or the history.
+  // Clean up the sign-in or invitation landing before showing the app.
   useEffect(() => {
     if (embedded) return;
     const url = new URL(location.href);
@@ -72,16 +73,18 @@ export function Root() {
     const invited = url.searchParams.has('invited');
     if (url.search || url.pathname !== '/') history.replaceState(null, '', `/${location.hash || '#/'}`);
     const failed = landing?.kind === 'failed' ? new ApiError(401, 'sign_in_failed', landing.reason) : undefined;
-    auth
-      .land(landing)
-      .catch((e) => setSession({ state: 'out', problem: ApiError.from(e), invited }))
-      .then(() => refresh())
+    refresh()
       .then(() => setSession((s) => (s.state === 'out' ? { state: 'out', problem: failed ?? s.problem, invited } : s)))
-      .catch(() => setSession({ state: 'out', invited }));
+      .catch((e) => setSession({ state: 'out', problem: ApiError.from(e), invited }));
   }, [refresh]);
 
   const signOut = useCallback(async () => {
-    await auth.signOut();
+    try {
+      await auth.signOut();
+    } catch (e) {
+      setSession({ state: 'out', problem: ApiError.from(e) });
+      return;
+    }
     setSession({ state: 'out' });
     goTo({ name: 'projects' });
   }, []);
