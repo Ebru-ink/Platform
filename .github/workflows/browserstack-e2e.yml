@@ -22,12 +22,10 @@ permissions:
 jobs:
   browserstack:
     runs-on: ubuntu-latest
+    container: node:24-bookworm
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '24'
       - name: Install Playwright and BrowserStack SDK
         working-directory: e2e
         run: npm install --no-audit --no-fund
