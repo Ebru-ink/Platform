@@ -24,7 +24,7 @@ export const ar: Record<keyof typeof en, string> = {
   'welcome.or': 'أو',
   'welcome.email': 'بريدك الإلكتروني',
   'welcome.sendCode': 'أرسل لي رمزًا',
-  'welcome.codeSent': 'أرسلنا رمزًا من ستة أرقام إلى {email}. يعمل لمدة 15 دقيقة.',
+  'welcome.codeSent': 'إذا كان للبريد {email} صلاحية الدخول، فسيصلك رمز تنتهي صلاحيته بعد 10 دقائق من طلبه.',
   'welcome.code': 'الرمز',
   'welcome.verify': 'دخول',
   'welcome.otherEmail': 'استخدم بريدًا آخر',

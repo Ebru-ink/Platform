@@ -22,7 +22,7 @@ export const en = {
   'welcome.or': 'or',
   'welcome.email': 'Your email',
   'welcome.sendCode': 'Email me a code',
-  'welcome.codeSent': 'We sent a six-digit code to {email}. It works for 15 minutes.',
+  'welcome.codeSent': 'If {email} has access, you’ll get a sign-in code. It expires 10 minutes after you request it.',
   'welcome.code': 'The code',
   'welcome.verify': 'Sign in',
   'welcome.otherEmail': 'Use another email',
