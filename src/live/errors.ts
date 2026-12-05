@@ -1,5 +1,3 @@
-import { AppwriteException } from 'appwrite';
-
 /**
  * A problem the app can explain. code is stable (the backend's or Appwrite's type); message is for people and comes
  * from the backend, or from the i18n keys below when Appwrite answered.
@@ -23,7 +21,6 @@ export class ApiError extends Error {
   /** Reads any error into an ApiError: Appwrite's, the network's, or ours. */
   static from(e: unknown): ApiError {
     if (e instanceof ApiError) return e;
-    if (e instanceof AppwriteException) return new ApiError(e.code || 500, e.type || 'appwrite', e.message);
     if (e instanceof TypeError) return new ApiError(0, 'offline', 'You seem to be offline.');
     return new ApiError(500, 'unknown', e instanceof Error ? e.message : String(e));
   }
@@ -33,6 +30,7 @@ const KEYS: Record<string, string> = {
   user_count_exceeded: 'error.inviteOnly',
   invite_only: 'error.inviteOnly',
   user_invalid_token: 'error.codeExpired',
+  invalid_code: 'error.codeExpired',
   user_blocked: 'error.blocked',
   general_rate_limit_exceeded: 'error.slowDown',
   slow_down: 'error.slowDown',

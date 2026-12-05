@@ -1,8 +1,8 @@
-import { ID, Permission, Role } from 'appwrite';
 import type { InkName } from '../brand/palette.ts';
 import type { Lang } from '../i18n/index.ts';
-import { storage, teams } from './client.ts';
-import { APPWRITE, FUNCTIONS } from './config.ts';
+import { api } from './api.ts';
+import { teams } from './client.ts';
+import { FUNCTIONS, PLATFORM_API } from './config.ts';
 import { ApiError } from './errors.ts';
 import { gateway } from './gateway.ts';
 import type { BriefRow, DecisionRow, EvidenceRow, MemberRow, MoveRow, MovePayload, ProjectRow, RubricRow, TaskRow } from './model.ts';
@@ -13,7 +13,7 @@ export interface ProjectInput {
   course?: string;
   starts?: string;
   deadline?: string;
-  weekend?: number[];
+  description?: string;
   timezone?: string;
   language?: 'en' | 'ar';
   kalem?: boolean;
@@ -212,23 +212,33 @@ export class BoardService {
   }
 
   /** Uploads a file privately (only the uploader can see it until the board shares it with the team). */
-  async upload(file: File, user: string, onProgress?: (p: number) => void): Promise<string> {
-    try {
-      const f = await storage.createFile({
-        bucketId: APPWRITE.bucket,
-        fileId: ID.unique(),
-        file,
-        permissions: [Permission.read(Role.user(user)), Permission.update(Role.user(user)), Permission.delete(Role.user(user))],
-        onProgress: (p) => onProgress?.(p.progress),
-      });
-      return f.$id;
-    } catch (e) {
-      throw ApiError.from(e);
-    }
+  async upload(file: File, project: string, onProgress?: (p: number) => void): Promise<string> {
+    const route = '/projects/' + encodeURIComponent(project) + '/uploads';
+    const upload = await api<{ id: string; url: string; contentType: string }>(
+      route, 'POST', { name: file.name, size: file.size }, true, { 'Idempotency-Key': crypto.randomUUID() },
+    );
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', upload.url);
+      xhr.setRequestHeader('Content-Type', upload.contentType);
+      xhr.timeout = 180_000;
+      const failed = () => reject(new ApiError(0, 'upload_failed', 'The file could not be uploaded. Please try again.'));
+      xhr.onerror = failed;
+      xhr.ontimeout = failed;
+      xhr.onabort = failed;
+      xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve() : failed();
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress?.((100 * e.loaded) / e.total);
+      };
+      xhr.send(file);
+    });
+    const completion = await api<{ status: string }>(route + '/' + encodeURIComponent(upload.id) + '/complete', 'POST');
+    if (completion.status === 'rejected') throw new ApiError(422, 'invalid_file', 'This file could not be accepted.');
+    return upload.id;
   }
 
-  fileUrl(id: string): string {
-    return storage.getFileView({ bucketId: APPWRITE.bucket, fileId: id }).toString();
+  fileUrl(project: string, id: string): string {
+    return PLATFORM_API + '/v1/platform/projects/' + encodeURIComponent(project) + '/uploads/' + encodeURIComponent(id) + '/download';
   }
 
   addEvidence(input: { task: string; kind: EvidenceKind; title: string; note?: string; url?: string; file?: string; source?: string }) {

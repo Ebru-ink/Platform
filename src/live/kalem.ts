@@ -1,6 +1,6 @@
-import { Channel, ExecutionMethod, Query, type Models, type RealtimeResponseEvent } from 'appwrite';
-import { functions, realtime, tables } from './client.ts';
-import { APPWRITE, FUNCTIONS } from './config.ts';
+import { Query, type Row } from './records.ts';
+import { tables } from './client.ts';
+import { FUNCTIONS } from './config.ts';
 import { ApiError } from './errors.ts';
 import { gateway } from './gateway.ts';
 
@@ -83,7 +83,7 @@ export interface Chat {
   at: string;
 }
 
-interface ThreadRow extends Models.Row {
+interface ThreadRow extends Row {
   project: string;
   userId: string;
   chat?: string | null;
@@ -156,7 +156,7 @@ export class KalemRuns {
   async chats(project: string, userId: string, after?: string): Promise<{ chats: Chat[]; next?: string }> {
     const queries = [Query.equal('project', project), Query.equal('userId', userId), Query.equal('role', 'user'), Query.orderDesc('at'), Query.limit(CHAT_PAGE), Query.select(['$id', 'chat', 'body', 'at'])];
     if (after) queries.push(Query.cursorAfter(after));
-    const page = await tables.listRows<ThreadRow>({ databaseId: APPWRITE.database, tableId: 'threads', queries });
+    const page = await tables.listRows<ThreadRow>({ tableId: 'threads', queries });
     const chats = new Map<string, Chat>();
     // Newest first: the first row seen of a chat is its last message; its first question comes last.
     for (const row of page.rows) {
@@ -172,7 +172,7 @@ export class KalemRuns {
   async history(project: string, userId: string, chat: string): Promise<Run[]> {
     const queries = [Query.equal('project', project), Query.equal('userId', userId), Query.orderDesc('at'), Query.limit(40)];
     queries.push(chat === EARLIER ? Query.isNull('chat') : Query.equal('chat', chat));
-    const page = await tables.listRows<ThreadRow>({ databaseId: APPWRITE.database, tableId: 'threads', queries });
+    const page = await tables.listRows<ThreadRow>({ tableId: 'threads', queries });
     const rows = [...page.rows].reverse();
     const runs: Run[] = [];
     for (let i = 0; i < rows.length; i++) {
@@ -214,50 +214,44 @@ export class KalemRuns {
       files: files.map((f) => f.name),
     };
     let closed = false;
-    let lastHeard = Date.now();
-    let sub: { close(): Promise<void> } | null = null;
-    let watchdog = 0;
+    const started = Date.now();
+    let version = '';
+    let timer = 0;
     const stop = () => {
       if (closed) return;
       closed = true;
-      window.clearInterval(watchdog);
-      void sub?.close();
+      window.clearTimeout(timer);
     };
-    const update = (row: ThreadRow) => {
-      if (closed) return;
-      lastHeard = Date.now();
-      run = { ...run, ...answerOf(row) };
-      onUpdate(run);
-      if (run.status !== 'working') stop();
-    };
-    // Listen before starting, so no step is missed; then read the row once in case one already was.
-    sub = await realtime.subscribe(Channel.tablesdb(APPWRITE.database).table('threads').row(ids.answer), (event: RealtimeResponseEvent<ThreadRow>) => {
-      if (event.payload?.$id === ids.answer) update(event.payload);
-    });
-    watchdog = window.setInterval(() => {
-      if (Date.now() - lastHeard > PATIENCE_MS) {
-        run = { ...run, status: 'failed', error: 'kalem_slow' };
-        onUpdate(run);
-        stop();
-      }
-    }, 5000);
-    onUpdate(run);
-    try {
-      await functions.createExecution({
-        functionId: FUNCTIONS.kalem,
-        body: JSON.stringify({ question: ids.question, lang }),
-        async: true,
-        xpath: `/runs/${ids.answer}`,
-        method: ExecutionMethod.POST,
-        headers: { 'content-type': 'application/json' },
-      });
-      const row = await tables.getRow<ThreadRow>({ databaseId: APPWRITE.database, tableId: 'threads', rowId: ids.answer });
-      update(row);
-    } catch (e) {
-      const error = ApiError.from(e);
-      run = { ...run, status: 'failed', error: error.code };
+    const failed = (error: string) => {
+      run = { ...run, status: 'failed', error };
       onUpdate(run);
       stop();
+    };
+    const poll = async () => {
+      if (closed) return;
+      if (Date.now() - started > PATIENCE_MS) return failed('kalem_slow');
+      try {
+        const row = await tables.getRow<ThreadRow>({ tableId: 'threads', rowId: ids.answer });
+        if (closed) return;
+        if (row.$updatedAt !== version) {
+          version = row.$updatedAt;
+          run = { ...run, ...answerOf(row) };
+          onUpdate(run);
+          if (run.status !== 'working') return stop();
+        }
+      } catch (e) {
+        const error = ApiError.from(e);
+        if (!closed && (error.status === 401 || error.status === 404)) return failed(error.code);
+      }
+      if (!closed) timer = window.setTimeout(poll, document.hidden ? 6000 : 2000);
+    };
+    onUpdate(run);
+    try {
+      await gateway.call(FUNCTIONS.kalem, 'POST', `/runs/${ids.answer}`, { question: ids.question, lang });
+      void poll();
+    } catch (e) {
+      const error = ApiError.from(e);
+      failed(error.code);
     }
     return { stop, chat: ids.chat };
   }

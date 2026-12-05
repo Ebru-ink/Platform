@@ -1,11 +1,11 @@
-import type { Models } from 'appwrite';
+import type { Row } from './records.ts';
 import { HEX, onInk, type InkName } from '../brand/palette.ts';
 import type { Criterion } from '../engine/rubric.ts';
 import type { Evidence, EvidenceKind, EvidenceSeen, Member, ProofTogether, Task, TaskStatus, Team } from '../engine/types.ts';
 import type { Person } from '../app/people.ts';
 
 /** Rows as the backend writes them (the same columns as Backend/schema/ebru.json). */
-export interface ProjectRow extends Models.Row {
+export interface ProjectRow extends Row {
   name: string;
   course: string;
   /** What the team must make and hand in; null on projects from before it. */
@@ -19,7 +19,7 @@ export interface ProjectRow extends Models.Row {
   createdBy: string;
 }
 
-export interface MemberRow extends Models.Row {
+export interface MemberRow extends Row {
   project: string;
   userId: string;
   name: string;
@@ -34,7 +34,7 @@ export interface MemberRow extends Models.Row {
   active: boolean;
 }
 
-export interface TaskRow extends Models.Row {
+export interface TaskRow extends Row {
   project: string;
   title: string;
   notes: string;
@@ -64,7 +64,7 @@ export interface TaskRow extends Models.Row {
   removed: boolean;
 }
 
-export interface EvidenceRow extends Models.Row {
+export interface EvidenceRow extends Row {
   project: string;
   task: string;
   kind: EvidenceKind;
@@ -102,7 +102,7 @@ function seenOf(e: EvidenceRow): Evidence['seen'] {
   return { summary: e.summary, shows: found.shows ?? [], missing: found.missing ?? [], how: found.read ?? 'none' };
 }
 
-export interface DecisionRow extends Models.Row {
+export interface DecisionRow extends Row {
   project: string;
   body: string;
   madeOn: string;
@@ -112,7 +112,7 @@ export interface DecisionRow extends Models.Row {
   removed: boolean;
 }
 
-export interface RubricRow extends Models.Row {
+export interface RubricRow extends Row {
   project: string;
   name: string;
   criteria: string;
@@ -120,7 +120,7 @@ export interface RubricRow extends Models.Row {
   active: boolean;
 }
 
-export interface MoveRow extends Models.Row {
+export interface MoveRow extends Row {
   project: string;
   kind: 'move' | 'split' | 'owner' | 'due' | 'checkin' | 'proof';
   task: string;
@@ -131,7 +131,7 @@ export interface MoveRow extends Models.Row {
   status: 'open' | 'applied' | 'dismissed' | 'stale';
 }
 
-export interface BriefRow extends Models.Row {
+export interface BriefRow extends Row {
   project: string;
   day: string;
   language: 'en' | 'ar';
