@@ -272,7 +272,7 @@
     position: relative;
     top: 0;
     gap: 16px;
-    height: clamp(250px, 38svh, 340px);
+    height: clamp(180px, 28svh, 250px);
     min-height: 0;
     margin: 10px 10px 0;
     padding: 20px;
@@ -325,7 +325,7 @@
   }
 
   .wl-ink {
-    height: 200px;
+    height: 150px;
   }
 }
 

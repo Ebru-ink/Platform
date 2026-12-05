@@ -23,7 +23,7 @@ async function all<T extends Row>(table: string, queries: string[]): Promise<T[]
   const out: T[] = [];
   let cursor: string | null = null;
   for (;;) {
-    const page = await tables.listRows<T>({
+    const page: { rows: T[] } = await tables.listRows<T>({
       tableId: table,
       queries: [...queries, Query.limit(500), ...(cursor ? [Query.cursorAfter(cursor)] : [])],
     });
@@ -124,7 +124,7 @@ export function follow(project: string, onChange: (rows: Rows, owner: boolean) =
       delay = 6_000;
     } catch (e) {
       const problem = ApiError.from(e);
-      if (problem.status === 401 || problem.status === 404) closed = true;
+      if (problem.status === 401 || problem.status === 403 || problem.status === 404) closed = true;
       delay = Math.min(60_000, delay * 2);
     } finally {
       inFlight = false;

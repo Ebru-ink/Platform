@@ -39,6 +39,7 @@
 
 .kb-alert p {
   color: var(--fg-2);
+  overflow-wrap: anywhere;
 }
 
 .kb-alert b {
@@ -311,20 +312,14 @@
 .kb-saving {
   position: absolute;
   z-index: 3;
-  inset-inline: 10px;
-  bottom: 0;
-  height: 2px;
-  overflow: hidden;
-  border-radius: 2px;
-}
-
-.kb-saving::after {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  width: 40%;
-  background: var(--saff);
-  animation: progress 1s var(--ease-in-out) infinite;
+  top: 12px;
+  inset-inline-end: 12px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--rule-2);
+  border-top-color: var(--saff);
+  animation: spin 0.75s linear infinite;
 }
 
 /* Writing a new task, where it will appear */
@@ -388,7 +383,8 @@
   align-items: center;
   gap: 6px;
   min-height: 34px;
-  padding: 3px 8px 3px 3px;
+  padding-block: 3px;
+  padding-inline: 3px 8px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 600;
@@ -456,8 +452,8 @@
   }
 }
 
-/* Phones: one column under the other, each as wide as the screen, and the page scrolls down */
-@media (max-width: 760px) {
+/* Phones and narrow tablets: one column under the other, matching the bottom nav breakpoint */
+@media (max-width: 860px) {
   .kb-cols {
     grid-template-columns: minmax(0, 1fr);
     overflow-x: visible;

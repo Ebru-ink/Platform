@@ -24,7 +24,7 @@ export const PALETTE_KEY = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' 
 export function Palette() {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const { tasks, go, openTask, setKalem, setMember, live, lang, setLang } = useApp();
+  const { tasks, go, openTask, setKalem, setMember, live, lang } = useApp();
   const people = usePeople();
   const chrome = useChrome();
 
@@ -118,10 +118,6 @@ export function Palette() {
               <span>{t('top.invite')}</span>
             </Command.Item>
           )}
-          <Command.Item value={`do language ${t('lang.switch')}`} onSelect={() => run(() => setLang(lang === 'ar' ? 'en' : 'ar'))}>
-            <span className="palette-plus" aria-hidden="true">A</span>
-            <span>{t('lang.switch')}</span>
-          </Command.Item>
         </Command.Group>
         {work.length > 0 && (
           <Command.Group heading={t('palette.tasks')}>

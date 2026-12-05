@@ -1445,10 +1445,17 @@ textarea {
 
 /* a file field drawn as ebru's own button; the native input stays reachable by keyboard and screen readers */
 .file-pick-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   align-items: center;
   gap: 8px;
+  width: 100%;
+}
+
+.file-pick,
+.file-pick-row > .btn {
+  width: 100%;
 }
 
 .file-pick {
@@ -2084,8 +2091,11 @@ textarea {
   .rail-drop span,
   .rail-eye span,
   .rail-me-label {
+    max-width: 100%;
     margin-top: 6px;
+    overflow: hidden;
     font-size: clamp(10px, 2.9vw, 12px);
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 

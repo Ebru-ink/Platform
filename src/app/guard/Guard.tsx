@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { applySuggestion, forecast, OVERLOAD, skillsToLearn, type Forecast, type Suggestion } from '../../engine/fairguard.ts';
+import { applySuggestion, forecast, OVERLOAD, skillsToLearn, whyUnmovable, type Forecast, type Suggestion } from '../../engine/fairguard.ts';
 import { round1 } from '../../engine/fairproof.ts';
 import type { Task, Team } from '../../engine/types.ts';
 import { HEX } from '../../brand/palette.ts';
@@ -116,6 +116,12 @@ export function Guard() {
   const worst = [...f.members].sort((a, b) => b.load - a.load)[0];
   const over = f.members.filter((m) => m.load > OVERLOAD).length;
   const balance = previewed ? previewed.balance : f.balance;
+  const solo = team.members.length < 2;
+  const unevenBlocked = !solo && f.total > 0 && plan.suggestions.length === 0 && (over > 0 || f.balance < 80) && worst;
+  const unmovable = useMemo(
+    () => (unevenBlocked && worst ? whyUnmovable(team, tasks, worst.member.id).map((r) => tr(`home.unmovable.${r}`)) : []),
+    [unevenBlocked, worst, team, tasks, tr],
+  );
 
   return (
     <div className="gd scroll" ref={root}>
@@ -239,13 +245,35 @@ export function Guard() {
                     </table>
                   </div>
                 </section>
-              </div>              <aside className="gd-side" aria-label={tr('guard.moves')}>
+              </div>
+              <aside className="gd-side" aria-label={tr('guard.moves')}>
                 {plan.suggestions.length === 0 ? (
-                  <div className="card gd-calm">
-                    <span className="gd-calm-mark" aria-hidden="true" />
-                    <h3>{tr('home.fine')}</h3>
-                    {worst && <p>{tr('guard.calmLine', { name: worst.member.first, n: pct(worst.load) })}</p>}
-                  </div>
+                  solo ? (
+                    <div className="card gd-calm">
+                      <span className="gd-calm-mark" aria-hidden="true" />
+                      <h3>{tr('guard.soloTitle')}</h3>
+                      <p>{tr('guard.soloLine')}</p>
+                    </div>
+                  ) : f.total === 0 ? (
+                    <div className="card gd-calm">
+                      <span className="gd-calm-mark" aria-hidden="true" />
+                      <h3>{tr('guard.zeroTitle')}</h3>
+                      <p>{tr('guard.zeroLine')}</p>
+                    </div>
+                  ) : unevenBlocked ? (
+                    <div className="card gd-calm" data-tone="warn">
+                      <span className="gd-calm-mark" aria-hidden="true" />
+                      <h3>{tr('guard.unevenTitle', { name: worst.member.first, n: pct(worst.load) })}</h3>
+                      <p>{unmovable.length ? tr('home.unevenWhy', { reasons: formatList(lang, unmovable) }) : tr('home.unevenLine')}</p>
+                      <KalemAsk question={tr('home.unevenAsk', { name: worst.member.first })} />
+                    </div>
+                  ) : (
+                    <div className="card gd-calm">
+                      <span className="gd-calm-mark" aria-hidden="true" />
+                      <h3>{tr('home.fine')}</h3>
+                      {worst && <p>{tr('guard.calmLine', { name: worst.member.first, n: pct(worst.load) })}</p>}
+                    </div>
+                  )
                 ) : (
                   plan.suggestions.map((s, i) => (
                     <article

@@ -252,12 +252,14 @@
 .gd-side {
   display: grid;
   gap: 12px;
+  min-width: 0;
 }
 
 .gd-move,
 .gd-calm,
 .gd-done {
   padding: 20px;
+  overflow-wrap: anywhere;
 }
 
 .gd-move {
@@ -270,6 +272,7 @@
 
 .gd-faces {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -329,6 +332,17 @@
   border-radius: 50%;
   background: radial-gradient(circle, var(--good) 0 5px, transparent 6px);
   box-shadow: inset 0 0 0 2px var(--good);
+}
+
+.gd-calm[data-tone='warn'] .gd-calm-mark {
+  background: radial-gradient(circle, var(--warn) 0 5px, transparent 6px);
+  box-shadow: inset 0 0 0 2px var(--warn);
+}
+
+.gd-calm .kalem-ask {
+  width: 100%;
+  max-width: none;
+  margin-top: 14px;
 }
 
 .gd-calm h3 {

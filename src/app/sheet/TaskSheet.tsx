@@ -5,6 +5,8 @@ import { cleanSkill, fitFor, MAX_SKILL, MAX_SKILLS, teamSkills } from '../../eng
 import type { Task } from '../../engine/types.ts';
 import { formatDay, formatList, plain, type Key } from '../../i18n/index.ts';
 import { rightsOf, stageOf } from '../rights.ts';
+import { KalemField, type FieldChange } from '../kalem/KalemField.tsx';
+import type { TaskDraft } from '../board/Board.tsx';
 import { explain, nextPoints, useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
 import { Avatar, Badge, Button, Confirm } from '../ui.tsx';
 import { Work } from './Work.tsx';
@@ -113,7 +115,15 @@ function Title({ task, steers }: { task: Task; steers: boolean }) {
       <div className="sheet-title">
         <h2 dir="auto">{task.title}</h2>
         {steers && (
-          <button type="button" className="text-btn" onClick={() => setEditing(true)}>
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => {
+              setValue(task.title);
+              setProblem('');
+              setEditing(true);
+            }}
+          >
             {t('ui.edit')}
           </button>
         )}
@@ -203,7 +213,7 @@ function Facts({ task }: { task: Task }) {
             <span className="quiet">{t('task.nobody')}</span>
           )}
           {rights.claims && !rights.steers && !live?.archived && (
-            <Button small tone="secondary" onClick={() => run(s.claim(task.id))}>
+            <Button small tone="secondary" className="facts-claim" onClick={() => run(s.claim(task.id))}>
               {t('task.take')}
             </Button>
           )}
@@ -469,33 +479,68 @@ function Size({ task }: { task: Task }) {
   );
 }
 
-/** What the task asks, in the team's words; editable in place. */
+/** What the task asks, in the team's words; editable in place, with Kalem fill support. */
 function Notes({ task, steers }: { task: Task; steers: boolean }) {
   const t = useT();
-  const { editTask, live } = useApp();
+  const { editTask, setPoints, live, lang } = useApp();
   const explain = useExplain();
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(task.description ?? '');
+  const [pendingTitle, setPendingTitle] = useState<string | null>(null);
+  const [pendingDue, setPendingDue] = useState<string | null>(null);
+  const [pendingPoints, setPendingPoints] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const isDay = (s: string | null): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
+
   if (!editing) {
     if (!task.description && !steers) return null;
     return (
       <section className="sheet-notes">
         {task.description ? <p dir="auto">{task.description}</p> : <p className="quiet">{t('task.noNotes')}</p>}
         {steers && !live?.archived && (
-          <button type="button" className="text-btn" onClick={() => setEditing(true)}>
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => {
+              setValue(task.description ?? '');
+              setPendingTitle(null);
+              setPendingDue(null);
+              setPendingPoints(null);
+              setProblem('');
+              setEditing(true);
+            }}
+          >
             {task.description ? t('ui.edit') : t('task.addNotes')}
           </button>
         )}
       </section>
     );
   }
+  const draftChanges = (d: TaskDraft): FieldChange[] => {
+    const out: FieldChange[] = [];
+    if (d.title && d.title !== (pendingTitle ?? task.title)) out.push({ label: t('board.taskTitle'), was: task.title, now: d.title });
+    if (d.notes && d.notes !== value) out.push({ label: t('task.notes'), was: value || undefined, now: d.notes });
+    if (d.points && d.points !== (pendingPoints ?? task.points)) out.push({ label: t('task.size'), was: t('task.points', { n: task.points }), now: t('task.points', { n: d.points }) });
+    if (isDay(d.due) && d.due !== (pendingDue ?? task.due)) out.push({ label: t('task.due'), was: formatDay(lang, task.due), now: formatDay(lang, d.due) });
+    return out;
+  };
+  const useDraft = (d: TaskDraft) => {
+    if (d.notes) setValue(d.notes);
+    if (d.title) setPendingTitle(d.title);
+    if (isDay(d.due)) setPendingDue(d.due);
+    if (d.points) setPendingPoints(d.points);
+  };
   const save = async () => {
     setBusy(true);
     setProblem('');
     try {
-      await editTask(task.id, { notes: value.trim() });
+      await editTask(task.id, {
+        notes: value.trim(),
+        ...(pendingTitle ? { title: pendingTitle } : {}),
+        ...(pendingDue ? { due: pendingDue } : {}),
+      });
+      if (pendingPoints && pendingPoints !== task.points) setPoints(task.id, pendingPoints);
       setEditing(false);
     } catch (e) {
       setProblem(explain(e));
@@ -511,6 +556,17 @@ function Notes({ task, steers }: { task: Task; steers: boolean }) {
       }}
     >
       <textarea autoFocus dir="auto" rows={4} maxLength={4000} value={value} onChange={(e) => setValue(e.target.value)} aria-label={t('task.notes')} placeholder={t('task.notesPlaceholder')} />
+      {live?.kalemOn && (
+        <KalemField<TaskDraft>
+          form="task"
+          project={live.project}
+          field="notes"
+          values={{ title: pendingTitle ?? task.title, notes: value, due: pendingDue ?? task.due, points: pendingPoints ?? task.points }}
+          changes={draftChanges}
+          onUse={useDraft}
+          placeholder={t('kf.taskPlaceholder')}
+        />
+      )}
       {problem && <small className="field-problem">{problem}</small>}
       <div className="sheet-edit-act">
         <Button tone="ghost" small onClick={() => setEditing(false)} disabled={busy}>

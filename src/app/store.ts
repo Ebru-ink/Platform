@@ -14,6 +14,7 @@ import { applySuggestion, forecast, planOwners, planRebalance, type Suggestion }
 import { SAMPLE_RUBRIC, type Criterion } from '../engine/rubric.ts';
 import type { Evidence, EvidenceKind, Task, Team } from '../engine/types.ts';
 import { applyLang, formatList, translate, type Key, type Lang } from '../i18n/index.ts';
+import { ApiError } from '../live/errors.ts';
 import { demoPeople, personIn, type Person } from './people.ts';
 
 export type View = 'home' | 'board' | 'proof' | 'rubric' | 'guard' | 'report';
@@ -493,8 +494,10 @@ export function classify(name: string, task: Task, lang: Lang = 'en'): { kind: E
   };
 }
 
-/** A failure in words for the person: the backend's when the board is live, the error's own otherwise. */
+/** A failure in words for the person: the backend's when the board is live, translated ApiError otherwise. */
 export function explain(e: unknown): string {
-  const b = useApp.getState().backend;
-  return b ? b.explain(e) : e instanceof Error ? e.message : String(e);
+  const { backend, lang } = useApp.getState();
+  if (backend) return backend.explain(e);
+  const err = ApiError.from(e);
+  return err.key ? translate(lang, err.key as Key) : err.message;
 }

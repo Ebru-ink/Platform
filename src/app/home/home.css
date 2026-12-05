@@ -115,7 +115,7 @@
 
 .hm-team {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -376,6 +376,7 @@
   letter-spacing: -0.04em;
   line-height: 1.05;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .hm-decide h3 + p {
@@ -383,6 +384,7 @@
   font-size: 16px;
   line-height: 1.4;
   color: var(--quiet);
+  overflow-wrap: anywhere;
 }
 
 .hm-change {
@@ -404,11 +406,17 @@
 }
 
 .hm-act {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  align-items: stretch;
   gap: 10px;
   padding-top: 20px;
+}
+
+.hm-act > .btn,
+.hm-act > .kalem-ask {
+  width: 100%;
+  max-width: none;
 }
 
 .hm-next {
@@ -541,23 +549,24 @@ button.own-now:hover,
   cursor: default;
 }
 
-/* a change on its way to the server */
+/* a change on its way to the server: small circular spinner at the row end */
 .next-row[data-saving]::after {
   content: '';
   position: absolute;
-  inset-inline: 8px;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--fg) 40%, var(--fg) 60%, transparent) no-repeat;
-  background-size: 50% 100%;
-  animation: busy 1.1s linear infinite;
+  top: 50%;
+  inset-inline-end: 8px;
+  width: 15px;
+  height: 15px;
+  margin-top: -7.5px;
+  border-radius: 50%;
+  border: 2px solid var(--rule-2);
+  border-top-color: var(--saff);
+  animation: spin 0.75s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .next-row[data-saving]::after {
-    animation: none;
-    background: var(--fg);
-    opacity: 0.4;
+    animation-duration: 2s;
   }
 }
 
@@ -717,7 +726,8 @@ button.own-now:hover,
   }
 
   .hm-team {
-    gap: 0;
+    grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+    gap: 4px;
   }
 
   .mate > button {

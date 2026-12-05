@@ -3,7 +3,7 @@ import { HEX, type InkName } from '../../brand/palette.ts';
 import { useChrome } from '../../app/chrome.ts';
 import { useApp, usePeople, useT, useTeam } from '../../app/store.ts';
 import { Button, Confirm, Field } from '../../app/ui.tsx';
-import { formatList, type Key } from '../../i18n/index.ts';
+import { formatDay, formatList, type Key } from '../../i18n/index.ts';
 import { ApiError } from '../errors.ts';
 import { goTo } from '../routes.ts';
 import { projects } from '../services.ts';
@@ -61,23 +61,34 @@ export function ProjectSettings({ project }: { project: string }) {
 
 function ProjectForm({ project }: { project: string }) {
   const t = useT();
-  const { live } = useApp();
+  const { live, lang } = useApp();
   const [form, setForm] = useState({ name: live!.name, course: live!.course ?? '', description: live!.description, starts: live!.starts ?? '', deadline: live!.deadline, language: live!.language, kalem: live!.kalemOn });
   const { busy, note, fields, run } = useSaver();
   const [archiving, setArchiving] = useState(false);
   const archive = useSaver();
   const owner = live!.owner;
   const locked = !owner || live!.archived;
+  const isDay = (s: string | null): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
   //kalem fills the project's own fields here; tasks and rubric live on their own pages
-  const changes = (d: ProjectDraft): FieldChange[] =>
-    [
-      [t('new.name'), form.name, d.name],
-      [t('new.course'), form.course, d.course],
-      [t('new.description'), form.description, d.description],
-    ]
-      .filter(([, was, now]) => now && now !== was)
-      .map(([label, was, now]) => ({ label: label!, was: was || undefined, now: now! }));
-  const use = (d: ProjectDraft) => setForm((f) => ({ ...f, name: d.name ?? f.name, course: d.course ?? f.course, description: d.description ?? f.description }));
+  const changes = (d: ProjectDraft): FieldChange[] => {
+    const out: FieldChange[] = [];
+    const text = (label: string, was: string, now: string | null) => now && now !== was && out.push({ label, was: was || undefined, now });
+    text(t('new.name'), form.name, d.name);
+    text(t('new.course'), form.course, d.course);
+    text(t('new.description'), form.description, d.description);
+    if (isDay(d.starts) && d.starts !== form.starts) out.push({ label: t('new.starts'), was: form.starts ? formatDay(lang, form.starts) : undefined, now: formatDay(lang, d.starts) });
+    if (isDay(d.deadline) && d.deadline !== form.deadline) out.push({ label: t('new.deadline'), was: form.deadline ? formatDay(lang, form.deadline) : undefined, now: formatDay(lang, d.deadline) });
+    return out;
+  };
+  const use = (d: ProjectDraft) =>
+    setForm((f) => ({
+      ...f,
+      name: d.name ?? f.name,
+      course: d.course ?? f.course,
+      description: d.description ?? f.description,
+      starts: isDay(d.starts) ? d.starts : f.starts,
+      deadline: isDay(d.deadline) ? d.deadline : f.deadline,
+    }));
   return (
     <>
       <form
@@ -99,7 +110,7 @@ function ProjectForm({ project }: { project: string }) {
         <Field label={t('new.description')} optional={t('new.optional')} problem={fields.description}>
           <textarea maxLength={1000} dir="auto" rows={3} value={form.description} disabled={locked} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </Field>
-        {!locked && <KalemField<ProjectDraft> form="project" field="description" values={form} changes={changes} onUse={use} placeholder={t('kf.settingsPlaceholder')} />}
+        {!locked && <KalemField<ProjectDraft> form="project" project={project} field="description" values={form} changes={changes} onUse={use} placeholder={t('kf.settingsPlaceholder')} />}
         <div className="form-row">
           <Field label={t('new.starts')} problem={fields.starts}>
             <input type="date" value={form.starts} disabled={locked} onChange={(e) => setForm({ ...form, starts: e.target.value })} />
@@ -152,7 +163,7 @@ function ProjectForm({ project }: { project: string }) {
       {archiving && (
         <Confirm
           title={live!.archived ? t('settings.unarchiveTitle') : t('settings.archiveTitle')}
-          body={live!.archived ? t('settings.unarchiveHint') : t('settings.archiveHint')}
+          body={live!.archived ? t('settings.unarchiveHint') : t('settings.archiveConfirmBody')}
           yes={live!.archived ? t('settings.unarchive') : t('settings.archive')}
           no={t('new.cancel')}
           danger={!live!.archived}

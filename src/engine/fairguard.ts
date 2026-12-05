@@ -99,6 +99,7 @@ export function forecast(team: Team, tasks: Task[]): Forecast {
 }
 
 export function balanceScore(loads: number[]): number {
+  if (!loads.length) return 100;
   const mean = loads.reduce((a, b) => a + b, 0) / loads.length;
   if (mean === 0) return 100;
   const variance = loads.reduce((acc, l) => acc + (l - mean) ** 2, 0) / loads.length;
@@ -116,6 +117,7 @@ export interface Alert {
 }
 
 export function alerts(f: Forecast): Alert[] {
+  if (!f.members.length) return [];
   const calmest = [...f.members].sort((a, b) => a.load - b.load)[0];
   return f.members
     .filter((m) => m.load > OVERLOAD)
@@ -150,6 +152,7 @@ const MAX_MOVES = 3;
 
 export function planRebalance(team: Team, tasks: Task[], { moves = MAX_MOVES, gain: least = MIN_GAIN, everybody = false } = {}): Plan {
   const before = forecast(team, tasks);
+  if (team.members.length < 2) return { before, after: before, suggestions: [], tasks };
   let current = tasks;
   let currentForecast = before;
   const suggestions: Suggestion[] = [];
@@ -157,6 +160,7 @@ export function planRebalance(team: Team, tasks: Task[], { moves = MAX_MOVES, ga
   for (let step = 0; step < moves; step += 1) {
     const ranked = [...currentForecast.members].sort((a, b) => b.load - a.load);
     const target = ranked[0];
+    if (!target) break;
     const anyOverload = ranked.some((m) => m.load > OVERLOAD);
 
     let best: { suggestion: Suggestion; tasks: Task[]; forecast: Forecast } | null = null;
@@ -182,6 +186,7 @@ export function planRebalance(team: Team, tasks: Task[], { moves = MAX_MOVES, ga
     }
     if (!best) break;
     const gain = best.forecast.balance - currentForecast.balance;
+    if (gain <= 0) break;
     if (gain < least && !anyOverload) break;
     best.suggestion.reasons = explainMove(team, current, best.suggestion, currentForecast, best.forecast);
     suggestions.push(best.suggestion);
@@ -205,6 +210,7 @@ export interface OwnerIdea {
  */
 export function planOwners(team: Team, tasks: Task[]): { ideas: OwnerIdea[]; tasks: Task[] } {
   const ideas: OwnerIdea[] = [];
+  if (!team.members.length) return { ideas, tasks };
   let current = tasks;
   // The heaviest task first, so the light ones can fill what is left.
   const orphans = tasks
@@ -302,4 +308,29 @@ function explainMove(team: Team, tasks: Task[], s: Suggestion, before: Forecast,
 
 export function pct(ratio: number): string {
   return `${Math.round(ratio * 100)}%`;
+}
+
+export type UnmovableReason = 'done' | 'shared' | 'locked' | 'started' | 'small' | 'skills';
+
+/** Explains why no automatic rebalance move exists for an overloaded member. */
+export function whyUnmovable(team: Team, tasks: Task[], memberId: string): UnmovableReason[] {
+  const held = tasks.filter((t) => t.status !== 'backlog' && t.assignees.some((a) => a.member === memberId));
+  const open = held.filter((t) => t.status !== 'done');
+  if (!open.length) return held.length ? ['done'] : [];
+  const solo = open.filter((t) => t.assignees.length === 1);
+  if (!solo.length) return ['shared'];
+  const reasons = new Set<UnmovableReason>();
+  const others = team.members.filter((m) => m.id !== memberId);
+  for (const task of solo) {
+    const able = others.some((m) => canDo(m, task));
+    const pairable = able || others.some((m) => skillsToLearn(m, task).length > 0);
+    if (!pairable) {
+      reasons.add('skills');
+      continue;
+    }
+    if (task.locked) reasons.add('locked');
+    if (task.status !== 'todo') reasons.add('started');
+    if (task.points < 3) reasons.add('small');
+  }
+  return [...reasons];
 }

@@ -7,7 +7,7 @@ export const account = {
 export const tables = {
   getRow: <T extends Row>({ tableId, rowId }: { tableId: string; rowId: string }) =>
     api<T>('/rows/' + encodeURIComponent(tableId) + '/' + encodeURIComponent(rowId)),
-  listRows: <T extends Row>({ tableId, queries }: { tableId: string; queries: string[] }) => {
+  listRows: <T extends Row>({ tableId, queries }: { tableId: string; queries: string[] }): Promise<{ rows: T[] }> => {
     const search = new URLSearchParams(queries.map((q) => ['queries[]', q]));
     return api<{ rows: T[] }>('/rows/' + encodeURIComponent(tableId) + '?' + search);
   },

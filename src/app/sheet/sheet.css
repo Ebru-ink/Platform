@@ -219,6 +219,10 @@
   gap: 6px;
 }
 
+.facts-claim {
+  width: 100%;
+}
+
 .facts-size,
 .facts-skills {
   align-items: start !important;
@@ -742,6 +746,10 @@
 .piece-bar,
 .piece-act {
   grid-column: 2 / -1;
+}
+
+.piece-act > .btn {
+  width: 100%;
 }
 
 .piece-seen {

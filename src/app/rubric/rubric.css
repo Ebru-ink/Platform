@@ -24,7 +24,8 @@
   text-align: start;
 }
 
-.rb-error {
+.rb-error,
+.rb-kalem {
   margin-bottom: 16px;
 }
 
@@ -275,8 +276,12 @@
 
 .rb-add {
   display: grid;
-  justify-items: start;
+  justify-items: stretch;
   gap: 10px;
+}
+
+.rb-add > .btn {
+  width: 100%;
 }
 
 .rb-add p {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { applySuggestion, skillsToLearn, type Suggestion } from '../../engine/fairguard.ts';
+import { applySuggestion, forecast, skillsToLearn, whyUnmovable, type Suggestion } from '../../engine/fairguard.ts';
 import { coverage } from '../../engine/skills.ts';
 import type { Task, Team } from '../../engine/types.ts';
 import { formatList, type Lang } from '../../i18n/index.ts';
@@ -103,6 +103,8 @@ export function Home() {
   const [later, setLater] = useState<string | null>(null);
 
   const now = useMemo(() => weekOf(team, people, tasks), [team, people, tasks]);
+  const totalWork = useMemo(() => forecast(team, tasks).total, [team, tasks]);
+  const solo = team.members.length < 2;
   const open = tasks.filter((x) => isOpen(x) && x.assignees.length === 0);
   const orphans = open.length;
   // In a real project only some people may give a task nobody has; everybody may take one.
@@ -115,6 +117,10 @@ export function Home() {
   const shown = trying && told && !waiting ? told.after : now;
   const trial = shown !== now;
   const list = useMemo(() => nextUp(tasks, chosen), [tasks, chosen]);
+  const unmovable = useMemo(
+    () => (now.worst ? whyUnmovable(team, tasks, now.worst.member.id).map((r) => t(`home.unmovable.${r}`)) : []),
+    [now.worst, team, tasks, t],
+  );
 
   useEffect(() => {
     if (reducedMotion()) return;
@@ -130,11 +136,15 @@ export function Home() {
       ? orphans === 1
         ? t('home.orphan')
         : t('home.orphans', { n: orphans })
-      : shown.worst
-        ? t('home.tooMuch', { name: shown.worst.member.first })
-        : trial
-          ? t('home.fineThen')
-          : t('home.fine');
+      : solo
+        ? t('home.soloTitle')
+        : totalWork === 0
+          ? t('home.noWorkTitle')
+          : shown.worst
+            ? t('home.tooMuch', { name: shown.worst.member.first })
+            : trial
+              ? t('home.fineThen')
+              : t('home.fine');
   useEffect(() => rise(title.current, 0.05), [sentence]);
 
   // A new list arrives line by line.
@@ -209,7 +219,7 @@ export function Home() {
       </header>
 
       <section className="hm-people hm-card">
-        <ul className="hm-team" data-tour="rings">
+        <ul className="hm-team" data-tour="rings" style={{ '--cols': Math.min(Math.max(shown.loads.length, 1), 5) } as React.CSSProperties}>
           {shown.loads.map((l, i) => (
             <Mate key={l.id} id={l.id} ratio={l.ratio} was={trial ? now.loads[i].ratio : null} index={i} paper={papers[l.id] ?? null} chosen={chosen === l.id} onChoose={choose} />
           ))}
@@ -292,18 +302,18 @@ export function Home() {
               </div>
             </article>
           ) : now.worst && !waiting ? (
-            //someone holds too much, but no fair move exists: say so, never "shared fairly"
+            //someone holds too much, but no fair move exists: explain why, never "shared fairly"
             <article className="hm-decide hm-card" data-tour="decide">
               <p className="hm-eyebrow">{t('home.uneven')}</p>
               <h3>{t('home.unevenTitle', { name: now.worst.member.first, n: Math.round(now.worst.ratio * 100) })}</h3>
-              <p>{t('home.unevenLine')}</p>
+              <p>{unmovable.length ? t('home.unevenWhy', { reasons: formatList(lang, unmovable) }) : t('home.unevenLine')}</p>
               <div className="hm-act">
                 <Button onClick={() => go('guard')}>{t('home.unevenGo')}</Button>
                 <KalemAsk question={t('home.unevenAsk', { name: now.worst.member.first })} />
               </div>
             </article>
           ) : (
-            <Calm waiting={waiting ? told.title : null} onAgain={() => setLater(null)} room={room} />
+            <Calm waiting={waiting ? told.title : null} onAgain={() => setLater(null)} room={room} solo={solo} noWork={totalWork === 0} />
           )}
           <SkillsNote />
         </div>
@@ -341,13 +351,13 @@ export function Home() {
  * Nothing to decide: instead of a pat on the back, the three things worth knowing at a glance, each a press away:
  * who has the most room, what is due next, and what waits for a teammate's check.
  */
-function Calm({ waiting, onAgain, room }: { waiting: string | null; onAgain: () => void; room: { id: string; ratio: number } }) {
+function Calm({ waiting, onAgain, room, solo, noWork }: { waiting: string | null; onAgain: () => void; room: { id: string; ratio: number } | undefined; solo: boolean; noWork: boolean }) {
   const { tasks, go, openTask, lang } = useApp();
   const t = useT();
   const person = usePerson();
   const next = useMemo(() => nextUp(tasks, null)[0], [tasks]);
   const checks = tasks.filter((x) => x.status === 'done' && !x.execution.accepted && !x.execution.reviewedBy).length;
-  const mate = person(room.id);
+  const mate = room ? person(room.id) : undefined;
   if (waiting)
     return (
       <article className="hm-decide hm-card" data-calm="true" data-tour="decide">
@@ -371,14 +381,15 @@ function Calm({ waiting, onAgain, room }: { waiting: string | null; onAgain: () 
         </span>
         <div>
           <p className="hm-eyebrow">{t('home.calm')}</p>
-          <h3>{t('home.calmTitle')}</h3>
+          <h3>{solo ? t('home.soloTitle') : noWork ? t('home.noWorkTitle') : t('home.calmTitle')}</h3>
         </div>
       </header>
+      {solo && <p className="hm-why-line">{t('home.soloLine')}</p>}
       <ul className="hm-glance">
         <li>
-          <button type="button" disabled={!mate} onClick={() => go('guard')}>
+          <button type="button" disabled={!mate || !room} onClick={() => go('guard')}>
             <small>{t('home.glanceRoom')}</small>
-            <b>{mate ? `${Math.round(room.ratio * 100)}%` : '–'}</b>
+            <b>{mate && room ? `${Math.round(room.ratio * 100)}%` : '–'}</b>
             <span>
               {mate && <i style={{ background: mate.hex }} aria-hidden="true" />}
               {mate ? mate.first : t('home.glanceNone')}

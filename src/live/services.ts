@@ -5,8 +5,11 @@ import { teams } from './client.ts';
 import { FUNCTIONS, PLATFORM_API } from './config.ts';
 import { ApiError } from './errors.ts';
 import { gateway } from './gateway.ts';
+import type { Visual } from './kalem.ts';
 import type { BriefRow, DecisionRow, EvidenceRow, MemberRow, MoveRow, MovePayload, ProjectRow, RubricRow, TaskRow } from './model.ts';
 import type { EvidenceKind, TaskStatus } from '../engine/types.ts';
+
+const idem = (key?: string): Record<string, string> | undefined => (key ? { 'Idempotency-Key': key } : undefined);
 
 export interface ProjectInput {
   name?: string;
@@ -20,10 +23,10 @@ export interface ProjectInput {
   archived?: boolean;
 }
 
-/** Projects, people, the rubric and invitations: the projects function, and Appwrite Teams for invitations. */
+/** Projects, people, the rubric and invitations: the projects service and team routes. */
 export class ProjectService {
-  create(input: ProjectInput) {
-    return gateway.call<{ project: ProjectRow; member: MemberRow }>(FUNCTIONS.projects, 'POST', '/projects', input);
+  create(input: ProjectInput, idempotencyKey?: string) {
+    return gateway.call<{ project: ProjectRow; member: MemberRow }>(FUNCTIONS.projects, 'POST', '/projects', input, idem(idempotencyKey));
   }
 
   update(project: string, input: ProjectInput) {
@@ -51,8 +54,8 @@ export class ProjectService {
     return gateway.call<{ removed: boolean }>(FUNCTIONS.projects, 'DELETE', `/projects/${project}/members/${member}`);
   }
 
-  setRubric(project: string, rubric: { name: string; sample?: boolean; criteria: { name: string; marks: number; asks: string }[] }) {
-    return gateway.call<RubricRow>(FUNCTIONS.projects, 'PUT', `/projects/${project}/rubric`, rubric);
+  setRubric(project: string, rubric: { name: string; sample?: boolean; criteria: { name: string; marks: number; asks: string }[] }, idempotencyKey?: string) {
+    return gateway.call<RubricRow>(FUNCTIONS.projects, 'PUT', `/projects/${project}/rubric`, rubric, idem(idempotencyKey));
   }
 
   /**
@@ -68,7 +71,7 @@ export class ProjectService {
     return (await gateway.call<{ people: TeamPerson[] }>(FUNCTIONS.projects, 'GET', `/projects/${project}/people`)).people;
   }
 
-  /** The team's memberships, for the roles Appwrite keeps. */
+  /** The team's memberships, for the roles the backend keeps. */
   async memberships(project: string) {
     try {
       return (await teams.listMemberships({ teamId: project })).memberships;
@@ -180,7 +183,7 @@ export interface BatchInput {
   decisions?: { body: string }[];
 }
 
-/** Tasks, proof, decisions and moves: the board function, and Storage for uploads. */
+/** Tasks, proof, decisions and moves: the board service, and presigned uploads. */
 export class BoardService {
   createTask(input: TaskInput) {
     return gateway.call<TaskRow>(FUNCTIONS.board, 'POST', '/tasks', input);
@@ -207,8 +210,8 @@ export class BoardService {
     return gateway.call<null>(FUNCTIONS.board, 'DELETE', `/tasks/${id}?version=${version}`);
   }
 
-  import(project: string, tasks: TaskInput[], decisions: { body: string; madeOn?: string }[]) {
-    return gateway.call<{ tasks: number; decisions: number }>(FUNCTIONS.board, 'POST', '/tasks/import', { project, tasks, decisions });
+  import(project: string, tasks: TaskInput[], decisions: { body: string; madeOn?: string }[], idempotencyKey?: string) {
+    return gateway.call<{ tasks: number; decisions: number }>(FUNCTIONS.board, 'POST', '/tasks/import', { project, tasks, decisions }, idem(idempotencyKey));
   }
 
   /** Uploads a file privately (only the uploader can see it until the board shares it with the team). */
@@ -258,8 +261,8 @@ export class BoardService {
   }
 
   /** Several confirmed changes in one request: all are checked before any is written; the written rows come back. */
-  batch(input: BatchInput) {
-    return gateway.call<{ tasks: TaskRow[]; decisions: DecisionRow[] }>(FUNCTIONS.board, 'POST', '/batch', input);
+  batch(input: BatchInput, idempotencyKey?: string) {
+    return gateway.call<{ tasks: TaskRow[]; decisions: DecisionRow[] }>(FUNCTIONS.board, 'POST', '/batch', input, idem(idempotencyKey));
   }
 
   /** Applies a move; the task comes back as it is now. */
@@ -305,7 +308,7 @@ export interface MyAI {
   own: OwnAI | null;
 }
 
-/** Kalem: the kalem and brief functions. */
+/** Kalem: the kalem and brief services. */
 export class KalemService {
   status(project: string) {
     return gateway.call<{ ready: boolean; on: boolean; own: boolean; hosted: boolean; used: number; allowance: number }>(FUNCTIONS.kalem, 'GET', `/status?project=${project}`);
@@ -363,16 +366,44 @@ export class KalemService {
   }
 
   /** Kalem fills a form from a line or the words of files (read on the device); nothing is saved. */
-  fill<D>(input: { form: 'project' | 'task'; project?: string; values: Record<string, unknown>; field: string; text: string; files: { name: string; text: string }[]; lang: string }) {
+  fill<D>(input: { form: 'project' | 'task' | 'rubric'; project?: string; values: Record<string, unknown>; field: string; text: string; files: { name: string; text: string }[]; lang: string }) {
     return gateway.call<{ draft: D }>(FUNCTIONS.kalem, 'POST', '/fill', input);
   }
 
   log(project: string, lang: string) {
-    return gateway.call<{ people: { member: string; first: string; summary: string; items: { task: string; title: string; what: string }[] }[]; note: string }>(FUNCTIONS.kalem, 'POST', '/log', { project, lang });
+    return gateway.call<{
+      people: {
+        member: string;
+        first: string;
+        summary: string;
+        verifiedShare?: number;
+        claimedShare?: number;
+        workPoints?: number;
+        items: { task: string; title: string; what: string }[];
+      }[];
+      note: string;
+      visuals?: Visual[];
+    }>(FUNCTIONS.kalem, 'POST', '/log', { project, lang });
   }
 
   brief(project: string, lang: string) {
     return gateway.call<{ brief: BriefRow; fresh: boolean }>(FUNCTIONS.brief, 'POST', '/brief', { project, lang });
+  }
+
+  /** Queues today's brief on the worker so the panel stays responsive while it writes. */
+  briefAsync(project: string, lang: string) {
+    return gateway.call<{ status: 'working'; state: 'queued' | 'working'; id: string; day: string; lang: string }>(
+      FUNCTIONS.brief,
+      'POST',
+      '/brief?async=1',
+      { project, lang, async: true },
+    );
+  }
+
+  /** Checks whether today's brief run is idle, working, done, or failed. */
+  briefStatus(project: string, lang: string) {
+    const q = new URLSearchParams({ project, lang });
+    return gateway.call<{ status: 'idle' | 'working' | 'done' | 'failed'; error?: string; updatedAt?: string }>(FUNCTIONS.brief, 'GET', `/status?${q}`);
   }
 }
 

@@ -47,7 +47,7 @@ export function Root() {
 
   useEffect(() => {
     const onHash = () => setRoute(readRoute());
-    const onExpired = () => setSession({ state: 'out', problem: new ApiError(401, 'sign_in', '') });
+    const onExpired = () => setSession({ state: 'out', problem: new ApiError(401, 'session_expired', '') });
     window.addEventListener('hashchange', onHash);
     window.addEventListener('ebru:session-expired', onExpired);
     return () => {

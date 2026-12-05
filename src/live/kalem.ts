@@ -46,6 +46,26 @@ export interface KalemAction {
   state?: 'done' | 'skipped';
 }
 
+/** One bar in a verified visual chart built from the engines' own numbers. */
+export interface VisualBar {
+  ref?: string;
+  id?: string;
+  label: string;
+  value: number;
+  max?: number;
+  share?: number;
+  extra?: number;
+  status?: string;
+}
+
+/** A structured chart or card attached to Kalem's answer, brief or contribution log. */
+export interface Visual {
+  kind: 'workload' | 'progress' | 'proof' | 'rubric' | 'points';
+  balance?: number;
+  total?: number;
+  bars: VisualBar[];
+}
+
 /** A question and Kalem's answer to it, live while Kalem works. */
 export interface Run {
   question: string;
@@ -60,6 +80,7 @@ export interface Run {
   cited: string[];
   moves: string[];
   actions: KalemAction[];
+  visuals: Visual[];
   /** Why it failed, as a code the app turns into words. */
   error?: string;
   at: string;
@@ -110,8 +131,8 @@ function parse<T>(raw: string | null | undefined, fallback: T): T {
 }
 
 /** Reads the answer's row into the parts of a run. */
-function answerOf(row: ThreadRow): Pick<Run, 'status' | 'text' | 'steps' | 'refs' | 'cited' | 'moves' | 'actions' | 'error'> {
-  const cites = parse<{ refs?: Record<string, RefInfo>; cited?: string[]; actions?: KalemAction[]; error?: string }>(row.cites, {});
+function answerOf(row: ThreadRow): Pick<Run, 'status' | 'text' | 'steps' | 'refs' | 'cited' | 'moves' | 'actions' | 'visuals' | 'error'> {
+  const cites = parse<{ refs?: Record<string, RefInfo>; cited?: string[]; actions?: KalemAction[]; visuals?: Visual[]; error?: string }>(row.cites, {});
   return {
     status: row.status ?? 'done',
     text: row.body === WORKING ? '' : row.body,
@@ -120,6 +141,7 @@ function answerOf(row: ThreadRow): Pick<Run, 'status' | 'text' | 'steps' | 'refs
     cited: cites.cited ?? [],
     moves: row.moves ?? [],
     actions: cites.actions ?? [],
+    visuals: cites.visuals ?? [],
     error: cites.error,
   };
 }
@@ -211,6 +233,7 @@ export class KalemRuns {
       cited: [],
       moves: [],
       actions: [],
+      visuals: [],
       files: files.map((f) => f.name),
     };
     let closed = false;
@@ -241,7 +264,7 @@ export class KalemRuns {
         }
       } catch (e) {
         const error = ApiError.from(e);
-        if (!closed && (error.status === 401 || error.status === 404)) return failed(error.code);
+        if (!closed && (error.status === 401 || error.status === 403 || error.status === 404)) return failed(error.code);
       }
       if (!closed) timer = window.setTimeout(poll, document.hidden ? 6000 : 2000);
     };

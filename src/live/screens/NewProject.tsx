@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { KalemField, type FieldChange } from '../../app/kalem/KalemField.tsx';
 import { useApp, useT } from '../../app/store.ts';
 import { Button, Field } from '../../app/ui.tsx';
@@ -36,21 +36,55 @@ export function NewProject() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const [extrasState, setExtrasState] = useState<{ tasksDone: boolean; rubricDone: boolean }>({ tasksDone: false, rubricDone: false });
+  const runId = useRef(`np-${crypto.randomUUID()}`);
+
+  const saveExtras = async (projectId: string, done: { tasksDone: boolean; rubricDone: boolean }) => {
+    let tasksDone = done.tasksDone;
+    let rubricDone = done.rubricDone;
+    if (plan.tasks.length && !tasksDone) {
+      await board.import(
+        projectId,
+        plan.tasks.map((x) => ({ title: x.title, points: x.points, pointsBy: 'kalem' as const, due: isDay(x.due) ? x.due : form.deadline })),
+        [],
+        `${runId.current}-t`,
+      );
+      tasksDone = true;
+      setExtrasState({ tasksDone, rubricDone });
+    }
+    if (plan.criteria.length && !rubricDone) {
+      await projects.setRubric(projectId, { name: form.name, criteria: plan.criteria }, `${runId.current}-r`);
+      rubricDone = true;
+      setExtrasState({ tasksDone, rubricDone });
+    }
+  };
 
   const create = async () => {
+    if (busy) return;
     setBusy(true);
     setError('');
     setFields({});
     try {
-      const { project } = await projects.create({ ...form, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo', kalem: true });
-      //what Kalem read from the brief comes along; the project stands even if this part fails, and says so
-      try {
-        if (plan.tasks.length) await board.import(project.$id, plan.tasks.map((x) => ({ title: x.title, points: x.points, pointsBy: 'kalem' as const, due: isDay(x.due) ? x.due : form.deadline })), []);
-        if (plan.criteria.length) await projects.setRubric(project.$id, { name: form.name, criteria: plan.criteria });
-      } catch {
-        useApp.getState().say(t('kf.partly'), 'warn');
+      let projectId = createdId;
+      if (!projectId) {
+        const { project } = await projects.create(
+          { ...form, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo', kalem: true },
+          `${runId.current}-p`,
+        );
+        projectId = project.$id;
+        setCreatedId(projectId);
       }
-      goTo({ name: 'project', id: project.$id, page: 'home' });
+      if (plan.tasks.length || plan.criteria.length) {
+        try {
+          await saveExtras(projectId, extrasState);
+        } catch {
+          setError(t('kf.partlyRetry'));
+          setBusy(false);
+          return;
+        }
+      }
+      goTo({ name: 'project', id: projectId, page: 'home' });
     } catch (e) {
       const err = ApiError.from(e);
       setError(err.key ? t(err.key as Key) : err.message);
@@ -132,12 +166,25 @@ export function NewProject() {
           </p>
         )}
         <div className="form-act">
-          <a className="btn btn-secondary" href="#/" aria-disabled={busy || undefined}>
-            <span className="btn-label">{t('new.cancel')}</span>
-          </a>
-          <Button type="submit" busy={busy} disabled={!form.name.trim() || !form.deadline}>
-            {t('new.create')}
-          </Button>
+          {createdId ? (
+            <>
+              <Button tone="secondary" disabled={busy} onClick={() => goTo({ name: 'project', id: createdId, page: 'home' })}>
+                {t('kf.openProject')}
+              </Button>
+              <Button type="submit" busy={busy}>
+                {t('kf.retryExtras')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <a className="btn btn-secondary" href="#/" aria-disabled={busy || undefined}>
+                <span className="btn-label">{t('new.cancel')}</span>
+              </a>
+              <Button type="submit" busy={busy} disabled={!form.name.trim() || !form.deadline}>
+                {t('new.create')}
+              </Button>
+            </>
+          )}
         </div>
       </form>
     </div>

@@ -7,8 +7,20 @@ import type { Task } from '../../engine/types.ts';
 import { formatDay, type Key } from '../../i18n/index.ts';
 import { useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
 import { rightsOf, stageOf, type Stage } from '../rights.ts';
+import { KalemField, type FieldChange } from '../kalem/KalemField.tsx';
 import { Avatar, Badge, Button, EmptyState } from '../ui.tsx';
 import './board.css';
+
+export interface TaskDraft {
+  title: string | null;
+  notes: string | null;
+  points: number | null;
+  due: string | null;
+  note?: string;
+}
+
+const isDay = (s: string | null): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
+const isTouch = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
 type Column = 'todo' | 'doing' | 'done';
 type Filter = 'all' | 'mine' | 'nobody';
@@ -312,6 +324,8 @@ function Composer({ onClose }: { onClose: () => void }) {
   const team = useTeam();
   const people = usePeople();
   const [title, setTitle] = useState('');
+  const [notes, setNotes] = useState('');
+  const [points, setPoints] = useState(0);
   const [owner, setOwner] = useState<string | null>(live?.me ?? null);
   const [due, setDue] = useState(team.deadline);
   const [busy, setBusy] = useState(false);
@@ -326,8 +340,10 @@ function Composer({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setProblem('');
     try {
-      await addTask(text, owner, 0, due);
+      await addTask(text, owner, points, due, notes.trim() || undefined);
       setTitle('');
+      setNotes('');
+      setPoints(0);
       setAdded(text);
       input.current?.focus();
     } catch (e) {
@@ -335,6 +351,21 @@ function Composer({ onClose }: { onClose: () => void }) {
       setProblem(b ? b.explain(e) : String(e));
     }
     setBusy(false);
+  };
+
+  const taskChanges = (d: TaskDraft): FieldChange[] => {
+    const out: FieldChange[] = [];
+    if (d.title && d.title !== title) out.push({ label: t('board.taskTitle'), was: title || undefined, now: d.title });
+    if (d.notes && d.notes !== notes) out.push({ label: t('task.notes'), was: notes || undefined, now: d.notes });
+    if (d.points && d.points !== points) out.push({ label: t('task.size'), was: points ? t('task.points', { n: points }) : undefined, now: t('task.points', { n: d.points }) });
+    if (isDay(d.due) && d.due !== due) out.push({ label: t('board.due'), was: formatDay(lang, due), now: formatDay(lang, d.due) });
+    return out;
+  };
+  const useTaskDraft = (d: TaskDraft) => {
+    if (d.title) setTitle(d.title);
+    if (d.notes) setNotes(d.notes);
+    if (d.points) setPoints(d.points);
+    if (isDay(d.due)) setDue(d.due);
   };
 
   return (
@@ -358,12 +389,34 @@ function Composer({ onClose }: { onClose: () => void }) {
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.shiftKey) {
+          if (!isTouch() && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             void add();
           } else if (e.key === 'Escape') onClose();
         }}
       />
+      {notes && (
+        <textarea
+          rows={2}
+          dir="auto"
+          maxLength={4000}
+          placeholder={t('task.notesPlaceholder')}
+          aria-label={t('task.notes')}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
+      )}
+      {live?.kalemOn && (
+        <KalemField<TaskDraft>
+          form="task"
+          project={live.project}
+          field="title"
+          values={{ title, notes, due, points }}
+          changes={taskChanges}
+          onUse={useTaskDraft}
+          placeholder={t('kf.taskPlaceholder')}
+        />
+      )}
       <div className="kb-composer-row">
         <div className="kb-owners" role="radiogroup" aria-label={t('board.who')}>
           {people.map((p) => (

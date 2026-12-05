@@ -15,7 +15,7 @@ export interface FieldChange {
 }
 
 interface Props<D> {
-  form: 'project' | 'task';
+  form: 'project' | 'task' | 'rubric';
   project?: string;
   /** The field the strip sits under, for Kalem to know where the person is. */
   field: string;

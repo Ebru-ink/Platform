@@ -6,7 +6,7 @@ import { rightsOf } from '../app/rights.ts';
 import { classify, useApp, type BoardBackend, type LiveInfo, type SkillLists, type TaskEdit } from '../app/store.ts';
 import { ApiError } from './errors.ts';
 import { report } from './monitor.ts';
-import { toCriteria, toPeople, toTasks, toTeam, type MemberRow, type TaskRow } from './model.ts';
+import { toCriteria, toPeople, toTasks, toTeam, type BriefRow, type MemberRow, type TaskRow } from './model.ts';
 import { board, projects, type BatchInput, type TaskInput } from './services.ts';
 import { apply, follow, loadRows, type Change, type Rows } from './workspace.ts';
 import { tables } from './client.ts';
@@ -319,8 +319,17 @@ export class LiveBoard implements BoardBackend {
     this.quietly(this.send(last.task, this.update(last.task, { owners })));
   }
 
-  async setRubric(name: string, criteria: Criterion[], sample = false): Promise<void> {
-    const row = await projects.setRubric(this.project, { name, sample, criteria: criteria.map((c) => ({ name: c.name, marks: c.marks, asks: c.asks })) });
+  /** Keeps a freshly fetched brief row in the live workspace cache. */
+  keepBrief(row: BriefRow): void {
+    this.onChange({ table: 'briefs', row: row as unknown as Change['row'], deleted: false });
+  }
+
+  async setRubric(name: string, criteria: Criterion[], sample = false, idempotencyKey?: string): Promise<void> {
+    const row = await projects.setRubric(
+      this.project,
+      { name, sample, criteria: criteria.map((c) => ({ name: c.name, marks: c.marks, asks: c.asks })) },
+      idempotencyKey,
+    );
     this.onChange({ table: 'rubrics', row: row as unknown as Change['row'], deleted: false });
   }
 
@@ -337,8 +346,8 @@ export class LiveBoard implements BoardBackend {
   }
 
   /** Changes the person confirmed together, written by the server in one request; the board shows them at once. */
-  async applyBatch(input: Omit<BatchInput, 'project'>): Promise<TaskRow[]> {
-    const out = await board.batch({ project: this.project, ...input });
+  async applyBatch(input: Omit<BatchInput, 'project'>, idempotencyKey?: string): Promise<TaskRow[]> {
+    const out = await board.batch({ project: this.project, ...input }, idempotencyKey);
     const ids = new Set(out.tasks.map((t) => t.$id));
     const decided = new Set(out.decisions.map((d) => d.$id));
     this.rows = {
