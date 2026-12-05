@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { applySuggestion, skillsToLearn, type Suggestion } from '../../engine/fairguard.ts';
 import { coverage } from '../../engine/skills.ts';
 import type { Task, Team } from '../../engine/types.ts';
-import { formatList, formatWeekday, type Lang } from '../../i18n/index.ts';
+import { formatList, type Lang } from '../../i18n/index.ts';
 import { plop, settle } from '../../site/ui/sound.ts';
 import { useChrome } from '../chrome.ts';
 import { gsap, reducedMotion, rise } from '../motion.ts';
@@ -131,7 +131,7 @@ export function Home() {
         ? t('home.orphan')
         : t('home.orphans', { n: orphans })
       : shown.worst
-        ? t('home.tooMuch', { name: shown.worst.member.first, day: formatWeekday(lang, shown.worst.day) })
+        ? t('home.tooMuch', { name: shown.worst.member.first })
         : trial
           ? t('home.fineThen')
           : t('home.fine');
@@ -289,6 +289,17 @@ export function Home() {
                 <Button tone="ghost" onClick={() => go('guard')}>
                   {t('home.why')}
                 </Button>
+              </div>
+            </article>
+          ) : now.worst && !waiting ? (
+            //someone holds too much, but no fair move exists: say so, never "shared fairly"
+            <article className="hm-decide hm-card" data-tour="decide">
+              <p className="hm-eyebrow">{t('home.uneven')}</p>
+              <h3>{t('home.unevenTitle', { name: now.worst.member.first, n: Math.round(now.worst.ratio * 100) })}</h3>
+              <p>{t('home.unevenLine')}</p>
+              <div className="hm-act">
+                <Button onClick={() => go('guard')}>{t('home.unevenGo')}</Button>
+                <KalemAsk question={t('home.unevenAsk', { name: now.worst.member.first })} />
               </div>
             </article>
           ) : (

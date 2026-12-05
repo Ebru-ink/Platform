@@ -30,7 +30,7 @@ export class ProjectService {
     return gateway.call<ProjectRow>(FUNCTIONS.projects, 'PATCH', `/projects/${project}`, input);
   }
 
-  updateMe(project: string, input: { name?: string; first?: string; skills?: string[]; leads?: string[]; learning?: string[]; capacity?: number; ink?: string }) {
+  updateMe(project: string, input: { name?: string; first?: string; skills?: string[]; leads?: string[]; learning?: string[]; ink?: string }) {
     return gateway.call<MemberRow>(FUNCTIONS.projects, 'PATCH', `/projects/${project}/me`, input);
   }
 
@@ -350,6 +350,11 @@ export class KalemService {
       split: string | null;
       why: string;
     }>(FUNCTIONS.kalem, 'POST', '/estimate', { project, title, notes, lang });
+  }
+
+  /** Kalem fills a form from a line or the words of files (read on the device); nothing is saved. */
+  fill<D>(input: { form: 'project' | 'task'; project?: string; values: Record<string, unknown>; field: string; text: string; files: { name: string; text: string }[]; lang: string }) {
+    return gateway.call<{ draft: D }>(FUNCTIONS.kalem, 'POST', '/fill', input);
   }
 
   log(project: string, lang: string) {

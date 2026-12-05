@@ -64,8 +64,10 @@
   transition: background 0.18s;
 }
 
-.pf-who:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .pf-who:hover {
+    background: var(--surface-2);
+  }
 }
 
 .pf-who > span {
@@ -135,10 +137,16 @@
   border-end-end-radius: 8px;
 }
 
-.pf-piece:hover,
 .pf-piece:focus-visible {
   filter: brightness(1.18);
   transform: scaleY(1.12);
+}
+
+@media (hover: hover) {
+  .pf-piece:hover {
+    filter: brightness(1.18);
+    transform: scaleY(1.12);
+  }
 }
 
 .pf-n {

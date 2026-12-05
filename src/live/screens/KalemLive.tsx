@@ -366,6 +366,13 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
       enter(null, '');
       setList([]);
     }
+    //the box empties the moment the question leaves, and gets it back if it could not be sent
+    const typed = text;
+    const kept = files;
+    if (!fresh) {
+      setText('');
+      setFiles([]);
+    }
     try {
       const started = await runs.ask(
         project,
@@ -385,14 +392,14 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
         sent,
       );
       stops.current.push(started.stop);
-      if (!fresh) {
-        setText('');
-        setFiles([]);
-      }
       if (!where) enter(started.chat, q);
     } catch (e) {
       const err = ApiError.from(e);
       setProblem(failText(t, err.code, err.message));
+      if (!fresh) {
+        setText((now) => now || typed);
+        setFiles((now) => (now.length ? now : kept));
+      }
       setBusy(false);
     }
   };
@@ -678,11 +685,22 @@ const KIND_ICON: Record<KalemAction['kind'], string> = {
   record_decision: 'M5 10.5 8.5 14 15 6.5',
 };
 
+/** What was answered in this browser, so a thread that draws again before the server's mark arrives never offers a change twice. */
+const answered = new Map<string, 'done' | 'skipped'>();
+const answeredKey = (run: Run, a: KalemAction) => `${run.answerId}:${a.id}`;
+
 /** The changes Kalem prepared: each confirmed (or skipped) with one press, or all of them in one request. */
 function Actions({ run }: { run: Run }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
-  const [state, setState] = useState<Record<string, 'busy' | 'done' | 'skipped'>>(() => Object.fromEntries(run.actions.filter((a) => a.state).map((a) => [a.id, a.state!])));
+  const [state, setState] = useState<Record<string, 'busy' | 'done' | 'skipped'>>(() => {
+    const first: Record<string, 'busy' | 'done' | 'skipped'> = {};
+    for (const a of run.actions) {
+      const s = a.state ?? answered.get(answeredKey(run, a));
+      if (s) first[a.id] = s;
+    }
+    return first;
+  });
   const [problem, setProblem] = useState('');
   const [opened, setOpened] = useState<Record<string, string | undefined>>({});
   const [batching, setBatching] = useState(false);
@@ -699,7 +717,8 @@ function Actions({ run }: { run: Run }) {
       return next;
     });
 
-  const run_ = async (list: KalemAction[], yes: boolean) => {
+  const run_ = async (asked: KalemAction[], yes: boolean) => {
+    const list = asked.filter((a) => !answered.has(answeredKey(run, a)));
     if (!list.length || working) return;
     setState((s) => ({ ...s, ...Object.fromEntries(list.map((a) => [a.id, 'busy' as const])) }));
     setBatching(list.length > 1);
@@ -709,6 +728,7 @@ function Actions({ run }: { run: Run }) {
         const tasks = await carryOut(list);
         setOpened((o) => ({ ...o, ...tasks }));
       }
+      for (const a of list) answered.set(answeredKey(run, a), yes ? 'done' : 'skipped');
       settle(list, yes ? 'done' : 'skipped');
       void runs.mark(run.answerId, list.length === 1 ? list[0].id : list.map((a) => a.id), yes ? 'done' : 'skipped').catch(() => undefined);
     } catch (e) {
@@ -773,7 +793,7 @@ function Actions({ run }: { run: Run }) {
                     <Button small tone="ghost" disabled={working} onClick={() => void run_([a], false)}>
                       {t('action.skip')}
                     </Button>
-                    <Button small tone="secondary" busy={s === 'busy' && !batching} disabled={working && s !== 'busy'} onClick={() => void run_([a], true)}>
+                    <Button small tone="secondary" busy={s === 'busy' && !batching} disabled={working} onClick={() => void run_([a], true)}>
                       {t('action.do')}
                     </Button>
                   </>

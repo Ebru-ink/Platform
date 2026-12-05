@@ -3,11 +3,25 @@
   position: relative;
 }
 
+/* the page's actions: equal places, as wide as the page allows on a phone */
 .rb-head-act {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  align-items: stretch;
   gap: 8px;
+  width: min(100%, 560px);
+}
+
+.rb-head-act > .btn,
+.rb-head-act > .kalem-ask {
+  width: 100%;
+  max-width: none;
+  white-space: normal;
+  text-align: center;
+}
+
+.rb-head-act > .kalem-ask {
+  text-align: start;
 }
 
 .rb-error {
@@ -52,12 +66,6 @@
 
 .rb-local {
   flex-basis: 100%;
-}
-
-.rb-pasted-act {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
 }
 
 .rb-grid {
@@ -108,8 +116,10 @@
   transition: background 0.18s;
 }
 
-.rb-row:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .rb-row:hover {
+    background: var(--surface-2);
+  }
 }
 
 .rb-row[aria-pressed='true'] {
@@ -232,8 +242,10 @@
   font-size: 14.5px;
 }
 
-.rb-part li button:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .rb-part li button:hover {
+    background: var(--surface-2);
+  }
 }
 
 .rb-part li i {

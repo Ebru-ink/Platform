@@ -53,7 +53,7 @@ export function Rubric() {
   const found = checks.reduce((s, c) => s + c.criterion.marks * c.cover, 0);
   const missing = checks.filter((c) => !c.criterion.live && c.cover === 0).length;
   const current = checks[Math.min(picked, checks.length - 1)];
-  const helper = useMemo(() => [...forecast(team, tasks).members].sort((a, b) => a.peak.ratio - b.peak.ratio)[0], [team, tasks]);
+  const helper = useMemo(() => [...forecast(team, tasks).members].sort((a, b) => a.load - b.load)[0], [team, tasks]);
 
   useEffect(() => setPicked(0), [rubric.name, rubric.criteria]);
 
@@ -305,7 +305,7 @@ export function Rubric() {
                       <p>{tr('rubric.allProven')}</p>
                     ) : helper ? (
                       <div className="rb-add">
-                        <p>{tr('rubric.addFor', { task: firstStep(tr, current.criterion), name: helper.member.first, n: Math.round(helper.peak.ratio * 100) })}</p>
+                        <p>{tr('rubric.addFor', { task: firstStep(tr, current.criterion), name: helper.member.first, n: Math.round(helper.load * 100) })}</p>
                         <Button small busy={adding} onClick={() => void addFirst(current.criterion)}>
                           {tr('rubric.addIt', { name: helper.member.first })}
                         </Button>

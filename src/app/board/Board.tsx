@@ -4,7 +4,7 @@ import { daysBetween } from '../../engine/calendar.ts';
 import { contributionReport, round1 } from '../../engine/fairproof.ts';
 import { alerts, forecast } from '../../engine/fairguard.ts';
 import type { Task } from '../../engine/types.ts';
-import { formatDay, formatWeekday, type Key } from '../../i18n/index.ts';
+import { formatDay, type Key } from '../../i18n/index.ts';
 import { useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
 import { rightsOf, stageOf, type Stage } from '../rights.ts';
 import { Avatar, Badge, Button, EmptyState } from '../ui.tsx';
@@ -26,7 +26,7 @@ export function openAt(id: string, part?: 'hand' | 'check') {
  * sits above the columns, never on top of them.
  */
 export function Board() {
-  const { tasks, live, go, lang } = useApp();
+  const { tasks, live, go } = useApp();
   const team = useTeam();
   const t = useT();
   const person = usePerson();
@@ -130,13 +130,15 @@ export function Board() {
       </div>
 
       {worst && !nothing && (
-        <button type="button" className="kb-alert" onClick={() => go('guard')}>
+        <div className="kb-alert" role="status">
           <i style={{ background: person(worst.member.id)?.hex ?? HEX.saff }} aria-hidden="true" />
-          <span>
-            <b>{t('board.alert', { name: worst.member.first, day: formatWeekday(lang, worst.day) })}</b> {t('board.alertLoad', { n: Math.round(worst.ratio * 100) })}
-          </span>
-          <em>{t('board.alertGo')}</em>
-        </button>
+          <p>
+            <b>{t('board.alert', { name: worst.member.first })}</b> {t('board.alertLoad', { n: Math.round(worst.ratio * 100) })}
+          </p>
+          <Button tone="secondary" onClick={() => go('guard')}>
+            {t('board.alertGo')}
+          </Button>
+        </div>
       )}
 
       {problem && (

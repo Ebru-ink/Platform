@@ -24,12 +24,11 @@ const f = forecast(team, tasks);
 console.log(`\nFairGuard — balance ${f.balance}, tasks at risk ${f.tasksAtRisk}`);
 for (const m of f.members) {
   console.log(
-    `  ${m.member.first.padEnd(8)} peak ${pct(m.peak.ratio).padStart(4)} on ${m.peak.day}  ` +
-      m.points.map((p) => pct(p.ratio).padStart(4)).join(' '),
+    `  ${m.member.first.padEnd(8)} load ${pct(m.load).padStart(4)} of an even share, ${m.work} points (${pct(m.share)} of the work), ${m.remaining} still to do`,
   );
 }
 for (const a of alerts(f)) {
-  console.log(`  ALERT ${a.member.first} → ${pct(a.ratio)} by ${a.weekday}; room: ${a.roomWith.first} ${pct(a.roomRatio)}`);
+  console.log(`  ALERT ${a.member.first} → ${pct(a.ratio)} of an even share; room: ${a.roomWith.first} ${pct(a.roomRatio)}`);
 }
 
 const plan = planRebalance(team, tasks);
@@ -39,5 +38,5 @@ for (const s of plan.suggestions) {
   for (const r of s.reasons) console.log(`      · ${r}`);
 }
 for (const m of plan.after.members) {
-  console.log(`  after ${m.member.first.padEnd(8)} peak ${pct(m.peak.ratio).padStart(4)} on ${m.peak.day}`);
+  console.log(`  after ${m.member.first.padEnd(8)} load ${pct(m.load).padStart(4)}`);
 }

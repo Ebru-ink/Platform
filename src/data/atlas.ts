@@ -15,7 +15,6 @@ export const members: Member[] = [
     skills: ['design', 'research'],
     leads: ['research'],
     learning: ['frontend'],
-    capacity: 2,
     color: '#8B6CF6',
     tint: '#ECE8FF',
     avatar: 'images/people/laila.webp',
@@ -27,7 +26,6 @@ export const members: Member[] = [
     role: 'Full-stack Engineer',
     skills: ['backend', 'frontend', 'devops'],
     leads: ['backend', 'devops'],
-    capacity: 2.2,
     color: '#F08A24',
     tint: '#FFE9D2',
     avatar: 'images/people/omar.webp',
@@ -40,7 +38,6 @@ export const members: Member[] = [
     skills: ['frontend', 'design', 'qa'],
     leads: ['design'],
     learning: ['backend'],
-    capacity: 2,
     color: '#0EA5A3',
     tint: '#D2F4F2',
     avatar: 'images/people/nour.webp',
@@ -53,7 +50,6 @@ export const members: Member[] = [
     skills: ['mobile', 'frontend', 'qa'],
     leads: ['mobile'],
     learning: ['data'],
-    capacity: 2,
     color: '#3B82F6',
     tint: '#DCEAFF',
     avatar: 'images/people/youssef.webp',
@@ -66,7 +62,6 @@ export const members: Member[] = [
     skills: ['backend', 'data', 'devops'],
     leads: ['data'],
     learning: ['frontend'],
-    capacity: 2,
     color: '#D9488F',
     tint: '#FBDDEB',
     avatar: 'images/people/karim.webp',
@@ -80,7 +75,6 @@ export const team: Team = {
   members,
   today: '2026-12-06',
   deadline: '2026-12-17',
-  weekend: [5, 6],
 };
 
 let evidenceSeq = 0;

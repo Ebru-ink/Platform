@@ -53,7 +53,7 @@ export class LiveBoard implements BoardBackend {
     const p = this.rows.project;
     return {
       project: p.$id, name: p.name, course: p.course, me: me.$id, userId: this.userId, owner, kalemOn: p.kalem, archived: p.archived, language: p.language,
-      starts: p.starts, deadline: p.deadline, weekend: p.weekend ?? [5, 6], timezone: p.timezone,
+      starts: p.starts, deadline: p.deadline, description: p.description ?? '', timezone: p.timezone,
     };
   }
 

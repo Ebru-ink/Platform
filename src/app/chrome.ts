@@ -20,6 +20,8 @@ export interface Chrome {
   KalemPanel: ComponentType;
   /** The person, at the foot of the rail: their drop and their menu. */
   Me?: ComponentType;
+  /** The same person's entries (name, settings, sign out) without the drop, for the "More" sheet on a phone. */
+  MeMenu?: ComponentType<{ close: () => void }>;
   /** Inviting a teammate, where the board offers it (a fresh project's first steps). */
   Invite?: ComponentType<{ compact?: boolean }>;
 }

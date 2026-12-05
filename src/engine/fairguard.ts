@@ -1,13 +1,13 @@
 /**
- * FairGuard — predictive auto-rebalancing.
+ * FairGuard — the project's work, shared fairly.
  *
- * Load model: for every working day D from today to the deadline (or the last open due date after it),
- *   load(D) = remaining work due on or before D ÷ capacity available until D.
- * A load above 100% means at least one deadline up to D cannot be met at a
- * sustainable pace. A member's pressure is the peak of that curve.
+ * Load model: the whole project, not one day. Every task a member holds counts for its points × their share, handed-in
+ * work included (it was theirs to do); backlog is not planned yet, so it is left out. A member's load is that work
+ * against an even share of the team's work:
+ *   load(m) = work(m) ÷ (all the work ÷ members)
+ * 100% is exactly an even share and 200% twice as much. Nobody has a fixed limit: only their place among teammates.
  *
- * Team balance = 100 × (1 − coefficient of variation of members' peak loads).
- * 100 means everyone carries the same pressure relative to their capacity.
+ * Team balance = 100 × (1 − coefficient of variation of the loads). 100 means everyone holds the same share.
  *
  * The optimiser greedily searches single moves and 50/50 splits that respect
  * skills and locks, keeps only those that never create a new overload, and
@@ -17,33 +17,32 @@
  * go to someone who wants to learn the ones they lack: they pair with the owner, who
  * keeps half, so the work is shared and the strongest member is not handed everything.
  */
-import { toDay, toIso, weekdayName, workingDays } from './calendar.ts';
 import type { Member, Skill, Task, Team } from './types.ts';
 
-export const OVERLOAD = 1;
-export const WARNING = 0.85;
-
-export interface LoadPoint {
-  day: string;
-  demand: number;
-  capacity: number;
-  ratio: number;
-}
+/** A quarter more than an even share is too much; a tenth more is worth watching. */
+export const OVERLOAD = 1.25;
+export const WARNING = 1.1;
 
 export interface MemberForecast {
   member: Member;
-  points: LoadPoint[];
-  peak: LoadPoint;
-  /** Open tasks whose due date falls on an overloaded day. */
-  atRisk: string[];
+  /** Points they hold across the project, each task by their share of it. */
+  work: number;
+  /** Their part of the team's work, 0..1. */
+  share: number;
+  /** Their work against an even share: 1 is exactly an even share. */
+  load: number;
+  /** Points of open work still to do. */
   remaining: number;
+  /** Their open tasks at risk: overdue, or held while they carry too much. */
+  atRisk: string[];
 }
 
 export interface Forecast {
   members: MemberForecast[];
   balance: number;
   tasksAtRisk: number;
-  days: string[];
+  /** All the work on the board, in points. */
+  total: number;
 }
 
 /** The member can do every skill the task needs (a task with no skills fits anyone). */
@@ -67,54 +66,35 @@ export function remainingEffort(task: Task): number {
 }
 
 const isOpen = (t: Task) => t.status !== 'done' && t.status !== 'backlog';
+/** Work that counts: everything planned, done or not. */
+const counts = (t: Task) => t.status !== 'backlog';
 
-/**
- * The working days the forecast looks at: from today to the deadline, or to the latest open due date when work is
- * planned after the deadline, and at least today, so an overdue board still has a day to weigh. The Go and Rust
- * engines do the same, so Kalem and the board never disagree about a load.
- */
-function horizon(team: Team, tasks: Task[]): number[] {
-  let end = team.deadline;
-  for (const t of tasks) if (isOpen(t) && t.due > end) end = t.due;
-  const days = workingDays(team.today, end, team.weekend);
-  return days.length ? days : [toDay(team.today)];
-}
-
+/** The same arithmetic in the Go and Rust engines, so Kalem, the apps and the board never disagree about a load. */
 export function forecast(team: Team, tasks: Task[]): Forecast {
-  const days = horizon(team, tasks);
-  const todayDay = toDay(team.today);
-  const open = tasks.filter(isOpen);
+  const planned = tasks.filter(counts);
+  const held = (member: Member) =>
+    planned.map((task) => ({ task, share: task.assignees.find((a) => a.member === member.id)?.share ?? 0 })).filter((x) => x.share > 0);
+  const works = team.members.map((member) => held(member).reduce((sum, { task, share }) => sum + task.points * share, 0));
+  //the work the team holds now (a task nobody owns yet is nobody's share)
+  const total = works.reduce((sum, w) => sum + w, 0);
+  const even = team.members.length ? total / team.members.length : 0;
 
-  const members = team.members.map((member) => {
-    const owned = open
-      .map((task) => ({ task, share: task.assignees.find((a) => a.member === member.id)?.share ?? 0 }))
-      .filter((x) => x.share > 0);
-    const points: LoadPoint[] = days.map((day, index) => {
-      const demand = owned
-        .filter(({ task }) => Math.max(toDay(task.due), todayDay) <= day)
-        .reduce((total, { task, share }) => total + remainingEffort(task) * share, 0);
-      const capacity = member.capacity * (index + 1);
-      return { day: toIso(day), demand, capacity, ratio: demand / capacity };
-    });
-    const peak = points.reduce((best, p) => (p.ratio > best.ratio ? p : best), points[0]);
-    // A task is at risk when the load on its own deadline exceeds capacity:
-    // the work due by then cannot all be finished at a sustainable pace.
-    const ratioOn = (dayNumber: number) => {
-      const index = days.findIndex((d) => d >= dayNumber);
-      return index === -1 ? points[points.length - 1].ratio : points[index].ratio;
-    };
-    const atRisk = owned
-      .filter(({ task }) => ratioOn(Math.max(toDay(task.due), todayDay)) > OVERLOAD)
-      .map(({ task }) => task.id);
-    const remaining = owned.reduce((total, { task, share }) => total + remainingEffort(task) * share, 0);
-    return { member, points, peak, atRisk, remaining } satisfies MemberForecast;
+  const members = team.members.map((member, i) => {
+    const owned = held(member);
+    const work = works[i];
+    const load = even > 0 ? work / even : 0;
+    const open = owned.filter(({ task }) => isOpen(task));
+    const remaining = open.reduce((sum, { task, share }) => sum + remainingEffort(task) * share, 0);
+    // a task is at risk when it is late, or when its owner holds too much to give it the time it needs
+    const atRisk = open.filter(({ task }) => task.due < team.today || load > OVERLOAD).map(({ task }) => task.id);
+    return { member, work, share: total > 0 ? work / total : 0, load, remaining, atRisk } satisfies MemberForecast;
   });
 
   return {
     members,
-    balance: balanceScore(members.map((m) => m.peak.ratio)),
+    balance: balanceScore(members.map((m) => m.load)),
     tasksAtRisk: new Set(members.flatMap((m) => m.atRisk)).size,
-    days: days.map(toIso),
+    total,
   };
 }
 
@@ -128,27 +108,19 @@ export function balanceScore(loads: number[]): number {
 
 export interface Alert {
   member: Member;
+  /** Their load: 1.5 is half again an even share. */
   ratio: number;
-  day: string;
-  weekday: string;
   /** The least-loaded teammate, for context. */
   roomWith: Member;
   roomRatio: number;
 }
 
 export function alerts(f: Forecast): Alert[] {
-  const calmest = [...f.members].sort((a, b) => a.peak.ratio - b.peak.ratio)[0];
+  const calmest = [...f.members].sort((a, b) => a.load - b.load)[0];
   return f.members
-    .filter((m) => m.peak.ratio > OVERLOAD)
-    .sort((a, b) => b.peak.ratio - a.peak.ratio)
-    .map((m) => ({
-      member: m.member,
-      ratio: m.peak.ratio,
-      day: m.peak.day,
-      weekday: weekdayName(m.peak.day),
-      roomWith: calmest.member,
-      roomRatio: calmest.peak.ratio,
-    }));
+    .filter((m) => m.load > OVERLOAD)
+    .sort((a, b) => b.load - a.load)
+    .map((m) => ({ member: m.member, ratio: m.load, roomWith: calmest.member, roomRatio: calmest.load }));
 }
 
 export interface Suggestion {
@@ -183,9 +155,9 @@ export function planRebalance(team: Team, tasks: Task[], { moves = MAX_MOVES, ga
   const suggestions: Suggestion[] = [];
 
   for (let step = 0; step < moves; step += 1) {
-    const ranked = [...currentForecast.members].sort((a, b) => b.peak.ratio - a.peak.ratio);
+    const ranked = [...currentForecast.members].sort((a, b) => b.load - a.load);
     const target = ranked[0];
-    const anyOverload = ranked.some((m) => m.peak.ratio > OVERLOAD);
+    const anyOverload = ranked.some((m) => m.load > OVERLOAD);
 
     let best: { suggestion: Suggestion; tasks: Task[]; forecast: Forecast } | null = null;
     // Usually only the busiest person is relieved; a first draft of a plan looks at everybody.
@@ -193,9 +165,11 @@ export function planRebalance(team: Team, tasks: Task[], { moves = MAX_MOVES, ga
     for (const candidate of givers.flatMap((giver) => candidateMoves(team, current, giver))) {
       const nextTasks = applySuggestion(current, candidate);
       const next = forecast(team, nextTasks);
-      const was = new Map(currentForecast.members.map((m) => [m.member.id, m.peak.ratio]));
+      const was = new Map(currentForecast.members.map((m) => [m.member.id, m.load]));
+      // a move may not leave anyone else over the line and heavier than the person it relieves
+      const relieved = next.members.find((m) => m.member.id === target.member.id)!.load;
       const createsOverload = next.members.some(
-        (m) => m.member.id !== target.member.id && m.peak.ratio > OVERLOAD && m.peak.ratio > was.get(m.member.id)! + 1e-9,
+        (m) => m.member.id !== target.member.id && m.load > OVERLOAD && m.load > was.get(m.member.id)! + 1e-9 && m.load > relieved + 1e-9,
       );
       if (createsOverload) continue;
       if (!best || next.balance > best.forecast.balance) {
@@ -244,17 +218,17 @@ export function planOwners(team: Team, tasks: Task[]): { ideas: OwnerIdea[]; tas
       .map((member) => {
         const next = current.map((t) => (t.id === task.id ? { ...t, assignees: [{ member: member.id, share: 1 }] } : t));
         const f = forecast(team, next);
-        return { member, next, peak: f.members.find((m) => m.member.id === member.id)!.peak.ratio, balance: f.balance };
+        return { member, next, load: f.members.find((m) => m.member.id === member.id)!.load, balance: f.balance };
       })
-      .sort((a, b) => a.peak - b.peak || b.balance - a.balance);
+      .sort((a, b) => a.load - b.load || b.balance - a.balance);
     const best = ranked[0];
-    const was = before.members.find((m) => m.member.id === best.member.id)!.peak.ratio;
+    const was = before.members.find((m) => m.member.id === best.member.id)!.load;
     const why = able.length
       ? `${best.member.first} has the skills`
       : learners.length
         ? `Nobody can do it yet; ${best.member.first} wants to learn ${skillsToLearn(best.member, task).join(', ')}`
         : `Nobody has all the skills; ${best.member.first} has the most room`;
-    ideas.push({ taskId: task.id, taskTitle: task.title, member: best.member.id, reasons: [why, `${pct(was)} to ${pct(best.peak)} peak load`] });
+    ideas.push({ taskId: task.id, taskTitle: task.title, member: best.member.id, reasons: [why, `${pct(was)} to ${pct(best.load)} of an even share`] });
     current = best.next;
   }
   return { ideas, tasks: current };
@@ -308,7 +282,7 @@ export function applySuggestion(tasks: Task[], s: Suggestion): Task[] {
 
 function explainMove(team: Team, tasks: Task[], s: Suggestion, before: Forecast, after: Forecast): string[] {
   const name = (id: string) => team.members.find((m) => m.id === id)?.first ?? id;
-  const peakOf = (f: Forecast, id: string) => f.members.find((m) => m.member.id === id)!.peak.ratio;
+  const loadOf = (f: Forecast, id: string) => f.members.find((m) => m.member.id === id)!.load;
   const task = s.taskTitle;
   const mate = team.members.find((m) => m.id === s.to);
   const source = tasks.find((t) => t.id === s.taskId);
@@ -321,8 +295,8 @@ function explainMove(team: Team, tasks: Task[], s: Suggestion, before: Forecast,
         : `${name(s.to)} can pair on ${task}`;
   return [
     skill,
-    `${name(s.from)}: ${pct(peakOf(before, s.from))} → ${pct(peakOf(after, s.from))} peak load`,
-    `${name(s.to)}: ${pct(peakOf(before, s.to))} → ${pct(peakOf(after, s.to))} peak load`,
+    `${name(s.from)}: ${pct(loadOf(before, s.from))} → ${pct(loadOf(after, s.from))} of an even share`,
+    `${name(s.to)}: ${pct(loadOf(before, s.to))} → ${pct(loadOf(after, s.to))} of an even share`,
   ];
 }
 

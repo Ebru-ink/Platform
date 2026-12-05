@@ -10,7 +10,7 @@ import { ApiError } from '../errors.ts';
 import { goTo } from '../routes.ts';
 import { InviteBox } from './InviteBox.tsx';
 import { KalemLive } from './KalemLive.tsx';
-import { Me } from './Me.tsx';
+import { Me, MeEntries } from './Me.tsx';
 import { ProjectSettings } from './ProjectSettings.tsx';
 import { SkillsPage } from './SkillsPage.tsx';
 import { TeamPage } from './TeamPage.tsx';
@@ -67,6 +67,7 @@ export function ProjectScreen({ project, page, user, onSignOut }: { project: str
   );
 
   const Mine = useMemo(() => () => <Me user={user} onSignOut={onSignOut} />, [user, onSignOut]);
+  const MineInMore = useMemo(() => ({ close }: { close: () => void }) => <MeEntries user={user} onSignOut={onSignOut} close={close} />, [user, onSignOut]);
   const Invite = useMemo(() => ({ compact }: { compact?: boolean }) => <InviteBox project={project} compact={compact} />, [project]);
   const chrome: Chrome = useMemo(
     () => ({
@@ -78,9 +79,10 @@ export function ProjectScreen({ project, page, user, onSignOut }: { project: str
       },
       KalemPanel: KalemLive,
       Me: Mine,
+      MeMenu: MineInMore,
       Invite,
     }),
-    [page, project, Mine, Invite],
+    [page, project, Mine, MineInMore, Invite],
   );
   // A focus request is for the page that opened with it, once.
   useEffect(() => {

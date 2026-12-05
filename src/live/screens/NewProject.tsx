@@ -1,21 +1,38 @@
 import { useState } from 'react';
+import { KalemField, type FieldChange } from '../../app/kalem/KalemField.tsx';
 import { useApp, useT } from '../../app/store.ts';
 import { Button, Field } from '../../app/ui.tsx';
-import type { Key } from '../../i18n/index.ts';
+import { formatDay, type Key } from '../../i18n/index.ts';
 import { ApiError } from '../errors.ts';
 import { goTo } from '../routes.ts';
-import { projects } from '../services.ts';
+import { board, projects } from '../services.ts';
 
-/** Saturday first, as the week is read here; the order only changes how the days are shown. */
-export const WEEK = [6, 0, 1, 2, 3, 4, 5];
+/** What Kalem read out of a brief for a new project (null: it could not tell). */
+export interface ProjectDraft {
+  name: string | null;
+  course: string | null;
+  description: string | null;
+  starts: string | null;
+  deadline: string | null;
+  tasks: { title: string; points: number; due: string | null }[];
+  criteria: { name: string; marks: number; asks: string }[];
+  note?: string;
+}
 
-/** A new project, on its own page: what it is called, when it ends, the team's days off, and Kalem's language. */
+const isDay = (s: string | null): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
+
+/**
+ * A new project, on its own page: what it is called, what the team must make, when it ends, and Kalem's language.
+ * Kalem sits under the description: write a line or drop the course brief, and it fills the page, and the first tasks
+ * and the rubric come with the project when it is made.
+ */
 export function NewProject() {
   const t = useT();
   const { lang } = useApp();
   // The person's own day (en-CA writes YYYY-MM-DD), not UTC's: late at night UTC is still yesterday in Cairo.
   const today = new Date().toLocaleDateString('en-CA');
-  const [form, setForm] = useState({ name: '', course: '', starts: today, deadline: '', weekend: [5, 6], language: lang });
+  const [form, setForm] = useState({ name: '', course: '', description: '', starts: today, deadline: '', language: lang });
+  const [plan, setPlan] = useState<Pick<ProjectDraft, 'tasks' | 'criteria'>>({ tasks: [], criteria: [] });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -26,6 +43,13 @@ export function NewProject() {
     setFields({});
     try {
       const { project } = await projects.create({ ...form, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo', kalem: true });
+      //what Kalem read from the brief comes along; the project stands even if this part fails, and says so
+      try {
+        if (plan.tasks.length) await board.import(project.$id, plan.tasks.map((x) => ({ title: x.title, points: x.points, pointsBy: 'kalem' as const, due: isDay(x.due) ? x.due : form.deadline })), []);
+        if (plan.criteria.length) await projects.setRubric(project.$id, { name: form.name, criteria: plan.criteria });
+      } catch {
+        useApp.getState().say(t('kf.partly'), 'warn');
+      }
       goTo({ name: 'project', id: project.$id, page: 'home' });
     } catch (e) {
       const err = ApiError.from(e);
@@ -35,7 +59,30 @@ export function NewProject() {
     }
   };
 
-  const toggleDay = (d: number) => setForm((f) => ({ ...f, weekend: f.weekend.includes(d) ? f.weekend.filter((x) => x !== d) : [...f.weekend, d].sort() }));
+  const changes = (d: ProjectDraft): FieldChange[] => {
+    const out: FieldChange[] = [];
+    const text = (label: string, was: string, now: string | null) => now && now !== was && out.push({ label, was: was || undefined, now });
+    text(t('new.name'), form.name, d.name);
+    text(t('new.course'), form.course, d.course);
+    text(t('new.description'), form.description, d.description);
+    if (isDay(d.starts) && d.starts !== form.starts) out.push({ label: t('new.starts'), was: formatDay(lang, form.starts), now: formatDay(lang, d.starts) });
+    if (isDay(d.deadline) && d.deadline !== form.deadline) out.push({ label: t('new.deadline'), was: form.deadline ? formatDay(lang, form.deadline) : undefined, now: formatDay(lang, d.deadline) });
+    if (d.tasks.length) out.push({ label: t('kf.tasks', { n: d.tasks.length }), now: <TaskList tasks={d.tasks} /> });
+    if (d.criteria.length) out.push({ label: t('kf.criteria', { n: d.criteria.length }), now: d.criteria.map((c) => `${c.name} (${c.marks})`).join(' · ') });
+    return out;
+  };
+
+  const use = (d: ProjectDraft) => {
+    setForm((f) => ({
+      ...f,
+      name: d.name ?? f.name,
+      course: d.course ?? f.course,
+      description: d.description ?? f.description,
+      starts: isDay(d.starts) ? d.starts : f.starts,
+      deadline: isDay(d.deadline) ? d.deadline : f.deadline,
+    }));
+    setPlan((p) => ({ tasks: d.tasks.length ? d.tasks : p.tasks, criteria: d.criteria.length ? d.criteria : p.criteria }));
+  };
 
   return (
     <div className="page page-narrow">
@@ -53,12 +100,23 @@ export function NewProject() {
           void create();
         }}
       >
-        <Field label={t('new.name')} problem={fields.name}>
-          <input required maxLength={120} autoFocus dir="auto" placeholder={t('new.namePlaceholder')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-invalid={Boolean(fields.name)} />
+        <div className="form-row">
+          <Field label={t('new.name')} problem={fields.name}>
+            <input required maxLength={120} autoFocus dir="auto" placeholder={t('new.namePlaceholder')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-invalid={Boolean(fields.name)} />
+          </Field>
+          <Field label={t('new.course')} optional={t('new.optional')} problem={fields.course}>
+            <input maxLength={160} dir="auto" placeholder={t('new.coursePlaceholder')} value={form.course} onChange={(e) => setForm({ ...form, course: e.target.value })} />
+          </Field>
+        </div>
+        <Field label={t('new.description')} optional={t('new.optional')} problem={fields.description}>
+          <textarea maxLength={1000} dir="auto" rows={3} placeholder={t('new.descriptionPlaceholder')} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         </Field>
-        <Field label={t('new.course')} optional={t('new.optional')} problem={fields.course}>
-          <input maxLength={160} dir="auto" placeholder={t('new.coursePlaceholder')} value={form.course} onChange={(e) => setForm({ ...form, course: e.target.value })} />
-        </Field>
+        <KalemField<ProjectDraft> form="project" field="description" values={form} changes={changes} onUse={use} placeholder={t('kf.projectPlaceholder')} />
+        {(plan.tasks.length > 0 || plan.criteria.length > 0) && (
+          <p className="inline-note" data-tone="good" role="status">
+            {t('kf.comesAlong', { tasks: plan.tasks.length, criteria: plan.criteria.length })}
+          </p>
+        )}
         <div className="form-row">
           <Field label={t('new.starts')} problem={fields.starts}>
             <input type="date" required value={form.starts} onChange={(e) => setForm({ ...form, starts: e.target.value })} />
@@ -67,7 +125,6 @@ export function NewProject() {
             <input type="date" required min={form.starts} value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} aria-invalid={Boolean(fields.deadline)} />
           </Field>
         </div>
-        <DaysOff weekend={form.weekend} onToggle={toggleDay} problem={fields.weekend} />
         <LanguagePick value={form.language} onPick={(language) => setForm({ ...form, language })} />
         {error && (
           <p className="form-problem" role="alert">
@@ -87,21 +144,18 @@ export function NewProject() {
   );
 }
 
-/** The team's days off, as toggles; nobody is counted on these days. */
-export function DaysOff({ weekend, onToggle, problem, disabled }: { weekend: number[]; onToggle: (day: number) => void; problem?: string; disabled?: boolean }) {
+/** The first tasks Kalem read, each with the size it gave it. */
+function TaskList({ tasks }: { tasks: ProjectDraft['tasks'] }) {
   const t = useT();
   return (
-    <fieldset className="field">
-      <legend className="field-label">{t('new.weekend')}</legend>
-      <div className="toggles" role="group" aria-label={t('new.weekend')}>
-        {WEEK.map((d) => (
-          <button key={d} type="button" className="toggle" aria-pressed={weekend.includes(d)} disabled={disabled} onClick={() => onToggle(d)}>
-            {t(`day.${d}` as Key)}
-          </button>
-        ))}
-      </div>
-      {problem ? <small className="field-problem">{problem}</small> : <small className="field-hint">{t('new.weekendHint')}</small>}
-    </fieldset>
+    <ul className="kf-tasks">
+      {tasks.map((x, i) => (
+        <li key={i}>
+          <span dir="auto">{x.title}</span>
+          <b>{t('task.points', { n: x.points })}</b>
+        </li>
+      ))}
+    </ul>
   );
 }
 

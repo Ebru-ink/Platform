@@ -44,8 +44,10 @@
   line-height: 1;
 }
 
-.kp-close:hover {
-  background: rgb(244 236 224 / 14%);
+@media (hover: hover) {
+  .kp-close:hover {
+    background: rgb(244 236 224 / 14%);
+  }
 }
 
 .kp-talk {
@@ -108,9 +110,11 @@
     color 0.2s;
 }
 
-.kp-asks button:hover {
-  background: var(--bone);
-  color: var(--ink);
+@media (hover: hover) {
+  .kp-asks button:hover {
+    background: var(--bone);
+    color: var(--ink);
+  }
 }
 
 .kp form {

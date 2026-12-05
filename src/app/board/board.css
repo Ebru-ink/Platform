@@ -15,35 +15,29 @@
   gap: 12px;
 }
 
+/* the forecast's warning: a calm card with the person's drop, the words, and the way to the fix (beside them when wide, under them when narrow) */
 .kb-alert {
-  display: flex;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) minmax(190px, 260px);
   align-items: center;
-  gap: 14px;
+  gap: 14px 16px;
   width: 100%;
-  padding: 12px 16px;
+  padding: 14px 16px;
   border-radius: var(--r-m);
-  background: rgb(255 180 58 / 9%);
-  box-shadow: inset 0 0 0 1px rgb(255 180 58 / 32%);
-  text-align: start;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rule);
   font-size: 15px;
-  line-height: 1.35;
-  transition: background 0.2s;
-}
-
-.kb-alert:hover {
-  background: rgb(255 180 58 / 14%);
+  line-height: 1.4;
 }
 
 .kb-alert i {
-  flex: none;
   width: 18px;
   height: 18px;
   border-radius: 50% 50% 50% 12%;
   rotate: 135deg;
 }
 
-.kb-alert span {
-  flex: 1;
+.kb-alert p {
   color: var(--fg-2);
 }
 
@@ -52,11 +46,14 @@
   color: var(--fg);
 }
 
-.kb-alert em {
-  flex: none;
-  font-style: normal;
-  font-weight: 650;
-  color: var(--warn);
+@media (max-width: 760px) {
+  .kb-alert {
+    grid-template-columns: 20px minmax(0, 1fr);
+  }
+
+  .kb-alert .btn {
+    grid-column: 1 / -1;
+  }
 }
 
 .kb-problem {
@@ -190,23 +187,11 @@
     background 0.18s;
 }
 
-.kb-card::before {
-  content: '';
-  position: absolute;
-  inset-block: 12px;
-  inset-inline-start: 0;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--c);
-}
-
-[dir='rtl'] .kb-card::before {
-  border-radius: 3px 0 0 3px;
-}
-
-.kb-card:hover {
-  background: var(--surface-3);
-  box-shadow: inset 0 0 0 1px var(--rule-2);
+@media (hover: hover) {
+  .kb-card:hover {
+    background: var(--surface-3);
+    box-shadow: inset 0 0 0 1px var(--rule-2);
+  }
 }
 
 .kb-card:has(.kb-open:focus-visible) {
@@ -320,7 +305,7 @@
 .kb-act {
   position: relative;
   z-index: 2;
-  justify-self: start;
+  width: 100%;
 }
 
 .kb-saving {
@@ -379,6 +364,18 @@
   gap: 10px;
 }
 
+@media (max-width: 560px) {
+  .kb-due-pick {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .kb-due-pick input {
+    flex: 1;
+    max-width: 200px;
+  }
+}
+
 .kb-owners {
   display: flex;
   flex-wrap: wrap;
@@ -427,15 +424,14 @@
 }
 
 .kb-composer-act {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
   gap: 8px;
 }
 
 .kb-composer-act .fine {
-  flex: 1;
-  min-width: 160px;
+  grid-column: 1 / -1;
   margin: 0;
 }
 
@@ -457,5 +453,34 @@
 
   .kb-col {
     scroll-snap-align: start;
+  }
+}
+
+/* Phones: one column under the other, each as wide as the screen, and the page scrolls down */
+@media (max-width: 760px) {
+  .kb-cols {
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: visible;
+    scroll-snap-type: none;
+    padding-bottom: 0;
+  }
+
+  .kb-col {
+    min-height: 0;
+  }
+
+  .kb-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .kb-bar .toggles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  }
+
+  .kb-bar > .btn {
+    width: 100%;
   }
 }

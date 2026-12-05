@@ -154,8 +154,10 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   transition: rotate 1s var(--ease-out);
 }
 
-.rail-home:hover {
-  rotate: 72deg;
+@media (hover: hover) {
+  .rail-home:hover {
+    rotate: 72deg;
+  }
 }
 
 .rail ul {
@@ -196,12 +198,16 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   transition: color 0.2s;
 }
 
-.rail-drop:hover i {
-  transform: scale(1.12);
+@media (hover: hover) {
+  .rail-drop:hover i {
+    transform: scale(1.12);
+  }
 }
 
-.rail-drop:hover span {
-  color: var(--fg-2);
+@media (hover: hover) {
+  .rail-drop:hover span {
+    color: var(--fg-2);
+  }
 }
 
 /* the page you are on: its tab lit, its drop ringed, nothing grows into the words under it */
@@ -230,8 +236,10 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   transition: opacity 0.2s;
 }
 
-.rail-drop:hover kbd {
-  opacity: 1;
+@media (hover: hover) {
+  .rail-drop:hover kbd {
+    opacity: 1;
+  }
 }
 
 .rail-eye {
@@ -261,19 +269,33 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
     transform 0.4s var(--ease-out);
 }
 
-.rail-eye:hover i,
 .rail-eye[aria-pressed='true'] i {
   transform: scale(1.1);
 }
 
-.rail-eye:hover u {
-  height: 17px;
-  transform: translateX(3px);
+@media (hover: hover) {
+  .rail-eye:hover i {
+    transform: scale(1.1);
+  }
+}
+
+@media (hover: hover) {
+  .rail-eye:hover u {
+    height: 17px;
+    transform: translateX(3px);
+  }
 }
 
 .rail-me {
   display: grid;
   justify-items: center;
+}
+
+/* "More" and its sheet belong to the phone's bar only (see the end of this file) */
+.rail .rail-more,
+.more-sheet,
+.more-scrim {
+  display: none;
 }
 
 /* The project's header */
@@ -350,8 +372,10 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   transition: background 0.2s;
 }
 
-.top-team:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .top-team:hover {
+    background: var(--surface-2);
+  }
 }
 
 .top-faces {
@@ -380,10 +404,16 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
     color 0.2s;
 }
 
-.top-icon:hover,
 .top-icon[aria-current='page'] {
   background: var(--surface-2);
   color: var(--fg);
+}
+
+@media (hover: hover) {
+  .top-icon:hover {
+    background: var(--surface-2);
+    color: var(--fg);
+  }
 }
 
 .top-icon svg {
@@ -395,7 +425,7 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   stroke-linejoin: round;
 }
 
-/* Buttons: one primary per screen, bone on ink. A busy button keeps its size and shows its own loading bar. */
+/* Buttons: one primary per screen, bone on ink. A busy button keeps its size and swaps its words for a turning circle. */
 
 .btn {
   position: relative;
@@ -403,6 +433,7 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  max-width: 100%;
   min-height: var(--h-l);
   padding: 0 20px;
   border-radius: var(--r-m);
@@ -440,9 +471,11 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
     color 0.18s;
 }
 
-.icon-btn:hover:not(:disabled) {
-  background: var(--surface-3);
-  color: var(--fg);
+@media (hover: hover) {
+  .icon-btn:hover:not(:disabled) {
+    background: var(--surface-3);
+    color: var(--fg);
+  }
 }
 
 .icon-btn svg {
@@ -460,8 +493,10 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   color: var(--ink);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: #fff8ee;
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) {
+    background: #fff8ee;
+  }
 }
 
 .btn-secondary {
@@ -470,9 +505,11 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   box-shadow: inset 0 0 0 1.5px var(--rule-2);
 }
 
-.btn-secondary:hover:not(:disabled) {
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1.5px rgb(244 236 224 / 30%);
+@media (hover: hover) {
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1.5px rgb(244 236 224 / 30%);
+  }
 }
 
 .btn-ghost {
@@ -480,9 +517,11 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   color: var(--fg-2);
 }
 
-.btn-ghost:hover:not(:disabled) {
-  background: var(--surface-2);
-  color: var(--fg);
+@media (hover: hover) {
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--surface-2);
+    color: var(--fg);
+  }
 }
 
 .btn-danger {
@@ -491,8 +530,10 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   box-shadow: inset 0 0 0 1.5px rgb(255 122 92 / 45%);
 }
 
-.btn-danger:hover:not(:disabled) {
-  background: rgb(255 90 60 / 10%);
+@media (hover: hover) {
+  .btn-danger:hover:not(:disabled) {
+    background: rgb(255 90 60 / 10%);
+  }
 }
 
 .btn:disabled {
@@ -501,14 +542,15 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
 }
 
 /* a button at work: its words make way for a turning circle in the same place, so it keeps its size */
-button[aria-busy='true'] {
+button[aria-busy='true'],
+.btn[aria-busy='true']:disabled {
   position: relative;
   cursor: progress;
   opacity: 1;
 }
 
 button[aria-busy='true'] > * {
-  opacity: 0;
+  visibility: hidden;
 }
 
 button[aria-busy='true']::after {
@@ -561,8 +603,10 @@ a.btn[aria-disabled='true'] {
   text-underline-offset: 3px;
 }
 
-.text-btn:hover:not(:disabled) {
-  color: var(--fg);
+@media (hover: hover) {
+  .text-btn:hover:not(:disabled) {
+    color: var(--fg);
+  }
 }
 
 .text-btn:disabled {
@@ -636,10 +680,12 @@ textarea {
   line-height: 1.5;
 }
 
-.field input:hover,
-.field select:hover,
-.field textarea:hover {
-  border-color: rgb(244 236 224 / 30%);
+@media (hover: hover) {
+  .field input:hover,
+  .field select:hover,
+  .field textarea:hover {
+    border-color: rgb(244 236 224 / 30%);
+  }
 }
 
 .field input:focus,
@@ -731,12 +777,15 @@ textarea {
     box-shadow 0.18s;
 }
 
-.toggle:hover:not(:disabled) {
-  color: var(--fg);
-  box-shadow: inset 0 0 0 1.5px rgb(244 236 224 / 32%);
+@media (hover: hover) {
+  .toggle:hover:not(:disabled) {
+    color: var(--fg);
+    box-shadow: inset 0 0 0 1.5px rgb(244 236 224 / 32%);
+  }
 }
 
-.toggle[aria-pressed='true'] {
+.toggle[aria-pressed='true'],
+.toggle[aria-pressed='true']:hover:not(:disabled) {
   background: var(--fg);
   color: var(--ink);
   box-shadow: none;
@@ -836,24 +885,42 @@ textarea {
 
 /* Loading */
 
+/* a round spinner in the middle of the place that loads: the screen for a page, the card for a card */
 .progress {
   position: absolute;
   z-index: 30;
-  inset-inline: 0;
-  top: 0;
-  height: 3px;
-  overflow: hidden;
-  background: rgb(244 236 224 / 8%);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.progress::before,
+.progress::after {
+  content: '';
+  grid-area: 1 / 1;
+  border-radius: 50%;
+}
+
+.progress::before {
+  width: 64px;
+  height: 64px;
+  background: rgb(8 8 13 / 82%);
+  box-shadow: 0 0 0 1px var(--rule);
 }
 
 .progress::after {
-  content: '';
-  position: absolute;
-  inset-block: 0;
-  width: 35%;
-  background: var(--saff);
-  border-radius: 3px;
-  animation: progress 1.15s var(--ease-in-out) infinite;
+  width: 34px;
+  height: 34px;
+  border: 3px solid var(--rule-2);
+  border-top-color: var(--saff);
+  animation: spin 0.8s linear infinite;
+}
+
+.app-boot .progress,
+.app-loading > .progress {
+  position: fixed;
 }
 
 @keyframes progress {
@@ -1052,9 +1119,14 @@ textarea {
   transition: box-shadow 0.2s;
 }
 
-.menu-button:hover,
 .menu-button[aria-expanded='true'] {
   box-shadow: 0 0 0 3px var(--surface-3);
+}
+
+@media (hover: hover) {
+  .menu-button:hover {
+    box-shadow: 0 0 0 3px var(--surface-3);
+  }
 }
 
 .menu {
@@ -1102,9 +1174,11 @@ textarea {
   color: var(--fg);
 }
 
-.menu > a:hover,
-.menu > button:hover {
-  background: var(--surface-3);
+@media (hover: hover) {
+  .menu > a:hover,
+  .menu > button:hover {
+    background: var(--surface-3);
+  }
 }
 
 .menu > [data-danger] {
@@ -1134,6 +1208,33 @@ textarea {
   padding: 8px 12px;
   font-size: 13px;
   color: var(--fg-3);
+}
+
+/* the phone's "More" sheet: rooms with their ink, then the person's own entries; every line a comfortable press */
+.more-sheet > a,
+.more-sheet > button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+
+.more-sheet > button > i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.more-sheet > [aria-current='page'] {
+  background: var(--surface-3);
+}
+
+.more-sheet > [aria-current='page'] > i {
+  box-shadow:
+    0 0 0 2px var(--surface-3),
+    0 0 0 3.5px var(--fg);
 }
 
 .dots {
@@ -1194,56 +1295,123 @@ textarea {
 }
 
 .confirm-act {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
   margin-top: 22px;
+}
+
+/* Action rows: every button fills the width it has, and two or more in a row share it equally (one per row on a narrow screen).
+   The words may wrap, so a long label never gets cut. */
+.confirm-act,
+.notice-act,
+.empty-act,
+.form-act,
+.sheet-edit-act,
+.rb-pasted-act,
+.gd-act,
+.file-pick-row,
+.work-pair,
+.work-add-row,
+.app .hm-act,
+.start-go {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  align-items: stretch;
+  gap: 10px;
+}
+
+.confirm-act > .btn,
+.notice-act > .btn,
+.empty-act > .btn,
+.form-act > .btn,
+.sheet-edit-act > .btn,
+.rb-pasted-act > .btn,
+.gd-act > .btn,
+.file-pick-row > .btn,
+.work-pair > .btn,
+.work-add-row > .btn,
+.hm-act > .btn,
+.start-go > .btn,
+.section > .btn,
+.form > .btn,
+.fs-body > .btn {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+  text-align: center;
+}
+
+.section > .btn,
+.fs-body > .btn {
+  display: flex;
+}
+
+.section > .btn {
+  margin-top: 16px;
+}
+
+/* a line of words sharing an action row takes the whole row */
+.confirm-act > :not(.btn),
+.notice-act > :not(.btn),
+.empty-act > :not(.btn),
+.form-act > :not(.btn),
+.file-pick-row > :not(.btn),
+.start-go > :not(.btn) {
+  grid-column: 1 / -1;
 }
 
 /* Answers where the person is looking */
 
-.inline-note {
+/* a calm card with a small sign for its tone: an i (plain), a check (good), an exclamation mark (warn, bad) */
+.inline-note,
+.sheet-note {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8v.01'/%3E%3C/svg%3E");
+  --tone: var(--fg-3);
   position: relative;
   margin-top: 12px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--surface-2);
+  padding: 12px 16px;
+  padding-inline-start: 46px;
+  border-radius: var(--r-m);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--rule);
   color: var(--fg-2);
   font-size: 14px;
   line-height: 1.45;
-  box-shadow: inset 3px 0 0 var(--fg-3);
+  overflow-wrap: anywhere;
 }
 
-[dir='rtl'] .inline-note {
-  box-shadow: inset -3px 0 0 var(--fg-3);
+.inline-note::before,
+.sheet-note::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 16px;
+  top: 12px;
+  width: 20px;
+  height: 20px;
+  background: var(--tone);
+  -webkit-mask: var(--sign) center / contain no-repeat;
+  mask: var(--sign) center / contain no-repeat;
 }
 
-.inline-note[data-tone='good'] {
+.inline-note[data-tone='good'],
+.sheet-note[data-tone='good'] {
+  --tone: var(--good);
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12.5 2.8 2.8L16 9.5'/%3E%3C/svg%3E");
   color: var(--fg);
-  box-shadow: inset 3px 0 0 var(--good);
+}
+
+.inline-note[data-tone='warn'],
+.inline-note[data-tone='bad'],
+.sheet-note[data-tone='bad'] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.2v.01'/%3E%3C/svg%3E");
+  color: var(--fg);
 }
 
 .inline-note[data-tone='warn'] {
-  color: var(--fg);
-  box-shadow: inset 3px 0 0 var(--warn);
+  --tone: var(--warn);
 }
 
-.inline-note[data-tone='bad'] {
-  color: var(--fg);
-  box-shadow: inset 3px 0 0 var(--bad);
-}
-
-[dir='rtl'] .inline-note[data-tone='good'] {
-  box-shadow: inset -3px 0 0 var(--good);
-}
-
-[dir='rtl'] .inline-note[data-tone='warn'] {
-  box-shadow: inset -3px 0 0 var(--warn);
-}
-
-[dir='rtl'] .inline-note[data-tone='bad'] {
-  box-shadow: inset -3px 0 0 var(--bad);
+.inline-note[data-tone='bad'],
+.sheet-note[data-tone='bad'] {
+  --tone: var(--bad);
 }
 
 .inline-x {
@@ -1326,21 +1494,18 @@ textarea {
 }
 
 .notice-act {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
   margin-top: 6px;
 }
 
+/* a failed list: what went wrong, and the retry under it, as wide as the words */
 .notice-inline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   max-width: none;
   margin-bottom: 18px;
   padding: 14px 18px;
+}
+
+.notice-inline > .btn {
+  width: 100%;
 }
 
 /* An empty place: what goes here, and how to start */
@@ -1397,11 +1562,7 @@ textarea {
 }
 
 .empty-act {
-  grid-column: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+  grid-column: 1 / -1;
   margin-top: 16px;
 }
 
@@ -1415,10 +1576,6 @@ textarea {
   .empty-drop {
     width: 40px;
     height: 40px;
-  }
-
-  .empty-act {
-    grid-column: 1 / -1;
   }
 }
 
@@ -1462,6 +1619,15 @@ textarea {
   gap: 18px;
 }
 
+/* a lone action beside a page's title: as wide as the page once the title takes the whole row */
+@media (max-width: 700px) {
+  .page-head-row > .btn,
+  .page-head-row > .kalem-ask {
+    width: 100%;
+    max-width: none;
+  }
+}
+
 .page-title {
   font-family: var(--display);
   font-weight: 500;
@@ -1486,11 +1652,14 @@ textarea {
   color: var(--fg-2);
 }
 
-.back:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .back:hover {
+    color: var(--fg);
+  }
 }
 
 .card {
+  position: relative;
   border-radius: var(--r-l);
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--rule);
@@ -1521,9 +1690,11 @@ textarea {
   padding: 6px 6px 6px 16px;
 }
 
-.kalem-ask:hover {
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px rgb(244 236 224 / 30%);
+@media (hover: hover) {
+  .kalem-ask:hover {
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px rgb(244 236 224 / 30%);
+  }
 }
 
 .kalem-ask-eye {
@@ -1544,8 +1715,10 @@ textarea {
   transition: height 0.25s var(--ease-out);
 }
 
-.kalem-ask:hover .kalem-ask-eye i {
-  height: 11px;
+@media (hover: hover) {
+  .kalem-ask:hover .kalem-ask-eye i {
+    height: 11px;
+  }
 }
 
 .kalem-ask-words {
@@ -1697,18 +1870,6 @@ textarea {
   gap: 18px;
 }
 
-.form-act {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.form-act-start {
-  justify-content: flex-start;
-  align-items: center;
-}
-
 .form-problem {
   color: var(--bad);
 }
@@ -1717,7 +1878,7 @@ textarea {
   color: var(--fg);
 }
 
-.danger-zone .btn {
+.danger-zone .form-act {
   margin-top: 16px;
 }
 
@@ -1745,18 +1906,25 @@ textarea {
   animation: toast 0.5s var(--ease-spring);
 }
 
-.toast[data-tone='good'] {
-  box-shadow:
-    inset 0 -3px 0 var(--good),
-    0 0 0 1px var(--rule-2),
-    0 18px 50px rgb(0 0 0 / 50%);
+.toast::before {
+  content: '';
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: var(--tone, var(--fg-3));
+  -webkit-mask: var(--sign) center / contain no-repeat;
+  mask: var(--sign) center / contain no-repeat;
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8v.01'/%3E%3C/svg%3E");
 }
 
-.toast[data-tone='warn'] {
-  box-shadow:
-    inset 0 -3px 0 var(--bad),
-    0 0 0 1px var(--rule-2),
-    0 18px 50px rgb(0 0 0 / 50%);
+.toast[data-tone='good']::before {
+  --tone: var(--good);
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12.5 2.8 2.8L16 9.5'/%3E%3C/svg%3E");
+}
+
+.toast[data-tone='warn']::before {
+  --tone: var(--bad);
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.2v.01'/%3E%3C/svg%3E");
 }
 
 .toast button {
@@ -1808,7 +1976,7 @@ textarea {
     display: block;
     height: auto;
     min-height: 100vh;
-    padding-bottom: 84px;
+    padding-bottom: calc(var(--bar) + 8px + env(safe-area-inset-bottom));
   }
 
   .app-loading-rail {
@@ -1825,16 +1993,22 @@ textarea {
     overflow: visible;
   }
 
+  :root {
+    --bar: 78px;
+  }
+
+  /* the bar: equal places, each with its mark above its word on one shared line; the places are ordered here, not in the markup */
   .rail {
     position: fixed;
     z-index: 50;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
     bottom: 0;
-    flex-direction: row;
-    justify-content: space-between;
-    gap: 4px;
-    padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: end;
+    gap: 0;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
     border-inline-end: 0;
     border-top: 1px solid var(--rule);
   }
@@ -1845,52 +2019,167 @@ textarea {
   }
 
   .rail ul {
-    flex: 1;
-    flex-direction: row;
-    justify-content: space-around;
-    gap: 0;
+    display: contents;
     margin: 0;
   }
 
+  .rail li {
+    display: flex;
+    justify-content: center;
+  }
+
+  .rail li[data-more] {
+    display: none;
+  }
+
+  .rail li[data-view='home'] {
+    order: 1;
+  }
+
+  .rail li[data-view='board'] {
+    order: 2;
+  }
+
+  .rail-eye {
+    order: 3;
+  }
+
+  .rail li[data-view='proof'] {
+    order: 4;
+  }
+
+  .rail .rail-more {
+    order: 5;
+    display: flex;
+  }
+
+  .rail-me {
+    order: 6;
+  }
+
+  .rail:has(.rail-more) .rail-me {
+    display: none;
+  }
+
+  .rail-drop,
+  .rail-eye,
+  .rail-me {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    height: 58px;
+    padding: 0 2px 7px;
+  }
+
   .rail-drop {
-    width: auto;
-    min-width: 44px;
-    padding: 4px 2px;
+    width: min(100%, 84px);
+  }
+
+  .rail-eye,
+  .rail-me {
+    width: 100%;
   }
 
   .rail-drop span,
   .rail-eye span,
   .rail-me-label {
     margin-top: 6px;
-    font-size: clamp(10px, 2.7vw, 12px);
+    font-size: clamp(10px, 2.9vw, 12px);
+    white-space: nowrap;
   }
 
-  .rail-drop i {
-    width: 24px;
-    height: 24px;
+  .rail-drop i,
+  .rail-more i {
+    width: 26px;
+    height: 26px;
   }
 
+  /* Kalem: the large mark in the middle, standing a little above the bar */
   .rail-eye {
     margin: 0;
   }
 
   .rail-eye i {
-    width: 30px;
-    height: 30px;
+    width: 46px;
+    height: 46px;
+    box-shadow:
+      0 0 0 2px var(--fg),
+      0 0 0 6px var(--bg);
   }
 
   .rail-eye u {
-    width: 17px;
-    height: 9px;
+    width: 26px;
+    height: 13px;
+  }
+
+  .rail-eye[aria-pressed='true'] i {
+    transform: none;
+  }
+
+  .rail-eye[aria-pressed='true'] u {
+    height: 18px;
+  }
+
+  .rail-more i {
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--surface-3);
+  }
+
+  .rail-more b {
+    width: 15px;
+    height: 4px;
+    background: radial-gradient(circle, var(--fg-2) 1.7px, transparent 2.2px) 0 0 / 5px 4px repeat-x;
+  }
+
+  .rail-me {
+    position: relative;
+  }
+
+  .rail-me .menu-box {
+    position: static;
+  }
+
+  .rail-me .menu-button {
+    min-width: 0;
+    min-height: 0;
+    box-shadow: none;
+  }
+
+  /* the whole place is the button, label included */
+  .rail-me .menu-button::before {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
 
   .rail-me .ava {
-    --s: 30px !important;
+    --s: 26px !important;
   }
 
-  .rail .menu {
+  .rail .menu,
+  .more-sheet {
     position: fixed;
-    inset: auto 12px 80px 12px;
+    inset: auto 12px calc(var(--bar) + 8px + env(safe-area-inset-bottom)) 12px;
+  }
+
+  .more-scrim {
+    position: fixed;
+    z-index: 49;
+    inset: 0;
+    display: block;
+    background: rgb(4 4 8 / 55%);
+    animation: fade 0.2s;
+  }
+
+  .more-sheet {
+    z-index: 55;
+    display: grid;
+    min-width: 0;
+    padding: 8px;
+    animation: rise 0.25s var(--ease-out);
   }
 
   .top {
@@ -1905,7 +2194,7 @@ textarea {
   }
 
   .toast {
-    bottom: 96px;
+    bottom: calc(var(--bar) + 18px + env(safe-area-inset-bottom));
   }
 }
 
@@ -1918,14 +2207,8 @@ textarea {
     transition-duration: 0.01ms !important;
   }
 
-  /* Loading still shows, standing still. */
-  .progress::after {
-    animation: none !important;
-    inset-inline-start: 0;
-    width: 100%;
-    opacity: 0.6;
-  }
-
+  /* Loading still shows: the circle keeps turning, only slower. */
+  .progress::after,
   button[aria-busy='true']::after {
     animation: spin 1.6s linear infinite !important;
     animation-iteration-count: infinite !important;

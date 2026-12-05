@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
-import { applySuggestion, forecast, skillsToLearn, type Forecast, type Suggestion } from '../../engine/fairguard.ts';
+import { applySuggestion, forecast, OVERLOAD, skillsToLearn, type Forecast, type Suggestion } from '../../engine/fairguard.ts';
+import { round1 } from '../../engine/fairproof.ts';
 import type { Task, Team } from '../../engine/types.ts';
 import { HEX } from '../../brand/palette.ts';
-import { formatDay, formatList, formatShortDay, type Lang } from '../../i18n/index.ts';
+import { formatList, type Lang } from '../../i18n/index.ts';
 import { plop, settle } from '../../site/ui/sound.ts';
 import { gsap, rise, useGSAP } from '../motion.ts';
 import type { Person } from '../people.ts';
@@ -14,18 +15,10 @@ import './guard.css';
 
 type T = ReturnType<typeof useT>;
 
-//a bar is drawn up to 150%: beyond that it only says "far over"
-const SCALE = 1.5;
 const pct = (ratio: number) => Math.round(ratio * 100);
 
-/** Busiest day of each person when `day` is null, otherwise the load on that day. */
-const loadsOf = (ids: string[], f: Forecast, day: number | null) =>
-  ids.map((id) => {
-    const m = f.members.find((x) => x.member.id === id);
-    if (!m) return 0;
-    return day === null ? m.peak.ratio : (m.points[day]?.ratio ?? 0);
-  });
-
+/** Each person's load: their share of the whole project against an even share. */
+const loadsOf = (ids: string[], f: Forecast) => ids.map((id) => f.members.find((x) => x.member.id === id)?.load ?? 0);
 const word = (t: T, person: (id: string) => Person | undefined, s: Suggestion) => {
   const from = person(s.from)?.first ?? '';
   const to = person(s.to)?.first ?? '';
@@ -37,7 +30,7 @@ const word = (t: T, person: (id: string) => Person | undefined, s: Suggestion) =
  * both people, one move after the other.
  */
 function reasonsOf(t: T, lang: Lang, team: Team, tasks: Task[], suggestions: Suggestion[], person: (id: string) => Person | undefined): string[][] {
-  const peak = (f: Forecast, id: string) => pct(f.members.find((m) => m.member.id === id)?.peak.ratio ?? 0);
+  const loadOf = (f: Forecast, id: string) => pct(f.members.find((m) => m.member.id === id)?.load ?? 0);
   let current = tasks;
   return suggestions.map((s) => {
     const before = forecast(team, current);
@@ -54,16 +47,15 @@ function reasonsOf(t: T, lang: Lang, team: Team, tasks: Task[], suggestions: Sug
         : learn.length
           ? t('guard.learn', { name: to, skills: formatList(lang, learn), owner: from, task: s.taskTitle })
           : t('guard.pair', { name: to, task: s.taskTitle }),
-      t('guard.load', { name: from, a: peak(before, s.from), b: peak(after, s.from) }),
-      t('guard.load', { name: to, a: peak(before, s.to), b: peak(after, s.to) }),
+      t('guard.load', { name: from, a: loadOf(before, s.from), b: loadOf(after, s.from) }),
+      t('guard.load', { name: to, a: loadOf(before, s.to), b: loadOf(after, s.to) }),
     ];
   });
 }
 
 /**
- * The workload: how full each person's days are, from the tasks they own and the hours they said they have. A bar per
- * person for the hardest day (or a chosen one) against the line of their hours, the week in a table under it, and the
- * smallest fair moves beside it. A move is made only after a person said yes, and the server made it. Plain HTML, so the
+ * The workload: each person's share of the whole project's work against an even share, as a bar per person with the
+ * even line marked, who holds what in a table under it, and the smallest fair moves beside it. A move is made only after a person said yes, and the server made it. Plain HTML, so the
  * numbers show on every machine, the same numbers Kalem reads.
  */
 export function Guard() {
@@ -76,7 +68,6 @@ export function Guard() {
   const root = useRef<HTMLDivElement>(null);
   const f = useMemo(() => forecast(team, tasks), [team, tasks]);
   const plan = useMemo(() => planFor(team, tasks), [team, tasks]);
-  const [day, setDay] = useState<number | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
 
   const previewed: Forecast | null = useMemo(() => {
@@ -85,8 +76,10 @@ export function Guard() {
     for (let i = 0; i <= preview; i += 1) t = applySuggestion(t, plan.suggestions[i]);
     return forecast(team, t);
   }, [preview, plan, tasks, team]);
-  const loads = loadsOf(ids, f, day);
-  const ghost = previewed ? loadsOf(ids, previewed, day) : null;
+  const loads = loadsOf(ids, f);
+  const ghost = previewed ? loadsOf(ids, previewed) : null;
+  //the bars reach twice an even share, or further when someone holds more
+  const scale = Math.max(2, ...loads, ...(ghost ?? []));
 
   useGSAP(
     () => {
@@ -120,8 +113,8 @@ export function Guard() {
     const task = tasks.find((x) => x.id === s.taskId);
     return !project || (task !== undefined && rightsOf(task, project).steers);
   };
-  const worst = [...f.members].sort((a, b) => b.peak.ratio - a.peak.ratio)[0];
-  const overDays = f.members.reduce((n, m) => n + m.points.filter((p) => p.ratio > 1).length, 0);
+  const worst = [...f.members].sort((a, b) => b.load - a.load)[0];
+  const over = f.members.filter((m) => m.load > OVERLOAD).length;
   const balance = previewed ? previewed.balance : f.balance;
 
   return (
@@ -152,14 +145,14 @@ export function Guard() {
               {worst && (
                 <div>
                   <dt>{tr('guard.statBusiest', { name: worst.member.first })}</dt>
-                  <dd data-tone={worst.peak.ratio > 1 ? 'bad' : undefined}>
-                    {pct(worst.peak.ratio)}%<small>{formatShortDay(lang, worst.peak.day)}</small>
+                  <dd data-tone={worst.load > OVERLOAD ? 'bad' : undefined}>
+                    {pct(worst.load)}%<small>{tr('guard.ofEven')}</small>
                   </dd>
                 </div>
               )}
               <div>
                 <dt>{tr('guard.statOver')}</dt>
-                <dd data-tone={overDays ? 'bad' : 'good'}>{overDays}</dd>
+                <dd data-tone={over ? 'bad' : 'good'}>{over}</dd>
               </div>
               <div>
                 <dt>{tr('guard.statRisk')}</dt>
@@ -170,36 +163,26 @@ export function Guard() {
               <div className="gd-main">
                 <section className="card gd-load" aria-labelledby="gd-load-title" data-tour="jars">
                   <header className="gd-load-head">
-                    <h2 id="gd-load-title">{day === null ? tr('guard.onHardest') : tr('guard.onDay', { day: formatDay(lang, f.days[day]) })}</h2>
-                    <div className="gd-days" role="radiogroup" aria-label={tr('guard.day')} data-tour="days">
-                      <button type="button" role="radio" aria-checked={day === null} onClick={() => setDay(null)}>
-                        {tr('guard.hardest')}
-                      </button>
-                      {f.days.map((d, i) => (
-                        <button key={d} type="button" role="radio" aria-checked={day === i} onClick={() => setDay(i)} data-over={f.members.some((m) => m.points[i].ratio > 1) || undefined}>
-                          {formatShortDay(lang, d)}
-                        </button>
-                      ))}
-                    </div>
+                    <h2 id="gd-load-title">{tr('guard.shareTitle')}</h2>
                   </header>
-                  <ul className="gd-rows">
+                  <ul className="gd-rows" style={{ '--even': `${(1 / scale) * 100}%` } as React.CSSProperties}>
                     {ids.map((id, i) => {
                       const p = person(id)!;
                       const now = loads[i];
                       const then = ghost?.[i];
                       const moved = then !== undefined && pct(then) !== pct(now);
                       return (
-                        <li key={id} className="gd-row" data-over={now > 1 || undefined}>
+                        <li key={id} className="gd-row" data-over={now > OVERLOAD || undefined}>
                           <span className="gd-who">
                             <Avatar person={p} size={30} />
                             <b>{p.first}</b>
                           </span>
                           <span className="gd-track" aria-hidden="true">
-                            <i className="gd-fill" style={{ width: `${(Math.min(now, SCALE) / SCALE) * 100}%`, '--c': p.hex } as React.CSSProperties} />
-                            {moved && <i className="gd-ghost" style={{ width: `${(Math.min(then, SCALE) / SCALE) * 100}%` }} />}
+                            <i className="gd-fill" style={{ width: `${(Math.min(now, scale) / scale) * 100}%`, '--c': p.hex } as React.CSSProperties} />
+                            {moved && <i className="gd-ghost" style={{ width: `${(Math.min(then, scale) / scale) * 100}%` }} />}
                           </span>
                           <span className="gd-num">
-                            {now > 1 && (
+                            {now > OVERLOAD && (
                               <svg viewBox="0 0 16 16" aria-hidden="true">
                                 <path d="M8 2.5 14.5 13.5h-13L8 2.5ZM8 6.5v3M8 11.5v.01" />
                               </svg>
@@ -213,7 +196,7 @@ export function Guard() {
                   <p className="gd-key">
                     <span>
                       <i className="gd-key-line" aria-hidden="true" />
-                      {tr('guard.keyHours')}
+                      {tr('guard.keyEven')}
                     </span>
                     <span>
                       <i className="gd-key-over" aria-hidden="true" />
@@ -228,45 +211,40 @@ export function Guard() {
                   </p>
                 </section>
                 <section className="card gd-week" aria-labelledby="gd-week-title">
-                  <h2 id="gd-week-title">{tr('guard.week')}</h2>
+                  <h2 id="gd-week-title">{tr('guard.held')}</h2>
                   <div className="gd-table-wrap">
-                    <table className="gd-table">
+                    <table className="gd-table gd-held">
                       <thead>
                         <tr>
                           <th scope="col">
                             <span className="sr-only">{tr('guard.person')}</span>
                           </th>
-                          {f.days.map((d, i) => (
-                            <th key={d} scope="col" aria-current={day === i || undefined}>
-                              <button type="button" onClick={() => setDay(day === i ? null : i)}>
-                                {formatShortDay(lang, d)}
-                              </button>
-                            </th>
-                          ))}
+                          <th scope="col">{tr('guard.colTasks')}</th>
+                          <th scope="col">{tr('guard.colHeld')}</th>
+                          <th scope="col">{tr('guard.colLeft')}</th>
+                          <th scope="col">{tr('guard.colShare')}</th>
                         </tr>
                       </thead>
                       <tbody>
                         {f.members.map((m) => (
                           <tr key={m.member.id}>
                             <th scope="row">{m.member.first}</th>
-                            {m.points.map((p, i) => (
-                              <td key={p.day} data-over={p.ratio > 1 || undefined} aria-current={day === i || undefined} style={{ '--a': `${Math.round((Math.min(p.ratio, 1.2) / 1.2) * 46)}%` } as React.CSSProperties}>
-                                {pct(p.ratio)}
-                              </td>
-                            ))}
+                            <td>{tasks.filter((x) => x.status !== 'backlog' && x.assignees.some((a) => a.member === m.member.id)).length}</td>
+                            <td>{round1(m.work)}</td>
+                            <td>{round1(m.remaining)}</td>
+                            <td data-over={m.load > OVERLOAD || undefined}>{pct(m.share)}%</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
                 </section>
-              </div>
-              <aside className="gd-side" aria-label={tr('guard.moves')}>
+              </div>              <aside className="gd-side" aria-label={tr('guard.moves')}>
                 {plan.suggestions.length === 0 ? (
                   <div className="card gd-calm">
                     <span className="gd-calm-mark" aria-hidden="true" />
                     <h3>{tr('home.fine')}</h3>
-                    {worst && <p>{tr('guard.calmLine', { name: worst.member.first, n: pct(worst.peak.ratio) })}</p>}
+                    {worst && <p>{tr('guard.calmLine', { name: worst.member.first, n: pct(worst.load) })}</p>}
                   </div>
                 ) : (
                   plan.suggestions.map((s, i) => (

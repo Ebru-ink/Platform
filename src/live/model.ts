@@ -8,9 +8,10 @@ import type { Person } from '../app/people.ts';
 export interface ProjectRow extends Models.Row {
   name: string;
   course: string;
+  /** What the team must make and hand in; null on projects from before it. */
+  description?: string | null;
   starts: string;
   deadline: string;
-  weekend: number[];
   timezone: string;
   language: 'en' | 'ar';
   kalem: boolean;
@@ -30,7 +31,6 @@ export interface MemberRow extends Models.Row {
   leads?: string[] | null;
   /** What they want to learn; null on rows from before levels. */
   learning?: string[] | null;
-  capacity: number;
   active: boolean;
 }
 
@@ -168,12 +168,11 @@ export function toTeam(p: ProjectRow, members: MemberRow[]): Team {
     project: p.course || p.name,
     members: active.map(
       (m): Member => ({
-        id: m.$id, name: m.name, first: m.first, role: '', skills: m.skills ?? [], leads: m.leads ?? [], learning: m.learning ?? [], capacity: m.capacity, color: HEX[m.ink], tint: HEX.bone,
+        id: m.$id, name: m.name, first: m.first, role: '', skills: m.skills ?? [], leads: m.leads ?? [], learning: m.learning ?? [], color: HEX[m.ink], tint: HEX.bone,
       }),
     ),
     today: todayIn(p.timezone),
     deadline: p.deadline,
-    weekend: p.weekend ?? [5, 6],
   };
 }
 

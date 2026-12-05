@@ -40,7 +40,7 @@ export interface LiveInfo {
   language: Lang;
   starts: string;
   deadline: string;
-  weekend: number[];
+  description: string;
   timezone: string;
 }
 
