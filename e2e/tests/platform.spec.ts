@@ -64,7 +64,7 @@ test.describe('ebru Platform & Enzonic production smoke', () => {
     expect(pageErrors).toEqual([]);
   });
 
-  test('API health and unauthenticated platform boundary respond cleanly', async ({ request }) => {
+  test('API health and unauthenticated platform boundary respond cleanly', async ({ page, request }) => {
     const ready = await request.get(`${API_URL}/readyz`);
     expect(ready.status()).toBe(200);
     const readyJson = await ready.json();
@@ -72,6 +72,24 @@ test.describe('ebru Platform & Enzonic production smoke', () => {
 
     const root = await request.get(`${API_URL}/`);
     expect(root.status()).toBe(200);
+
+    const origin = new URL(PLATFORM_URL).origin;
+    const accountPath = `${API_URL}/v1/platform/auth/account`;
+    const preflight = await request.fetch(accountPath, {
+      method: 'OPTIONS',
+      headers: { Origin: origin, 'Access-Control-Request-Method': 'PATCH', 'Access-Control-Request-Headers': 'content-type' },
+    });
+    expect(preflight.status()).toBe(204);
+    expect(preflight.headers()['access-control-allow-origin']).toBe(origin);
+    expect(preflight.headers()['access-control-allow-credentials']).toBe('true');
+
+    await page.goto(PLATFORM_URL + '/', { waitUntil: 'domcontentloaded' });
+    const signedOut = await page.evaluate(async (endpoint) => {
+      const response = await fetch(endpoint, { credentials: 'include' });
+      const problem = (await response.json()) as { error?: { code?: string } };
+      return { status: response.status, code: problem.error?.code };
+    }, accountPath);
+    expect(signedOut).toEqual({ status: 401, code: 'sign_in' });
   });
 
   test('public website clean routes and 404 page work on Enzonic', async ({ page, request }) => {
