@@ -318,14 +318,16 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
   const [problem, setProblem] = useState('');
   const [touch] = useState(isCoarsePointer);
   const sending = useRef(false);
-  const stops = useRef<(() => void)[]>([]);
+  const generation = useRef(0);
+  const stopRun = useRef<(() => void) | undefined>(undefined);
   const end = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
   useEffect(
     () => () => {
-      stops.current.forEach((s) => s());
+      generation.current++;
+      stopRun.current?.();
     },
     [],
   );
@@ -346,15 +348,23 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
   //a chat chosen in the list, or a new one
   useEffect(() => {
     if (!picked.at) return;
+    generation.current++;
+    stopRun.current?.();
+    stopRun.current = undefined;
+    sending.current = false;
+    setBusy(false);
     let gone = false;
     setProblem('');
     if (!picked.id) {
       enter(null, '');
       setList([]);
+      setLoading(false);
       box.current?.focus();
       return;
     }
     setLoading(true);
+    setList([]);
+    enter(picked.id, picked.id === EARLIER ? t('kalem.earlier') : '');
     runs
       .history(project, userId, picked.id)
       .then((history) => {
@@ -410,8 +420,11 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
 
   const ask = async (question: string, options: { fresh?: boolean; keepDraft?: boolean } = {}) => {
     const q = question.trim();
-    if (!q || sending.current || busy || reading) return;
+    if (!q || sending.current || busy || reading || loading) return;
     sending.current = true;
+    const turn = ++generation.current;
+    stopRun.current?.();
+    stopRun.current = undefined;
     setBusy(true);
     setProblem('');
     const fresh = Boolean(options.fresh);
@@ -435,6 +448,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
         lang,
         where,
         (run) => {
+          if (turn !== generation.current) return;
           setList((all) => {
             const i = all.findIndex((r) => r.answerId === run.answerId);
             if (i < 0) return [...all, run];
@@ -449,9 +463,14 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
         },
         sent,
       );
-      stops.current.push(started.stop);
+      if (turn !== generation.current) {
+        started.stop();
+        return;
+      }
+      stopRun.current = started.stop;
       if (!where) enter(started.chat, q);
     } catch (e) {
+      if (turn !== generation.current) return;
       const err = ApiError.from(e);
       setProblem(failText(t, err.code, err.message));
       if (!keepDraft) {
@@ -466,13 +485,13 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
   // A page asked a question for the person: it starts its own chat, once, without touching their typed draft.
   const handled = useRef(0);
   useEffect(() => {
-    if (!asked || asked.at === handled.current || busy || sending.current) return;
+    if (!asked || asked.at === handled.current || busy || sending.current || loading || reading) return;
     handled.current = asked.at;
     useApp.setState({ kalemAsk: null });
     void ask(asked.text, { fresh: true, keepDraft: true });
     // ask is a fresh closure each render; the question is what matters here
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asked, busy]);
+  }, [asked, busy, loading, reading]);
 
   const long = text.length > ASK_LIMITS.question * 0.85;
   return (
@@ -502,7 +521,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
             </ul>
           </div>
         )}
-        {list.map((run) => (
+        {!loading && list.map((run) => (
           <RunView key={run.answerId} run={run} busy={busy} onRetry={(q) => void ask(q, { keepDraft: true })} />
         ))}
         <div ref={end} />
@@ -577,7 +596,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
           <small className="kl-count" data-long={long || undefined}>
             {long ? t('kalem.left', { n: ASK_LIMITS.question - text.length }) : t(touch ? 'kalem.enterTouch' : 'kalem.enter')}
           </small>
-          <button type="submit" className="kl-send" disabled={busy || reading || !text.trim()} aria-busy={busy || undefined} aria-label={t('kalem.send')}>
+          <button type="submit" className="kl-send" disabled={busy || reading || loading || !text.trim()} aria-busy={busy || undefined} aria-label={t('kalem.send')}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 19V5M6 11l6-6 6 6" />
             </svg>

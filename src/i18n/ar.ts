@@ -788,7 +788,7 @@ export const ar: Record<keyof typeof en, string> = {
   'home.lookAgain': 'انظر مرة أخرى',
   'home.seeWorkload': 'اعرض الحِمل',
   'home.whose': 'عمل {name}',
-  'home.next': 'التالي',
+  'home.next': 'المهام المقبلة',
   'home.everybody': 'اعرض الجميع',
   'home.seeBoard': 'اعرض اللوحة',
   'home.nothingOpen': 'لا شيء مفتوح.',

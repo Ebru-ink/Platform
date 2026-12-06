@@ -49,15 +49,24 @@ export function KalemField<D extends { note?: string }>({ form, project, field, 
   const picker = useRef<HTMLInputElement>(null);
 
   const ready = files.filter((f) => !f.problem && f.text);
+  const reading = files.some((f) => !f.problem && !f.text);
+  const canSend = !reading && (text.trim() !== '' || ready.length > 0);
   const add = async (list: File[]) => {
+    if (busy || reading || list.length === 0) return;
     const room = ASK_LIMITS.files - files.length;
+    setDraft(null);
+    setProblem('');
     if (list.length > room) setProblem(t('kalem.filesMost', { n: ASK_LIMITS.files }));
-    for (const file of list.slice(0, Math.max(0, room))) {
-      const id = ++seq;
-      setFiles((all) => [...all, { id, name: file.name.slice(0, ASK_LIMITS.name), text: '' }]);
+    const picked = list.slice(0, Math.max(0, room)).map((file) => ({ id: ++seq, file, name: file.name.slice(0, ASK_LIMITS.name) }));
+    setFiles((all) => [...all, ...picked.map(({ id, name }) => ({ id, name, text: '' }))]);
+    for (const { id, file } of picked) {
       try {
-        const words = (await readText(file)).slice(0, ASK_LIMITS.text);
-        setFiles((all) => all.map((x) => (x.id === id ? { ...x, text: words, problem: words ? undefined : t('kalem.fileEmpty') } : x)));
+        const words = (await readText(file)).trim();
+        setFiles((all) => {
+          const remaining = Math.max(0, ASK_LIMITS.text - all.reduce((used, item) => used + item.text.length, 0));
+          const kept = words.slice(0, remaining);
+          return all.map((x) => (x.id === id ? { ...x, text: kept, problem: kept ? undefined : t(words ? 'kalem.fileFull' : 'kalem.fileEmpty') } : x));
+        });
       } catch (e) {
         setFiles((all) => all.map((x) => (x.id === id ? { ...x, problem: t(e instanceof UnreadableFile ? 'kalem.fileKind' : 'kalem.fileUnread') } : x)));
       }
@@ -65,7 +74,7 @@ export function KalemField<D extends { note?: string }>({ form, project, field, 
   };
 
   const send = async () => {
-    if (busy || (!text.trim() && ready.length === 0)) return;
+    if (busy || !canSend) return;
     setBusy(true);
     setProblem('');
     setDraft(null);
@@ -80,7 +89,9 @@ export function KalemField<D extends { note?: string }>({ form, project, field, 
   };
 
   const drop = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
     e.preventDefault();
+    e.stopPropagation();
     setOver(false);
     void add([...e.dataTransfer.files]);
   };
@@ -99,34 +110,53 @@ export function KalemField<D extends { note?: string }>({ form, project, field, 
       onDragLeave={() => setOver(false)}
       onDrop={drop}
     >
-      <form
-        className="kf-row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-      >
+      <div className="kf-row" aria-busy={busy || reading || undefined}>
         <span className="kf-eye" aria-hidden="true">
           <i />
         </span>
-        <input dir="auto" value={text} maxLength={2000} placeholder={placeholder ?? t('kf.placeholder')} aria-label={t('kf.label')} onChange={(e) => setText(e.target.value)} disabled={busy} />
-        <button type="button" className="icon-btn" aria-label={t('kalem.attach')} title={t('kalem.attachHint')} onClick={() => picker.current?.click()} disabled={busy || files.length >= ASK_LIMITS.files}>
+        <input
+          dir="auto"
+          value={text}
+          maxLength={2000}
+          placeholder={placeholder ?? t('kf.placeholder')}
+          aria-label={t('kf.label')}
+          onChange={(e) => {
+            setText(e.currentTarget.value);
+            setDraft(null);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              e.stopPropagation();
+              void send();
+            }
+          }}
+          disabled={busy}
+        />
+        <button type="button" className="icon-btn" aria-label={t('kalem.attach')} title={t('kalem.attachHint')} onClick={() => picker.current?.click()} disabled={busy || reading || files.length >= ASK_LIMITS.files}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M20 11.5l-7.6 7.6a5 5 0 01-7-7l8-8a3.4 3.4 0 014.8 4.8l-8 8a1.7 1.7 0 01-2.4-2.4l7.3-7.3" />
           </svg>
         </button>
-        <Button type="submit" small busy={busy} disabled={!text.trim() && ready.length === 0} className="kf-send">
+        <Button type="button" small busy={busy} disabled={!canSend} className="kf-send" onClick={() => void send()}>
           {t('kf.go')}
         </Button>
-        <input ref={picker} type="file" hidden multiple accept=".pdf,.docx,.txt,.md,.csv" onChange={(e) => void add([...(e.target.files ?? [])]).then(() => (e.target.value = ''))} />
-      </form>
+        <input ref={picker} type="file" hidden multiple accept=".pdf,.docx,.txt,.md,.csv" onChange={(e) => {
+          const picked = [...(e.currentTarget.files ?? [])];
+          e.currentTarget.value = '';
+          void add(picked);
+        }} />
+      </div>
       {files.length > 0 && (
         <ul className="kf-files">
           {files.map((f) => (
             <li key={f.id} data-problem={f.problem ? true : undefined}>
               <span dir="auto">{f.name}</span>
               <small>{f.problem ?? (f.text ? t('kalem.fileChars', { n: f.text.length.toLocaleString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en') }) : t('kalem.fileReading'))}</small>
-              <button type="button" className="icon-btn" aria-label={t('kalem.fileRemove')} onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>
+              <button type="button" className="icon-btn" aria-label={t('kalem.fileRemove')} disabled={busy} onClick={() => {
+                setFiles((all) => all.filter((x) => x.id !== f.id));
+                setDraft(null);
+              }}>
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
@@ -159,11 +189,12 @@ export function KalemField<D extends { note?: string }>({ form, project, field, 
             <p className="kf-note">{t('kf.nothing')}</p>
           )}
           <div className="kf-act">
-            <Button tone="secondary" onClick={() => setDraft(null)}>
+            <Button type="button" tone="secondary" onClick={() => setDraft(null)}>
               {t('kf.skip')}
             </Button>
             {shown.length > 0 && (
               <Button
+                type="button"
                 onClick={() => {
                   onUse(draft);
                   setDraft(null);

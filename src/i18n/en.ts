@@ -786,7 +786,7 @@ export const en = {
   'home.lookAgain': 'Look again',
   'home.seeWorkload': 'See the workload',
   'home.whose': '{name}’s work',
-  'home.next': 'Next',
+  'home.next': 'To do',
   'home.everybody': 'Show everybody',
   'home.seeBoard': 'See the board',
   'home.nothingOpen': 'Nothing is open.',

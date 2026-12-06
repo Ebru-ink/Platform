@@ -106,3 +106,47 @@ test.describe('ebru Platform & Enzonic production smoke', () => {
     expect(missing.status()).toBe(404);
   });
 });
+
+test('Kalem field can be used inside the new project form', async ({ page }) => {
+  const fillRequests: unknown[] = [];
+  const otherWrites: string[] = [];
+  const description = 'Build a timetable for the campus library.';
+  await page.route('**/v1/platform/**', async (route) => {
+    const request = route.request();
+    const method = request.method();
+    const path = new URL(request.url()).pathname.slice('/v1/platform'.length);
+    const headers = {
+      'access-control-allow-origin': new URL(PLATFORM_URL).origin,
+      'access-control-allow-credentials': 'true',
+      'access-control-allow-methods': 'GET, POST, OPTIONS',
+      'access-control-allow-headers': 'content-type',
+    };
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (path === '/auth/account' && method === 'GET') {
+      return route.fulfill({ headers, json: { $id: 'kalem-test', email: 'student@example.edu', name: 'Test student', labels: [], prefs: { lang: 'en' } } });
+    }
+    if (path === '/actions/kalem/fill' && method === 'POST') {
+      fillRequests.push(request.postDataJSON());
+      return route.fulfill({ headers, json: { draft: { description } } });
+    }
+    if (method !== 'GET') otherWrites.push(method + ' ' + path);
+    return route.fulfill({ status: 404, headers, json: { error: { code: 'not_found' } } });
+  });
+  await page.goto(PLATFORM_URL + '/#/new', { waitUntil: 'domcontentloaded' });
+  const form = page.locator('form.card');
+  const field = form.locator('.kf');
+  const textarea = form.locator('textarea');
+  await form.getByRole('textbox', { name: 'Project name' }).fill('Library timetable');
+  await form.locator('input[type="date"]').last().fill('2099-12-31');
+  await field.getByRole('textbox').fill('Use the campus library as context.');
+  await field.getByRole('button', { name: 'Fill', exact: true }).click();
+  await expect(field.getByRole('button', { name: 'Use this' })).toBeVisible();
+  await expect(textarea).toBeEmpty();
+  await field.getByRole('button', { name: 'Use this' }).click();
+  await expect(textarea).toHaveValue(description);
+  await field.getByRole('textbox').fill('Keep this description.');
+  await field.getByRole('textbox').press('Enter');
+  await expect.poll(() => fillRequests.length).toBe(2);
+  expect(fillRequests[0]).toMatchObject({ form: 'project', field: 'description', text: 'Use the campus library as context.' });
+  expect(otherWrites).toEqual([]);
+});
