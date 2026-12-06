@@ -127,7 +127,7 @@ test('Kalem field can be used inside the new project form', async ({ page }) => 
     }
     if (path === '/actions/kalem/fill' && method === 'POST') {
       fillRequests.push(request.postDataJSON());
-      return route.fulfill({ headers, json: { draft: { description } } });
+      return route.fulfill({ headers, json: { draft: { name: null, course: null, description, starts: null, deadline: null, tasks: null, criteria: null, note: '' } } });
     }
     if (method !== 'GET') otherWrites.push(method + ' ' + path);
     return route.fulfill({ status: 404, headers, json: { error: { code: 'not_found' } } });
@@ -140,6 +140,7 @@ test('Kalem field can be used inside the new project form', async ({ page }) => 
   await form.locator('input[type="date"]').last().fill('2099-12-31');
   await field.getByRole('textbox').fill('Use the campus library as context.');
   await field.getByRole('button', { name: 'Fill', exact: true }).click();
+  await expect.poll(() => fillRequests.length).toBe(1);
   await expect(field.getByRole('button', { name: 'Use this' })).toBeVisible();
   await expect(textarea).toBeEmpty();
   await field.getByRole('button', { name: 'Use this' }).click();
