@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { App } from '../app/App.tsx';
 import { embedded } from '../app/embed.ts';
-import { useApp } from '../app/store.ts';
+import { useApp, useT } from '../app/store.ts';
 import { Progress } from '../app/ui.tsx';
 import { applyLang } from '../i18n/index.ts';
 import { auth, readLanding, type User } from './auth.ts';
@@ -29,6 +29,7 @@ type Session = { state: 'loading' } | { state: 'out'; problem?: ApiError; invite
  * a slide (embedded) is the presentation's sample and needs no account.
  */
 export function Root() {
+  const t = useT();
   const [route, setRoute] = useState<Route>(readRoute);
   const [session, setSession] = useState<Session>({ state: 'loading' });
   const lang = useApp((s) => s.lang);
@@ -100,8 +101,8 @@ export function Root() {
   if (embedded) return <App />;
   if (session.state === 'loading') {
     return (
-      <div className="app-boot" role="status">
-        <Progress />
+      <div className="app-boot">
+        <Progress label={t('live.loading')} size="page" />
       </div>
     );
   }

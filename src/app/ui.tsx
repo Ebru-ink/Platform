@@ -2,14 +2,13 @@ import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type Rea
 import type { Person } from './people.ts';
 
 /**
- * The few pieces every screen is made of, in ebru's dark style (app.css): buttons that show their own loading bar,
- * fields with their error right under them, the page's progress bar, skeletons, people's drops, and short menus.
+ * The shared controls for buttons, fields, loading, people, and menus in ebru's dark style.
  */
 
 type Tone = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 /**
- * A button. While `busy` it keeps its size, shows its own loading bar, and cannot be pressed again, until the server
+ * A button. While `busy` it keeps its size, shows its own spinner, and cannot be pressed again, until the server
  * answers (the caller clears busy).
  */
 export function Button({ tone = 'primary', small, busy, children, className, disabled, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone; small?: boolean; busy?: boolean }) {
@@ -34,14 +33,9 @@ export function Field({ label, hint, problem, optional, children }: { label: str
   );
 }
 
-/** The thin bar at the top of the page or a section while something loads. */
-export function Progress({ label }: { label?: string }) {
-  return <div className="progress" role="progressbar" aria-label={label} aria-busy="true" />;
-}
-
-/** A grey shape where content will be. */
-export function Skeleton({ h = 18, w = '100%', r = 10 }: { h?: number; w?: number | string; r?: number }) {
-  return <span className="skel" style={{ height: h, width: w, borderRadius: r }} aria-hidden="true" />;
+/** The centered loading state for a screen, card, or row. */
+export function Progress({ label, size = 'card' }: { label: string; size?: 'page' | 'card' | 'row' }) {
+  return <div className="progress" data-size={size} role="progressbar" aria-label={label} />;
 }
 
 /** Up to two letters for a name. */

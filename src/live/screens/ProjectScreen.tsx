@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { App } from '../../app/App.tsx';
 import { ChromeContext, type Chrome, type Page } from '../../app/chrome.ts';
 import { useApp, useT, VIEWS, type View } from '../../app/store.ts';
-import { Button, Progress, Skeleton } from '../../app/ui.tsx';
+import { Button, Progress } from '../../app/ui.tsx';
 import type { Key } from '../../i18n/index.ts';
 import type { User } from '../auth.ts';
 import { LiveBoard } from '../board.ts';
@@ -93,18 +93,8 @@ export function ProjectScreen({ project, page, user, onSignOut }: { project: str
 
   if (state === 'loading') {
     return (
-      <div className="app-loading" role="status" aria-label={t('live.loading')}>
-        <Progress label={t('live.loading')} />
-        <div className="app-loading-rail" />
-        <div className="app-loading-main">
-          <Skeleton h={34} w="38%" />
-          <Skeleton h={16} w="22%" />
-          <div className="app-loading-cards">
-            <Skeleton h={180} r={22} />
-            <Skeleton h={180} r={22} />
-            <Skeleton h={180} r={22} />
-          </div>
-        </div>
+      <div className="app-boot">
+        <Progress label={t('live.loading')} size="page" />
       </div>
     );
   }

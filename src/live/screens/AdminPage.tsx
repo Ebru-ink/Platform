@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApp, useT } from '../../app/store.ts';
-import { Avatar, Badge, Button, Field, Progress, Skeleton } from '../../app/ui.tsx';
+import { Avatar, Badge, Button, Field, Progress } from '../../app/ui.tsx';
 import { formatDay, type Key } from '../../i18n/index.ts';
 import type { User } from '../auth.ts';
 import { ApiError } from '../errors.ts';
@@ -109,10 +109,7 @@ function Requests() {
         </p>
       )}
       {rows === null ? (
-        <>
-          <Progress />
-          <Skeleton h={64} r={14} />
-        </>
+        <Progress label={t('live.loading')} />
       ) : rows.length === 0 ? (
         <p className="quiet">{t(`admin.none.${status}` as Key)}</p>
       ) : (
@@ -229,10 +226,7 @@ function People() {
         </p>
       )}
       {rows === null ? (
-        <>
-          <Progress />
-          <Skeleton h={56} r={14} />
-        </>
+        <Progress label={t('live.loading')} />
       ) : rows.length === 0 ? (
         <p className="quiet">{t('admin.nobody')}</p>
       ) : (

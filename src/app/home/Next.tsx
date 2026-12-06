@@ -141,7 +141,7 @@ export function NextRow({ task, onOpen }: { task: Task; onOpen: (id: string) => 
   if (saving) {
     return (
       <li className="next-row next-saving" aria-busy="true">
-        <Progress label={t('live.loading')} />
+        <Progress label={t('live.loading')} size="row" />
       </li>
     );
   }

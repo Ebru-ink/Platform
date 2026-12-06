@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp, useT } from '../../app/store.ts';
-import { Badge, Button, Confirm, Field, Progress, Skeleton } from '../../app/ui.tsx';
+import { Badge, Button, Confirm, Field, Progress } from '../../app/ui.tsx';
 import type { Key, Lang } from '../../i18n/index.ts';
 import { auth, type User } from '../auth.ts';
 import { account } from '../client.ts';
@@ -289,11 +289,7 @@ function AISettings() {
             </Button>
           </div>
         ) : (
-          <>
-            <Progress />
-            <Skeleton h={18} w="70%" />
-            <Skeleton h={44} />
-          </>
+          <Progress label={t('live.loading')} />
         )}
       </section>
     );

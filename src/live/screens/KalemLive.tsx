@@ -4,7 +4,7 @@ import { formatDay, type Key } from '../../i18n/index.ts';
 import { useApp, useT } from '../../app/store.ts';
 import { openAt } from '../../app/board/Board.tsx';
 import { VisualList } from '../../app/kalem/Visuals.tsx';
-import { Button, Progress, Skeleton } from '../../app/ui.tsx';
+import { Button, Progress } from '../../app/ui.tsx';
 import { readText, UnreadableFile } from '../../app/read.ts';
 import type { LiveBoard } from '../board.ts';
 import { tables } from '../client.ts';
@@ -230,14 +230,7 @@ function Chats({ project, userId, current, onPick }: { project: string; userId: 
   }, [load]);
   return (
     <section className="kl-pane kl-chats" aria-busy={busy}>
-      {list === null && busy && (
-        <>
-          <Progress label={t('live.loading')} />
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} h={58} r={12} />
-          ))}
-        </>
-      )}
+      {list === null && busy && <Progress label={t('live.loading')} />}
       {list?.length === 0 && <p className="kl-lead">{t('kalem.noChats')}</p>}
       {list && list.length > 0 && (
         <ul>

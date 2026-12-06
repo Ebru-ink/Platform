@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { HEX } from '../../brand/palette.ts';
 import { useApp, useT } from '../../app/store.ts';
-import { Button, Progress, Skeleton } from '../../app/ui.tsx';
+import { Button, Progress } from '../../app/ui.tsx';
 import { formatDay, type Key } from '../../i18n/index.ts';
 import { teams } from '../client.ts';
 import { ApiError } from '../errors.ts';
@@ -55,26 +55,22 @@ export function Projects() {
 export function ProjectsView({ list, error, onRetry }: { list: ProjectRow[] | null; error: string; onRetry: () => void }) {
   const t = useT();
   const { lang } = useApp();
-  const open = (list ?? []).filter((p) => !p.archived);
-  const archived = (list ?? []).filter((p) => p.archived);
+  if (list === null) return <Progress label={t('live.loading')} size="page" />;
+  const open = list.filter((p) => !p.archived);
+  const archived = list.filter((p) => p.archived);
   const next = open[0];
 
   return (
     <div className="page">
-      {list === null && <Progress label={t('live.loading')} />}
       <header className="page-head page-head-row">
         <div>
           <p className="eyebrow">{t('projects.title')}</p>
-          {list === null ? (
-            <Skeleton h={44} w="60%" />
-          ) : (
-            <h1 className="page-title" dir="auto">
-              {list.length === 0 ? t('projects.sayNone') : next ? t(daysLeft(next) > 0 ? 'projects.sayNext' : 'projects.sayDue', { name: next.name, n: daysLeft(next) }) : t('projects.sayArchived')}
-            </h1>
-          )}
-          {list !== null && <p className="page-lead">{list.length === 0 ? t('projects.leadNone') : t('projects.leadSome', { n: open.length })}</p>}
+          <h1 className="page-title" dir="auto">
+            {list.length === 0 ? t('projects.sayNone') : next ? t(daysLeft(next) > 0 ? 'projects.sayNext' : 'projects.sayDue', { name: next.name, n: daysLeft(next) }) : t('projects.sayArchived')}
+          </h1>
+          <p className="page-lead">{list.length === 0 ? t('projects.leadNone') : t('projects.leadSome', { n: open.length })}</p>
         </div>
-        {list !== null && list.length > 0 && (
+        {list.length > 0 && (
           <a className="btn btn-primary" href="#/new">
             <span className="btn-label">{t('projects.new')}</span>
           </a>
@@ -90,15 +86,7 @@ export function ProjectsView({ list, error, onRetry }: { list: ProjectRow[] | nu
         </div>
       )}
 
-      {list === null ? (
-        <ul className="project-grid" aria-hidden="true">
-          {[0, 1, 2].map((i) => (
-            <li key={i}>
-              <Skeleton h={176} r={22} />
-            </li>
-          ))}
-        </ul>
-      ) : list.length === 0 ? (
+      {list.length === 0 ? (
         <Start />
       ) : (
         <>
