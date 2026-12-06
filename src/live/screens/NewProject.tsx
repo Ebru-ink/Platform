@@ -14,8 +14,8 @@ export interface ProjectDraft {
   description: string | null;
   starts: string | null;
   deadline: string | null;
-  tasks: { title: string; points: number; due: string | null }[];
-  criteria: { name: string; marks: number; asks: string }[];
+  tasks: { title: string; points: number; due: string | null }[] | null;
+  criteria: { name: string; marks: number; asks: string }[] | null;
   note?: string;
 }
 
@@ -32,7 +32,7 @@ export function NewProject() {
   // The person's own day (en-CA writes YYYY-MM-DD), not UTC's: late at night UTC is still yesterday in Cairo.
   const today = new Date().toLocaleDateString('en-CA');
   const [form, setForm] = useState({ name: '', course: '', description: '', starts: today, deadline: '', language: lang });
-  const [plan, setPlan] = useState<Pick<ProjectDraft, 'tasks' | 'criteria'>>({ tasks: [], criteria: [] });
+  const [plan, setPlan] = useState<{ tasks: NonNullable<ProjectDraft['tasks']>; criteria: NonNullable<ProjectDraft['criteria']> }>({ tasks: [], criteria: [] });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -101,8 +101,8 @@ export function NewProject() {
     text(t('new.description'), form.description, d.description);
     if (isDay(d.starts) && d.starts !== form.starts) out.push({ label: t('new.starts'), was: formatDay(lang, form.starts), now: formatDay(lang, d.starts) });
     if (isDay(d.deadline) && d.deadline !== form.deadline) out.push({ label: t('new.deadline'), was: form.deadline ? formatDay(lang, form.deadline) : undefined, now: formatDay(lang, d.deadline) });
-    if (d.tasks.length) out.push({ label: t('kf.tasks', { n: d.tasks.length }), now: <TaskList tasks={d.tasks} /> });
-    if (d.criteria.length) out.push({ label: t('kf.criteria', { n: d.criteria.length }), now: d.criteria.map((c) => `${c.name} (${c.marks})`).join(' · ') });
+    if (d.tasks?.length) out.push({ label: t('kf.tasks', { n: d.tasks.length }), now: <TaskList tasks={d.tasks} /> });
+    if (d.criteria?.length) out.push({ label: t('kf.criteria', { n: d.criteria.length }), now: d.criteria.map((c) => `${c.name} (${c.marks})`).join(' · ') });
     return out;
   };
 
@@ -115,7 +115,7 @@ export function NewProject() {
       starts: isDay(d.starts) ? d.starts : f.starts,
       deadline: isDay(d.deadline) ? d.deadline : f.deadline,
     }));
-    setPlan((p) => ({ tasks: d.tasks.length ? d.tasks : p.tasks, criteria: d.criteria.length ? d.criteria : p.criteria }));
+    setPlan((p) => ({ tasks: d.tasks?.length ? d.tasks : p.tasks, criteria: d.criteria?.length ? d.criteria : p.criteria }));
   };
 
   return (
@@ -192,7 +192,7 @@ export function NewProject() {
 }
 
 /** The first tasks Kalem read, each with the size it gave it. */
-function TaskList({ tasks }: { tasks: ProjectDraft['tasks'] }) {
+function TaskList({ tasks }: { tasks: NonNullable<ProjectDraft['tasks']> }) {
   const t = useT();
   return (
     <ul className="kf-tasks">

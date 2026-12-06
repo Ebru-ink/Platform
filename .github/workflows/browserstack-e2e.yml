@@ -15,6 +15,11 @@ on:
         description: 'API URL to test'
         required: false
         default: 'https://api.ebru.ink'
+      suite:
+        description: 'Browser test suite'
+        type: choice
+        options: [full, kalem-field]
+        default: full
 
 permissions:
   contents: read
@@ -38,10 +43,15 @@ jobs:
           EBRU_SITE_URL: ${{ inputs.site_url || 'https://ebru.ink' }}
           EBRU_API_URL: ${{ inputs.api_url || 'https://api.ebru.ink' }}
           BUILD_NUMBER: ${{ github.run_number || '1' }}
+          EBRU_TEST_SUITE: ${{ inputs.suite }}
         run: |
           set +x
           if [ -z "${BROWSERSTACK_USERNAME:-}" ] || [ -z "${BROWSERSTACK_ACCESS_KEY:-}" ]; then
             printf 'BrowserStack credentials are not configured in CI secrets.\n' >&2
             exit 1
           fi
-          npm run test:browserstack
+          if [ "$EBRU_TEST_SUITE" = "kalem-field" ]; then
+            npm run test:browserstack -- --grep 'Kalem field can be used'
+          else
+            npm run test:browserstack
+          fi

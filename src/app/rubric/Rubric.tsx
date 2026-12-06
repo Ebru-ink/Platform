@@ -15,7 +15,7 @@ import './rubric.css';
 
 interface RubricDraft {
   name: string | null;
-  criteria: { name: string; marks: number; asks: string }[];
+  criteria: { name: string; marks: number; asks: string }[] | null;
   note?: string;
 }
 
@@ -128,7 +128,7 @@ export function Rubric() {
   const rubricChanges = (d: RubricDraft): FieldChange[] => {
     const out: FieldChange[] = [];
     if (d.name && d.name !== rubric.name) out.push({ label: tr('kf.rubricName'), was: rubric.name || undefined, now: d.name });
-    if (d.criteria.length) {
+    if (d.criteria?.length) {
       out.push({
         label: tr('kf.criteria', { n: d.criteria.length }),
         now: d.criteria.map((c) => `${c.name} (${c.marks})`).join(' · '),
@@ -137,7 +137,7 @@ export function Rubric() {
     return out;
   };
   const useRubricDraft = (d: RubricDraft) => {
-    const nextCriteria = d.criteria.length ? d.criteria.map((c, i) => makeCriterion(c.name, c.marks, c.asks, i)) : rubric.criteria;
+    const nextCriteria = d.criteria?.length ? d.criteria.map((c, i) => makeCriterion(c.name, c.marks, c.asks, i)) : rubric.criteria;
     if (!nextCriteria.length) return;
     const nextName = d.name || rubric.name || tr('rubric.pasted');
     setError(null);

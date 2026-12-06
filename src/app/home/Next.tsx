@@ -7,6 +7,7 @@ import { formatList } from '../../i18n/index.ts';
 import { StatusGlyph } from '../Glyph.tsx';
 import { rightsOf } from '../rights.ts';
 import { handOver, useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
+import { Progress } from '../ui.tsx';
 import { dayOf, isOpen, shortTitle, weekOf } from './week.ts';
 
 /** Who does a task, and what everybody would carry if somebody else did. Only people who may give it away can. */
@@ -137,12 +138,22 @@ export function NextRow({ task, onOpen }: { task: Task; onOpen: (id: string) => 
   const today = useApp((s) => s.team.today);
   const saving = useApp((s) => s.saving[task.id] === true);
   const late = isOpen(task) && task.due < today;
+  if (saving) {
+    return (
+      <li className="next-row next-saving" aria-busy="true">
+        <Progress label={t('live.loading')} />
+      </li>
+    );
+  }
   return (
-    <li className="next-row" data-saving={saving || undefined} aria-busy={saving || undefined}>
+    <li className="next-row">
       <button type="button" className="next-open" onClick={() => onOpen(task.id)}>
-        <StatusGlyph task={task} late={late} />
-        <span className="next-title" dir="auto">
-          {shortTitle(task)}
+        <time className="next-day" dateTime={task.due} data-late={late || undefined} title={late ? t('task.late', { n: daysBetween(task.due, today) }) : undefined}>
+          {dayOf(lang, task)}
+        </time>
+        <span className="next-name">
+          <StatusGlyph task={task} late={late} />
+          <span className="next-title" dir="auto">{shortTitle(task)}</span>
         </span>
         {task.skills[0] ? (
           <small className="next-skill" dir="auto">
@@ -151,9 +162,6 @@ export function NextRow({ task, onOpen }: { task: Task; onOpen: (id: string) => 
         ) : (
           <small className="next-skill" aria-hidden="true" />
         )}
-        <b className="next-day" data-late={late || undefined} title={late ? t('task.late', { n: daysBetween(task.due, today) }) : undefined}>
-          {dayOf(lang, task)}
-        </b>
       </button>
       <Owner task={task} />
     </li>

@@ -250,7 +250,7 @@
 /* The decision (and the skills, when they need a word), and what comes next: two columns of the same height */
 .hm-below {
   display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
   align-items: stretch;
   gap: clamp(14px, 1.6vw, 22px);
 }
@@ -277,8 +277,19 @@
 
 /* a decision waits on someone: the one card with a colour */
 .hm-decide {
-  border-color: rgb(255 180 58 / 45%);
-  background: linear-gradient(180deg, rgb(255 180 58 / 9%), rgb(255 180 58 / 3%)) var(--card);
+  border-color: rgb(255 180 58 / 34%);
+  border-radius: 26px;
+  background: linear-gradient(156deg, rgb(255 180 58 / 18%), rgb(255 180 58 / 5%) 72%) var(--card);
+}
+
+.hm-decide .hm-eyebrow,
+.hm-decide .hm-change b {
+  color: var(--saff);
+}
+
+.hm-decide .btn-primary {
+  background: var(--saff);
+  color: var(--ink);
 }
 
 .hm-decide[data-calm='true'] {
@@ -423,7 +434,8 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: clamp(14px, 2vh, 20px) clamp(14px, 1.4vw, 20px) 8px;
+  border-radius: 26px;
+  padding: clamp(16px, 2.4vh, 24px) clamp(16px, 1.7vw, 24px) 10px;
 }
 
 .hm-next header {
@@ -462,13 +474,13 @@
   border-top: 1px solid var(--rule);
 }
 
-/* One line of work: its mark, its words, the skill it needs, its day */
+/*date, task, and skill align down the list*/
 .next-open {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto 64px;
+  grid-template-columns: 68px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  min-height: 50px;
+  min-height: 55px;
   padding: 8px 10px;
   border-radius: 12px;
   text-align: start;
@@ -482,6 +494,14 @@
 .next-open:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
+}
+
+.next-name {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .next-title {
@@ -514,7 +534,7 @@
 .next-day {
   font-size: 13.5px;
   font-weight: 600;
-  text-align: end;
+  text-align: start;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--quiet);
@@ -549,25 +569,9 @@ button.own-now:hover,
   cursor: default;
 }
 
-/* a change on its way to the server: small circular spinner at the row end */
-.next-row[data-saving]::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  inset-inline-end: 8px;
-  width: 15px;
-  height: 15px;
-  margin-top: -7.5px;
-  border-radius: 50%;
-  border: 2px solid var(--rule-2);
-  border-top-color: var(--saff);
-  animation: spin 0.75s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .next-row[data-saving]::after {
-    animation-duration: 2s;
-  }
+.next-saving {
+  grid-template-columns: 1fr;
+  min-height: 55px;
 }
 
 .own-now img,
@@ -687,7 +691,7 @@ button.own-now:hover,
   }
 
   .next-open {
-    grid-template-columns: 16px minmax(0, 1fr) 60px;
+    grid-template-columns: 62px minmax(0, 1fr);
   }
 }
 
@@ -777,7 +781,7 @@ button.own-now:hover,
   }
 
   .next-open {
-    grid-template-columns: 16px minmax(0, 1fr) 56px;
+    grid-template-columns: 56px minmax(0, 1fr);
   }
 
   .next-title {
