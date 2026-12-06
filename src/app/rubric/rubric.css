@@ -3,25 +3,21 @@
   position: relative;
 }
 
-/* the page's actions: equal places, as wide as the page allows on a phone */
-.rb-head-act {
+/* Upload and paste share the available width, with room for both labels. */
+.rb-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   align-items: stretch;
-  gap: 8px;
-  width: min(100%, 560px);
+  gap: 10px;
 }
 
-.rb-head-act > .btn,
-.rb-head-act > .kalem-ask {
-  width: 100%;
-  max-width: none;
-  white-space: normal;
-  text-align: center;
+.rb .page > .rb-actions {
+  margin-block-end: 16px;
 }
 
-.rb-head-act > .kalem-ask {
-  text-align: start;
+.rb-actions > .btn {
+  padding-inline: 12px;
+  white-space: nowrap;
 }
 
 .rb-error,
@@ -63,10 +59,6 @@
 .rb-local {
   font-size: 13px;
   color: var(--fg-3);
-}
-
-.rb-local {
-  flex-basis: 100%;
 }
 
 .rb-grid {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { HEX } from '../../brand/palette.ts';
 import { useChrome } from '../../app/chrome.ts';
 import { useApp, useT } from '../../app/store.ts';
-import { Avatar, Badge, Button, Confirm, Menu, Progress, Skeleton } from '../../app/ui.tsx';
+import { Avatar, Badge, Button, Confirm, Menu, Progress } from '../../app/ui.tsx';
 import type { Key } from '../../i18n/index.ts';
 import type { User } from '../auth.ts';
 import { MAX_MEMBERS } from '../config.ts';
@@ -65,7 +65,6 @@ export function TeamPage({ project, user }: { project: string; user: User }) {
 
   return (
     <div className="page">
-      {people === null && <Progress label={t('live.loading')} />}
       <header className="page-head">
         <p className="eyebrow">{t('team.eyebrow')}</p>
         <h1 className="page-title">{t('team.title')}</h1>
@@ -91,17 +90,7 @@ export function TeamPage({ project, user }: { project: string; user: User }) {
           </div>
         )}
         {people === null ? (
-          <ul className="people">
-            {[0, 1, 2].map((i) => (
-              <li key={i} className="person">
-                <Skeleton h={40} w={40} r={20} />
-                <span className="person-words">
-                  <Skeleton h={16} w="40%" />
-                  <Skeleton h={14} w="55%" />
-                </span>
-              </li>
-            ))}
-          </ul>
+          <Progress label={t('live.loading')} />
         ) : (
           <ul className="people">
             {people.map((p) => {

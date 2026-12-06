@@ -7,7 +7,6 @@ import type { Task } from '../../engine/types.ts';
 import { plain } from '../../i18n/index.ts';
 import { gsap, rise, useGSAP } from '../motion.ts';
 import { useApp, useT, useTeam } from '../store.ts';
-import { KalemAsk } from '../kalem/KalemAsk.tsx';
 import { KalemField, type FieldChange } from '../kalem/KalemField.tsx';
 import { Button, EmptyState } from '../ui.tsx';
 import { readText, UnreadableFile } from '../read.ts';
@@ -147,14 +146,14 @@ export function Rubric() {
   };
 
   const loaders = (
-    <>
+    <div className="rb-actions" data-tour="upload">
       <Button busy={busy !== null && !pasting} disabled={busy !== null} onClick={() => file.current?.click()}>
         {has ? tr('rubric.replace') : tr('rubric.upload')}
       </Button>
       <Button tone="secondary" aria-expanded={pasting} onClick={() => setPasting(!pasting)}>
         {tr('rubric.pasteIt')}
       </Button>
-    </>
+    </div>
   );
 
   return (
@@ -172,19 +171,14 @@ export function Rubric() {
       onDrop={onDrop}
     >
       <div className="page">
-        <header className="page-head page-head-row">
+        <header className="page-head">
           <div>
             <p className="eyebrow">{tr('room.rubric')}</p>
             <h1 className="page-title">{tr('rubric.title')}</h1>
             <p className="page-lead">{has ? tr('rubric.lead') : tr('rubric.leadNone')}</p>
           </div>
-          {has && (
-            <div className="rb-head-act" data-tour="upload">
-              {loaders}
-              <KalemAsk question={tr('kalem.askRubric')} />
-            </div>
-          )}
         </header>
+        {has && loaders}
         <input
           ref={file}
           type="file"

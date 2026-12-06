@@ -78,8 +78,7 @@ export function Guard() {
   }, [preview, plan, tasks, team]);
   const loads = loadsOf(ids, f);
   const ghost = previewed ? loadsOf(ids, previewed) : null;
-  //the bars reach twice an even share, or further when someone holds more
-  const scale = Math.max(2, ...loads, ...(ghost ?? []));
+  const scale = Math.max(1, ...loads, ...(ghost ?? []));
 
   useGSAP(
     () => {
@@ -184,8 +183,16 @@ export function Guard() {
                             <b>{p.first}</b>
                           </span>
                           <span className="gd-track" aria-hidden="true">
-                            <i className="gd-fill" style={{ width: `${(Math.min(now, scale) / scale) * 100}%`, '--c': p.hex } as React.CSSProperties} />
-                            {moved && <i className="gd-ghost" style={{ width: `${(Math.min(then, scale) / scale) * 100}%` }} />}
+                            <i
+                              className="gd-fill"
+                              data-above={now > 1 || undefined}
+                              style={{
+                                width: `${(now / scale) * 100}%`,
+                                '--c': p.hex,
+                                '--above-from': now > 1 ? `${100 / now}%` : undefined,
+                              } as React.CSSProperties}
+                            />
+                            {moved && <i className="gd-ghost" style={{ width: `${(then / scale) * 100}%` }} />}
                           </span>
                           <span className="gd-num">
                             {now > OVERLOAD && (

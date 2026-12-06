@@ -230,7 +230,7 @@ export function Home() {
       <div className="hm-below">
         <div className="hm-side">
           {orphans > 0 && givable > 0 ? (
-            <article className="hm-decide hm-card" data-tour="decide">
+            <article className="hm-decide hm-card" data-action data-tour="decide">
               <p className="hm-eyebrow">{t('home.decision')}</p>
               <h3>{givable === 1 ? t('home.findOne') : t('home.findMany', { n: givable })}</h3>
               <p>{t('home.findLine')}</p>
@@ -241,7 +241,7 @@ export function Home() {
               </div>
             </article>
           ) : orphans > 0 ? (
-            <article className="hm-decide hm-card" data-tour="decide">
+            <article className="hm-decide hm-card" data-action data-tour="decide">
               <p className="hm-eyebrow">{t('home.decision')}</p>
               <h3>{t('home.takeTitle')}</h3>
               <p>{t('home.takeLine')}</p>
@@ -252,6 +252,7 @@ export function Home() {
           ) : told && !waiting ? (
             <article
               className="hm-decide hm-card"
+              data-action
               data-tour="decide"
               key={told.key}
               onPointerEnter={(e) => e.pointerType !== 'touch' && !quiet.current && setTrying(true)}
@@ -260,16 +261,7 @@ export function Home() {
                 setTrying(false);
               }}
             >
-              <div className="hm-eyebrow">
-                {t('home.decision')}
-                <span className="hm-faces" aria-hidden="true">
-                  <img src={told.from.portrait} alt="" width={190} height={252} style={{ '--c': told.from.hex } as React.CSSProperties} />
-                  <svg viewBox="0 0 44 20">
-                    <path d="M2 10q10 -10 20 0t20 0M34 4l8 6-8 6" />
-                  </svg>
-                  <img src={told.to.portrait} alt="" width={190} height={252} style={{ '--c': told.to.hex } as React.CSSProperties} />
-                </span>
-              </div>
+              <p className="hm-eyebrow">{t('home.decision')}</p>
               <h3>{told.title}</h3>
               {told.why && <p className="hm-why-line">{told.why}</p>}
               <ul className="hm-change">
@@ -348,19 +340,19 @@ export function Home() {
 }
 
 /**
- * Nothing to decide: instead of a pat on the back, the three things worth knowing at a glance, each a press away:
- * who has the most room, what is due next, and what waits for a teammate's check.
+ * The current decision status and the next actions available to the team.
  */
 function Calm({ waiting, onAgain, room, solo, noWork }: { waiting: string | null; onAgain: () => void; room: { id: string; ratio: number } | undefined; solo: boolean; noWork: boolean }) {
-  const { tasks, go, openTask, lang } = useApp();
+  const { tasks, go, openTask, lang, live } = useApp();
   const t = useT();
+  const chrome = useChrome();
   const person = usePerson();
   const next = useMemo(() => nextUp(tasks, null)[0], [tasks]);
   const checks = tasks.filter((x) => x.status === 'done' && !x.execution.accepted && !x.execution.reviewedBy).length;
   const mate = room ? person(room.id) : undefined;
   if (waiting)
     return (
-      <article className="hm-decide hm-card" data-calm="true" data-tour="decide">
+      <article className="hm-decide hm-card" data-tour="decide">
         <p className="hm-eyebrow">{t('home.later')}</p>
         <h3>{waiting}</h3>
         <p>{t('home.waits')}</p>
@@ -379,23 +371,27 @@ function Calm({ waiting, onAgain, room, solo, noWork }: { waiting: string | null
             <path d="M5 10.5l3.2 3.2L15 6.5" />
           </svg>
         </span>
-        <div>
-          <p className="hm-eyebrow">{t('home.calm')}</p>
-          <h3>{solo ? t('home.soloTitle') : noWork ? t('home.noWorkTitle') : t('home.calmTitle')}</h3>
-        </div>
+        <h3>{solo ? t('home.calm') : noWork ? t('home.noWorkTitle') : t('home.calmTitle')}</h3>
       </header>
       {solo && <p className="hm-why-line">{t('home.soloLine')}</p>}
+      {solo && chrome && live && !live.archived && (
+        <Button tone="secondary" onClick={() => chrome.open('team', 'invite')}>
+          {t('top.invite')}
+        </Button>
+      )}
       <ul className="hm-glance">
-        <li>
-          <button type="button" disabled={!mate || !room} onClick={() => go('guard')}>
-            <small>{t('home.glanceRoom')}</small>
-            <b>{mate && room ? `${Math.round(room.ratio * 100)}%` : '–'}</b>
-            <span>
-              {mate && <i style={{ background: mate.hex }} aria-hidden="true" />}
-              {mate ? mate.first : t('home.glanceNone')}
-            </span>
-          </button>
-        </li>
+        {!solo && mate && room && (
+          <li>
+            <button type="button" onClick={() => go('guard')}>
+              <small>{t('home.glanceRoom')}</small>
+              <b>{Math.round(room.ratio * 100)}%</b>
+              <span>
+                <i style={{ background: mate.hex }} aria-hidden="true" />
+                {mate.first}
+              </span>
+            </button>
+          </li>
+        )}
         <li>
           <button type="button" disabled={!next} onClick={() => next && openTask(next.id)}>
             <small>{t('home.glanceNext')}</small>

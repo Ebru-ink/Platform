@@ -234,6 +234,11 @@ html[data-kalem-wide] {
   scrollbar-width: thin;
 }
 
+.kl-thread > .progress,
+.kl-chats > .progress {
+  flex: 1;
+}
+
 .kl-empty,
 .kl-lead {
   color: var(--fg-2);

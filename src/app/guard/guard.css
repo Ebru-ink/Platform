@@ -63,10 +63,18 @@
   white-space: nowrap;
 }
 
-/* the track runs to 150%; the line at two thirds is 100%, the hours the person has */
+/* The neutral track ends at an even share. Stripes extend past it for excess work. */
 .gd-track {
   position: relative;
   height: 14px;
+}
+
+.gd-track::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--even);
   border-radius: 4px;
   background: var(--surface-2);
 }
@@ -75,7 +83,7 @@
   content: '';
   position: absolute;
   inset-block: -5px;
-  inset-inline-start: var(--even, 50%);
+  inset-inline-start: calc(var(--even) - 1px);
   width: 2px;
   border-radius: 1px;
   background: var(--fg-2);
@@ -85,14 +93,18 @@
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  min-width: 4px;
+  overflow: hidden;
   border-radius: 4px;
   background: var(--c);
   transition: width 0.5s var(--ease-out);
 }
 
-.gd-row[data-over] .gd-fill {
-  background: repeating-linear-gradient(135deg, var(--c) 0 6px, color-mix(in oklab, var(--c) 70%, var(--bg)) 6px 9px);
+.gd-fill[data-above]::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: var(--above-from) 0;
+  background: repeating-linear-gradient(135deg, var(--c) 0 5px, color-mix(in oklab, var(--c) 56%, var(--bg)) 5px 8px);
 }
 
 .gd-ghost {
