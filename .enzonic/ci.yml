@@ -1,0 +1,23 @@
+name: Platform
+
+on:
+  push:
+
+jobs:
+  build:
+    image: node:24-bookworm@sha256:9a870218441ce75f25e49dff2ab2a8eefd47004b77da810b4b51986adf4cffcc
+    cache:
+      key: platform-npm-${{ hashFiles('package-lock.json') }}
+      paths: [~/.npm]
+    steps:
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Type-check and build
+        run: npm run build
+      - name: Check the workload engine
+        run: npm run engine:report
+      - name: Verify production CSP
+        run: |
+          grep -q 'https://api.ebru.ink' dist/index.html
+          grep -q 'https://api.rapidfile.cc' dist/index.html
+          grep -q 'https://cdn.rapidfile.cc' dist/index.html
