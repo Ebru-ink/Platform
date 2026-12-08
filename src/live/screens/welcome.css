@@ -262,9 +262,13 @@
   text-decoration-thickness: 1.5px;
 }
 
-/* Narrow screens: the page scrolls as one (not inside itself), the ink is a short banner above the form, and the form is reachable at once */
+/*
+ * Narrow screens: the page scrolls as one (not inside itself). The ink is a banner from edge to edge under the status
+ * bar, with the mark and the language on one line at its top and the headline at its foot; the form follows at once.
+ */
 @media (max-width: 900px) {
   .wl {
+    position: relative;
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -272,11 +276,11 @@
     position: relative;
     top: 0;
     gap: 16px;
-    height: clamp(180px, 28svh, 250px);
+    height: calc(clamp(210px, 32svh, 290px) + env(safe-area-inset-top));
     min-height: 0;
-    margin: 10px 10px 0;
-    padding: 20px;
-    border-radius: 26px;
+    margin: 0;
+    padding: calc(env(safe-area-inset-top) + 16px) var(--gutter) 22px;
+    border-radius: 0 0 28px 28px;
   }
 
   .wl-mark {
@@ -285,26 +289,44 @@
   }
 
   .wl-words h1 {
-    font-size: clamp(30px, 8.6vw, 46px);
+    max-width: 9em;
+    font-size: clamp(32px, 9.4vw, 48px);
   }
 
   .wl-words p {
-    margin-top: 10px;
-    font-size: 15px;
-    line-height: 1.45;
+    display: none;
   }
 
   .wl-door {
     min-height: 0;
+    padding: 0 var(--gutter) 32px;
   }
 
+  /* the language sits on the banner, level with the mark */
   .wl-top {
-    height: 72px;
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 16px);
+    inset-inline-end: var(--gutter);
+    z-index: 2;
+    height: 40px;
+  }
+
+  .wl-lang {
+    height: 40px;
+    background: rgb(8 8 13 / 34%);
+    color: var(--bone);
+    box-shadow: inset 0 0 0 1px rgb(244 236 224 / 32%);
+    backdrop-filter: blur(10px);
   }
 
   .wl-stack {
+    max-width: 520px;
     margin: 0 auto;
-    padding-block: 8px 32px;
+    padding-block: 28px 32px;
+  }
+
+  .wl-head h2 {
+    font-size: clamp(32px, 8.6vw, 42px);
   }
 }
 
