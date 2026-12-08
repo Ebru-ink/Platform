@@ -3,6 +3,7 @@ import { applySuggestion, forecast, skillsToLearn, whyUnmovable, type Suggestion
 import { coverage } from '../../engine/skills.ts';
 import type { Task, Team } from '../../engine/types.ts';
 import { formatList, type Lang } from '../../i18n/index.ts';
+import { useInk } from '../../ink/useInk.ts';
 import { plop, settle } from '../../site/ui/sound.ts';
 import { useChrome } from '../chrome.ts';
 import { gsap, reducedMotion, rise } from '../motion.ts';
@@ -11,15 +12,20 @@ import { rightsOf } from '../rights.ts';
 import { planFor, useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
 import { Button } from '../ui.tsx';
 import { KalemAsk } from '../kalem/KalemAsk.tsx';
+import { Edge } from './Edge.tsx';
 import { FirstSteps } from './FirstSteps.tsx';
 import { Mate } from './Mate.tsx';
 import { NextRow } from './Next.tsx';
 import { usePapers } from './prints.ts';
-import { dayOf, isOpen, nextUp, weekOf } from './week.ts';
+import { WaterScene } from './water.ts';
+import { isOpen, nextUp, weekOf } from './week.ts';
 import './home.css';
 
-/** Lines under "Next"; a low window shows fewer of them. */
+/** Lines under "To do"; a low window shows fewer of them. */
 const ROWS = 6;
+
+/** Seconds the water turns after the dashboard opens; then it rests until the pointer stirs it. */
+const ARRIVAL = 10;
 
 type T = ReturnType<typeof useT>;
 
@@ -54,6 +60,19 @@ function words(t: T, lang: Lang, team: Team, people: Person[], s: Suggestion, ta
   };
 }
 
+/** The marbled water behind the sentence, as on the website's sample dashboard. */
+function Water() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const opened = useRef(performance.now());
+  const water = useRef<WaterScene | null>(null);
+  useInk(canvas, () => (water.current = new WaterScene()), {
+    scale: 0.6,
+    margin: '0px',
+    running: () => performance.now() - opened.current < ARRIVAL * 1000 || (water.current?.stirred ?? false),
+  });
+  return <canvas ref={canvas} className="hm-water" aria-hidden="true" />;
+}
+
 /**
  * What the skills say, in a real project, when it needs saying: the person has not added theirs (ebru then plans as if
  * they could do anything), or open work needs a skill nobody on the team has. Quiet otherwise.
@@ -74,7 +93,7 @@ function SkillsNote() {
       <h3>{unset ? t('home.skillsTitle') : t('home.skillsGap', { skill: gap!.skill })}</h3>
       {unset && <p>{t('home.skillsLine')}</p>}
       <div className="hm-act">
-        <Button small tone={unset ? 'primary' : 'secondary'} onClick={() => chrome.open('skills')}>
+        <Button tone={unset ? 'primary' : 'secondary'} onClick={() => chrome.open('skills')}>
           {unset ? t('home.skillsGo') : t('home.skillsGapGo')}
         </Button>
       </div>
@@ -83,8 +102,8 @@ function SkillsNote() {
 }
 
 /**
- * The dashboard: one sentence, the people, one decision, and what comes next. Everything else has a room of its own.
- * A decision is offered only to someone who may make it; the others see it, and who can.
+ * The dashboard, laid out like the sample on the website: the water with one sentence, the balance and the people;
+ * then the paper with one decision and what comes next. A decision is offered only to someone who may make it.
  */
 export function Home() {
   const { tasks, approve, undoLast, findOwners, openTask, go, say, live, backend, lang } = useApp();
@@ -109,6 +128,8 @@ export function Home() {
   const orphans = open.length;
   // In a real project only some people may give a task nobody has; everybody may take one.
   const givable = live ? open.filter((x) => rightsOf(x, live).steers).length : orphans;
+  // Handed-in work this person may check: someone who did not do it.
+  const checks = tasks.filter((x) => rightsOf(x, live).checks).length;
   const move = useMemo(() => planFor(team, tasks).suggestions[0] ?? null, [team, tasks]);
   const told = useMemo(() => (move ? words(t, lang, team, people, move, tasks) : null), [t, lang, team, people, move, tasks]);
   const moveTask = move ? tasks.find((x) => x.id === move.taskId) : undefined;
@@ -125,8 +146,8 @@ export function Home() {
   useEffect(() => {
     if (reducedMotion()) return;
     const enter = gsap.context(() => {
-      gsap.from('.hm-card', { y: 22, opacity: 0, duration: 0.8, stagger: 0.08, delay: 0.05, ease: 'expo.out', clearProps: 'transform,opacity' });
-      gsap.from('.mate', { y: 14, opacity: 0, duration: 0.7, stagger: 0.05, delay: 0.2, ease: 'expo.out', clearProps: 'transform,opacity' });
+      gsap.from('.hm-week, .hm-paper', { y: 18, opacity: 0, duration: 0.8, stagger: 0.1, delay: 0.05, ease: 'expo.out', clearProps: 'transform,opacity' });
+      gsap.from('.mate', { y: 14, opacity: 0, duration: 0.7, stagger: 0.05, delay: 0.25, ease: 'expo.out', clearProps: 'transform,opacity' });
     }, root);
     return () => enter.revert();
   }, []);
@@ -196,143 +217,169 @@ export function Home() {
   // A real project with no work on it yet starts with its first steps, not with empty rings.
   if (live && tasks.length === 0) return <FirstSteps />;
 
-  return (
-    <div className="home" ref={root} data-trial={trial}>
-      <header className="hm-top">
-        <div className="hm-say" data-tour="home-says">
-          <h2 className="room-title" ref={title} key={sentence} aria-live="polite">
-            {sentence}
-          </h2>
-          <p>{t('home.ringNote')}</p>
+  let decision: React.ReactNode;
+  if (orphans > 0 && givable > 0)
+    decision = (
+      <article className="hm-decide hm-card" data-tone="act" data-tour="decide">
+        <p className="hm-eyebrow">{t('home.decision')}</p>
+        <h3>{givable === 1 ? t('home.findOne') : t('home.findMany', { n: givable })}</h3>
+        <p>{t('home.findLine')}</p>
+        <div className="hm-act">
+          <Button busy={busy === 'find'} onClick={() => void find()}>
+            {t('home.findYes')}
+          </Button>
         </div>
-        <button type="button" className="hm-balance hm-card" data-tour="home-balance" data-level={shown.balance >= 75 ? 'good' : shown.balance >= 50 ? 'fair' : 'poor'} onClick={() => go('guard')} aria-label={t('home.balanceLabel', { n: now.balance })}>
-          <b>{shown.balance}</b>
-          <span>
-            {t('home.balance')}
-            <br />
-            {trial ? t('home.nowAt', { n: now.balance }) : t('home.outOf')}
-          </span>
-          <i className="hm-bar" aria-hidden="true">
-            <i style={{ width: `${shown.balance}%` }} />
-          </i>
-        </button>
-      </header>
-
-      <section className="hm-people hm-card">
-        <ul className="hm-team" data-tour="rings" style={{ '--cols': Math.min(Math.max(shown.loads.length, 1), 5) } as React.CSSProperties}>
-          {shown.loads.map((l, i) => (
-            <Mate key={l.id} id={l.id} ratio={l.ratio} was={trial ? now.loads[i].ratio : null} index={i} paper={papers[l.id] ?? null} chosen={chosen === l.id} onChoose={choose} />
+      </article>
+    );
+  else if (orphans > 0)
+    decision = (
+      <article className="hm-decide hm-card" data-tone="act" data-tour="decide">
+        <p className="hm-eyebrow">{t('home.decision')}</p>
+        <h3>{t('home.takeTitle')}</h3>
+        <p>{t('home.takeLine')}</p>
+        <div className="hm-act">
+          <Button onClick={() => go('board')}>{t('home.takeGo')}</Button>
+        </div>
+      </article>
+    );
+  else if (told && !waiting)
+    decision = (
+      <article
+        className="hm-decide hm-card"
+        data-tone="act"
+        data-tour="decide"
+        key={told.key}
+        onPointerEnter={(e) => e.pointerType !== 'touch' && !quiet.current && setTrying(true)}
+        onPointerLeave={() => {
+          quiet.current = false;
+          setTrying(false);
+        }}
+      >
+        <p className="hm-eyebrow">{t('home.decision')}</p>
+        <h3>{told.title}</h3>
+        <ul className="hm-change">
+          {told.lines.map((l) => (
+            <li key={l.who}>
+              {l.who} <s>{l.was}</s> <b>{l.will}</b>
+            </li>
           ))}
         </ul>
-        <p className="hm-hint">{chosen ? t('home.showing', { name: person(chosen)!.first }) : t('home.choose')}</p>
-      </section>
-
-      <div className="hm-below">
-        <div className="hm-side">
-          {orphans > 0 && givable > 0 ? (
-            <article className="hm-decide hm-card" data-action data-tour="decide">
-              <p className="hm-eyebrow">{t('home.decision')}</p>
-              <h3>{givable === 1 ? t('home.findOne') : t('home.findMany', { n: givable })}</h3>
-              <p>{t('home.findLine')}</p>
-              <div className="hm-act">
-                <Button busy={busy === 'find'} onClick={() => void find()}>
-                  {t('home.findYes')}
-                </Button>
-              </div>
-            </article>
-          ) : orphans > 0 ? (
-            <article className="hm-decide hm-card" data-action data-tour="decide">
-              <p className="hm-eyebrow">{t('home.decision')}</p>
-              <h3>{t('home.takeTitle')}</h3>
-              <p>{t('home.takeLine')}</p>
-              <div className="hm-act">
-                <Button onClick={() => go('board')}>{t('home.takeGo')}</Button>
-              </div>
-            </article>
-          ) : told && !waiting ? (
-            <article
-              className="hm-decide hm-card"
-              data-action
-              data-tour="decide"
-              key={told.key}
-              onPointerEnter={(e) => e.pointerType !== 'touch' && !quiet.current && setTrying(true)}
-              onPointerLeave={() => {
-                quiet.current = false;
-                setTrying(false);
-              }}
-            >
-              <p className="hm-eyebrow">{t('home.decision')}</p>
-              <h3>{told.title}</h3>
-              {told.why && <p className="hm-why-line">{told.why}</p>}
-              <ul className="hm-change">
-                {told.lines.map((l) => (
-                  <li key={l.who}>
-                    {l.who} <s>{l.was}</s> <b>{l.will}</b>
-                  </li>
-                ))}
-              </ul>
-              {!canMove && <p>{t('home.onlySteer', { name: told.from.first })}</p>}
-              <div className="hm-act">
-                {canMove && (
-                  <Button data-tour="yes" busy={busy === 'move'} onClick={() => void yes()}>
-                    {move!.kind === 'move' ? t('home.yesMove') : t('home.yesShare')}
-                  </Button>
-                )}
-                <Button
-                  tone="secondary"
-                  disabled={busy === 'move'}
-                  onClick={() => {
-                    setTrying(false);
-                    setLater(told.key);
-                  }}
-                >
-                  {t('home.notNow')}
-                </Button>
-                <Button tone="ghost" onClick={() => go('guard')}>
-                  {t('home.why')}
-                </Button>
-              </div>
-            </article>
-          ) : now.worst && !waiting ? (
-            //someone holds too much, but no fair move exists: explain why, never "shared fairly"
-            <article className="hm-decide hm-card" data-tour="decide">
-              <p className="hm-eyebrow">{t('home.uneven')}</p>
-              <h3>{t('home.unevenTitle', { name: now.worst.member.first, n: Math.round(now.worst.ratio * 100) })}</h3>
-              <p>{unmovable.length ? t('home.unevenWhy', { reasons: formatList(lang, unmovable) }) : t('home.unevenLine')}</p>
-              <div className="hm-act">
-                <Button onClick={() => go('guard')}>{t('home.unevenGo')}</Button>
-                <KalemAsk question={t('home.unevenAsk', { name: now.worst.member.first })} />
-              </div>
-            </article>
-          ) : (
-            <Calm waiting={waiting ? told.title : null} onAgain={() => setLater(null)} room={room} solo={solo} noWork={totalWork === 0} />
+        {told.why && <p className="hm-why-line">{told.why}</p>}
+        {!canMove && <p className="hm-why-line">{t('home.onlySteer', { name: told.from.first })}</p>}
+        <div className="hm-act" data-pair>
+          {canMove && (
+            <Button data-tour="yes" busy={busy === 'move'} onClick={() => void yes()}>
+              {move!.kind === 'move' ? t('home.yesMove') : t('home.yesShare')}
+            </Button>
           )}
-          <SkillsNote />
+          <Button
+            tone="secondary"
+            disabled={busy === 'move'}
+            onClick={() => {
+              setTrying(false);
+              setLater(told.key);
+            }}
+          >
+            {t('home.notNow')}
+          </Button>
+          <Button tone="secondary" onClick={() => go('guard')}>
+            {t('home.why')}
+          </Button>
         </div>
+      </article>
+    );
+  else if (checks > 0)
+    decision = (
+      <article className="hm-decide hm-card" data-tone="act" data-tour="decide">
+        <p className="hm-eyebrow">{t('home.decision')}</p>
+        <h3>{checks === 1 ? t('home.checkOne') : t('home.checkMany', { n: checks })}</h3>
+        <p>{t('home.checkLine')}</p>
+        <div className="hm-act">
+          <Button onClick={() => go('proof')}>{t('home.checkGo')}</Button>
+        </div>
+      </article>
+    );
+  else if (now.worst && !waiting)
+    //someone holds too much, but no fair move exists: explain why, never "shared fairly"
+    decision = (
+      <article className="hm-decide hm-card" data-tone="warn" data-tour="decide">
+        <p className="hm-eyebrow">{t('home.uneven')}</p>
+        <h3>{t('home.unevenTitle', { name: now.worst.member.first, n: Math.round(now.worst.ratio * 100) })}</h3>
+        <p>{unmovable.length ? t('home.unevenWhy', { reasons: formatList(lang, unmovable) }) : t('home.unevenLine')}</p>
+        <div className="hm-act" data-pair>
+          <Button onClick={() => go('guard')}>{t('home.unevenGo')}</Button>
+          <KalemAsk question={t('home.unevenAsk', { name: now.worst.member.first })} />
+        </div>
+      </article>
+    );
+  else decision = <Calm waiting={waiting ? told.title : null} onAgain={() => setLater(null)} room={room} solo={solo} noWork={totalWork === 0} />;
 
-        <section className="hm-next hm-card" data-tour="next">
-          <header>
-            <h3>{chosen ? t('home.whose', { name: person(chosen)!.first }) : t('home.next')}</h3>
-            {chosen ? (
-              <button type="button" onClick={() => setChosen(null)}>
-                {t('home.everybody')}
-              </button>
-            ) : (
-              <button type="button" onClick={() => go('board')}>
-                {t('home.seeBoard')}
-              </button>
-            )}
+  return (
+    <div className="home" ref={root} data-trial={trial}>
+      <div className="hm-board">
+        <section className="hm-week" aria-labelledby="hm-sentence">
+          <Water />
+          <header className="hm-week-head">
+            <h2 id="hm-sentence" className="room-title" ref={title} key={sentence} aria-live="polite" data-tour="home-says">
+              {sentence}
+            </h2>
+            <button
+              type="button"
+              className="hm-balance"
+              data-tour="home-balance"
+              data-level={shown.balance >= 75 ? 'good' : shown.balance >= 50 ? 'fair' : 'poor'}
+              onClick={() => go('guard')}
+              aria-label={t('home.balanceLabel', { n: now.balance })}
+            >
+              <b>{shown.balance}</b>
+              <span>
+                {t('home.balance')}
+                <br />
+                {trial ? t('home.nowAt', { n: now.balance }) : t('home.outOf')}
+              </span>
+            </button>
           </header>
-          <ul key={chosen ?? 'all'}>
-            {list.slice(0, ROWS).map((x) => (
-              <NextRow key={x.id} task={x} onOpen={openTask} />
+          <ul className="hm-team" data-tour="rings" style={{ '--cols': Math.min(Math.max(shown.loads.length, 1), 5) } as React.CSSProperties}>
+            {shown.loads.map((l, i) => (
+              <Mate key={l.id} id={l.id} ratio={l.ratio} was={trial ? now.loads[i].ratio : null} index={i} paper={papers[l.id] ?? null} chosen={chosen === l.id} onChoose={choose} />
             ))}
           </ul>
-          {list.length === 0 && (
-            <p>
-              {t('home.nothingOpen')} {chosen && person(chosen) ? t('home.roomForMore', { name: person(chosen)!.first }) : ''}
-            </p>
-          )}
+          <p className="hm-hint">
+            {chosen ? t('home.showing', { name: person(chosen)!.first }) : t('home.choose')} {t('home.ringNote')}
+          </p>
+        </section>
+
+        <section className="hm-paper">
+          <Edge className="hm-edge" paper="var(--hm-paper)" />
+          <div className="hm-side">
+            {decision}
+            <SkillsNote />
+          </div>
+
+          <section className="hm-next" data-tour="next" aria-labelledby="hm-next-title">
+            <header>
+              <h3 id="hm-next-title">{chosen ? t('home.whose', { name: person(chosen)!.first }) : t('home.next')}</h3>
+              {chosen ? (
+                <button type="button" onClick={() => setChosen(null)}>
+                  {t('home.everybody')}
+                </button>
+              ) : (
+                <button type="button" onClick={() => go('board')}>
+                  {t('home.seeBoard')}
+                </button>
+              )}
+            </header>
+            <ul key={chosen ?? 'all'}>
+              {list.slice(0, ROWS).map((x) => (
+                <NextRow key={x.id} task={x} onOpen={openTask} />
+              ))}
+            </ul>
+            {list.length === 0 && (
+              <p>
+                {t('home.nothingOpen')} {chosen && person(chosen) ? t('home.roomForMore', { name: person(chosen)!.first }) : ''}
+              </p>
+            )}
+          </section>
         </section>
       </div>
     </div>
@@ -340,19 +387,17 @@ export function Home() {
 }
 
 /**
- * The current decision status and the next actions available to the team.
+ * Nothing to decide: say so in the same shape as a decision, with the one useful next step for this project.
  */
 function Calm({ waiting, onAgain, room, solo, noWork }: { waiting: string | null; onAgain: () => void; room: { id: string; ratio: number } | undefined; solo: boolean; noWork: boolean }) {
-  const { tasks, go, openTask, lang, live } = useApp();
+  const { go, live } = useApp();
   const t = useT();
   const chrome = useChrome();
   const person = usePerson();
-  const next = useMemo(() => nextUp(tasks, null)[0], [tasks]);
-  const checks = tasks.filter((x) => x.status === 'done' && !x.execution.accepted && !x.execution.reviewedBy).length;
   const mate = room ? person(room.id) : undefined;
   if (waiting)
     return (
-      <article className="hm-decide hm-card" data-tour="decide">
+      <article className="hm-decide hm-card" data-tone="quiet" data-tour="decide">
         <p className="hm-eyebrow">{t('home.later')}</p>
         <h3>{waiting}</h3>
         <p>{t('home.waits')}</p>
@@ -363,51 +408,38 @@ function Calm({ waiting, onAgain, room, solo, noWork }: { waiting: string | null
         </div>
       </article>
     );
-  return (
-    <article className="hm-calm hm-card" data-tour="decide">
-      <header className="hm-calm-head">
-        <span className="hm-calm-mark" aria-hidden="true">
-          <svg viewBox="0 0 20 20">
-            <path d="M5 10.5l3.2 3.2L15 6.5" />
-          </svg>
-        </span>
-        <h3>{solo ? t('home.calm') : noWork ? t('home.noWorkTitle') : t('home.calmTitle')}</h3>
-      </header>
-      {solo && <p className="hm-why-line">{t('home.soloLine')}</p>}
-      {solo && chrome && live && !live.archived && (
-        <Button tone="secondary" onClick={() => chrome.open('team', 'invite')}>
-          {t('top.invite')}
-        </Button>
-      )}
-      <ul className="hm-glance">
-        {!solo && mate && room && (
-          <li>
-            <button type="button" onClick={() => go('guard')}>
-              <small>{t('home.glanceRoom')}</small>
-              <b>{Math.round(room.ratio * 100)}%</b>
-              <span>
-                <i style={{ background: mate.hex }} aria-hidden="true" />
-                {mate.first}
-              </span>
-            </button>
-          </li>
+  if (solo)
+    return (
+      <article className="hm-decide hm-card" data-tone="act" data-tour="decide">
+        <p className="hm-eyebrow">{t('home.decision')}</p>
+        <h3>{t('home.soloAsk')}</h3>
+        <p>{t('home.soloLine')}</p>
+        {chrome && live && !live.archived && (
+          <div className="hm-act">
+            <Button onClick={() => chrome.open('team', 'invite')}>{t('home.soloGo')}</Button>
+          </div>
         )}
-        <li>
-          <button type="button" disabled={!next} onClick={() => next && openTask(next.id)}>
-            <small>{t('home.glanceNext')}</small>
-            <b>{(next && dayOf(lang, next)) || '–'}</b>
-            <span dir="auto">{next ? next.title : t('home.glanceNone')}</span>
-          </button>
-        </li>
-        <li>
-          <button type="button" onClick={() => go('proof')}>
-            <small>{t('home.glanceCheck')}</small>
-            <b data-tone={checks ? 'warn' : undefined}>{checks}</b>
-            <span>{checks ? t('home.glanceChecks', { n: checks }) : t('home.glanceNone')}</span>
-          </button>
-        </li>
-      </ul>
-      <KalemAsk question={t('kalem.askNext')} />
+      </article>
+    );
+  if (noWork)
+    return (
+      <article className="hm-decide hm-card" data-tone="act" data-tour="decide">
+        <p className="hm-eyebrow">{t('home.decision')}</p>
+        <h3>{t('home.noWorkAsk')}</h3>
+        <p>{t('home.noWorkLine')}</p>
+        <div className="hm-act">
+          <Button onClick={() => go('board')}>{t('home.takeGo')}</Button>
+        </div>
+      </article>
+    );
+  return (
+    <article className="hm-decide hm-card" data-tone="good" data-tour="decide">
+      <p className="hm-eyebrow">{t('home.calm')}</p>
+      <h3>{mate ? t('home.nextTo', { name: mate.first }) : t('home.calmTitle')}</h3>
+      {mate && room && <p>{t('home.roomMost', { name: mate.first, n: Math.round(room.ratio * 100) })}</p>}
+      <div className="hm-act">
+        <KalemAsk question={t('kalem.askNext')} />
+      </div>
     </article>
   );
 }

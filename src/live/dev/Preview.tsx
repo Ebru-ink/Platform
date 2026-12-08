@@ -70,18 +70,22 @@ const settled = (() => {
   return list;
 })();
 
+/** One person's project: a few of the sample's tasks, all theirs. */
+const SOLO = sample.slice(0, 4).map((t) => ({ ...t, status: t.status === 'done' ? ('todo' as const) : t.status, assignees: [{ member: 'm1', share: 1 }] }));
+
 /** A real-looking project: the sample team's tasks, or none, drawn as a signed-in member sees them. */
-function LiveCase({ tasks, start = 'home', me, open }: { tasks: Task[]; start?: Page; me?: string; open?: string }) {
+function LiveCase({ tasks, start = 'home', me, open, solo = false }: { tasks: Task[]; start?: Page; me?: string; open?: string; solo?: boolean }) {
   useEffect(() => {
-    const team: Team = tasks.length ? { ...atlas, name: 'Atlas, the campus app' } : { id: 'dev', name: 'Campus food survey', project: 'dev', today: day(0), deadline: day(18), members: [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', skills: [], color: HEX.blue, tint: HEX.bone }] };
-    const people = tasks.length ? demoPeople : [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', ink: 'blue' as const, hex: HEX.blue, text: HEX.bone, portrait: '' }];
+    const alone = solo || tasks.length === 0;
+    const team: Team = !alone ? { ...atlas, name: 'Atlas, the campus app' } : { id: 'dev', name: 'Campus food survey', project: 'dev', today: day(0), deadline: day(18), members: [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', skills: [], color: HEX.blue, tint: HEX.bone }] };
+    const people = !alone ? demoPeople : [{ id: 'm1', name: 'ebru test 1', first: 'ebru', role: '', ink: 'blue' as const, hex: HEX.blue, text: HEX.bone, portrait: '' }];
     useApp.getState().openLive(info(team, me ?? people[0].id), team, people, tasks, { name: 'Rubric', criteria: [], sample: false }, backend);
     if (open) {
       useApp.getState().go('board');
       useApp.getState().openTask(open);
     }
     return () => useApp.getState().openDemo();
-  }, [tasks, me, open]);
+  }, [tasks, me, open, solo]);
   const view = useApp((s) => s.view);
   const [page, setPage] = useState<Page>(start);
   const chrome: Chrome = useMemo(
@@ -137,6 +141,8 @@ export default function Preview({ which }: { which: string }) {
       return <LiveCase key="board" tasks={sample} />;
     case 'calm':
       return <LiveCase key="calm" tasks={settled} />;
+    case 'solo':
+      return <LiveCase key="solo" tasks={SOLO} solo />;
     case 'skills':
       return <LiveCase key="skills" tasks={sample} start="skills" />;
     case 'settings':
@@ -150,6 +156,6 @@ export default function Preview({ which }: { which: string }) {
     case 'check':
       return <LiveCase key="check" tasks={withProof('done', HANDED.slice(0, 2))} me="omar" open="ATL-33" start="board" />;
     default:
-      return <p style={{ padding: 40 }}>Cases: projects, projects-empty, new, empty-board, board, calm, skills, settings, hand-in, hand-in-empty, handed, check</p>;
+      return <p style={{ padding: 40 }}>Cases: projects, projects-empty, new, empty-board, board, calm, solo, skills, settings, hand-in, hand-in-empty, handed, check</p>;
   }
 }
