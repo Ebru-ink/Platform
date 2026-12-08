@@ -30,7 +30,6 @@ type Reply = { id: string; type: 'handoff'; code: string } | { id: string; type:
 
 interface Engines {
   chrome?: { webview?: { postMessage(message: unknown): void; addEventListener(type: 'message', listener: (e: MessageEvent) => void): void } };
-  ebruAndroid?: { postMessage(message: string): void; addEventListener?(type: 'message', listener: (e: MessageEvent) => void): void; onmessage?: ((e: MessageEvent) => void) | null };
   webkit?: { messageHandlers?: { ebru?: { postMessage(message: unknown): Promise<unknown> } } };
 }
 
@@ -54,7 +53,7 @@ function receive(data: unknown) {
 const answer = (message: Outgoing) =>
   'id' in message ? new Promise<Reply>((resolve) => waiting.set(message.id, resolve)) : Promise.resolve(undefined);
 
-/** The send function of the engine the shell set up: WebView2 on Windows, a web message listener on Android, WebKit. */
+/** The send function of the engine the shell set up: WebView2 on Windows, a message port on Android, WebKit on Apple. */
 const send: ((message: Outgoing) => Promise<Reply | undefined>) | null = (() => {
   if (!shell || typeof window === 'undefined') return null;
   const w = window as unknown as Engines;
@@ -66,12 +65,20 @@ const send: ((message: Outgoing) => Promise<Reply | undefined>) | null = (() => 
       return answer(message);
     };
   }
-  const android = w.ebruAndroid;
-  if (android) {
-    if (android.addEventListener) android.addEventListener('message', (e) => receive(e.data));
-    else android.onmessage = (e) => receive(e.data);
+  if (shell.platform === 'android') {
+    // Android hands each page its end of a message channel once the page has loaded; the platform delivers it only
+    // to ebru's own origin. What the page says before then waits for it.
+    let port: MessagePort | null = null;
+    const early: Outgoing[] = [];
+    window.addEventListener('message', (e) => {
+      if (port || e.data !== 'ebru-shell' || !e.ports[0]) return;
+      port = e.ports[0];
+      port.onmessage = (m) => receive(m.data);
+      for (const message of early.splice(0)) port.postMessage(JSON.stringify(message));
+    });
     return (message) => {
-      android.postMessage(JSON.stringify(message));
+      if (port) port.postMessage(JSON.stringify(message));
+      else early.push(message);
       return answer(message);
     };
   }
