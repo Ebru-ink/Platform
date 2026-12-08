@@ -8,6 +8,7 @@ import { LINKS } from '../../links.ts';
 import { auth } from '../auth.ts';
 import { OPEN } from '../config.ts';
 import { ApiError } from '../errors.ts';
+import { shellSignsIn, signInThroughShell } from '../shell.ts';
 import { WelcomeScene } from './welcomeScene.ts';
 import './welcome.css';
 
@@ -43,10 +44,18 @@ export function Welcome({ problem, invited, onSignedIn }: { problem?: ApiError; 
   const [busy, setBusy] = useState<'' | 'google' | 'send' | 'verify'>('');
   const [error, setError] = useState<string>(problem ? problemText(t, problem) : '');
 
-  const google = () => {
+  const google = async () => {
     setBusy('google');
     setError('');
-    auth.google();
+    // Inside ebru's own app the app signs in natively; a browser goes to Google and comes back.
+    if (!shellSignsIn) return auth.google();
+    try {
+      if (await signInThroughShell()) await onSignedIn();
+      else setBusy('');
+    } catch (e) {
+      setError(problemText(t, ApiError.from(e)));
+      setBusy('');
+    }
   };
 
   const sendCode = async () => {
@@ -100,7 +109,7 @@ export function Welcome({ problem, invited, onSignedIn }: { problem?: ApiError; 
             <p className="wl-lead">{invited ? t('welcome.invitedLead') : t('welcome.signInLead')}</p>
           </div>
 
-          <button type="button" className="wl-google" onClick={google} disabled={busy !== ''} aria-busy={busy === 'google' || undefined}>
+          <button type="button" className="wl-google" onClick={() => void google()} disabled={busy !== ''} aria-busy={busy === 'google' || undefined}>
             <GoogleG />
             <span>{t('welcome.google')}</span>
           </button>

@@ -16,6 +16,7 @@ import { Shell } from './screens/Shell.tsx';
 import { UserSettings } from './screens/UserSettings.tsx';
 import { Welcome } from './screens/Welcome.tsx';
 import { goTo, readRoute, type Route } from './routes.ts';
+import { shellReady } from './shell.ts';
 import './screens/live.css';
 
 /** Development only: the screens with made-up data (#/dev/<case>); the import disappears from production builds. */
@@ -40,6 +41,11 @@ export function Root() {
   useEffect(() => {
     applyLang(sample ? 'en' : lang, !sample);
   }, [lang, sample]);
+
+  // Inside ebru's own app, its splash stays until the first real screen (sign-in or the person's work) is drawn.
+  useEffect(() => {
+    if (session.state !== 'loading') shellReady();
+  }, [session.state]);
 
   //sentry knows who and where by ID only, so an issue points at the right person and project
   const userId = session.state === 'in' ? session.user.$id : null;
