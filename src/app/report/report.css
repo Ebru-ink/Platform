@@ -10,8 +10,11 @@
 .rp-head-act > .kalem-ask {
   width: 100%;
   max-width: none;
-  white-space: normal;
   text-align: center;
+}
+
+.rp-head-act > .btn {
+  white-space: nowrap;
 }
 
 .rp-head-act > .kalem-ask {

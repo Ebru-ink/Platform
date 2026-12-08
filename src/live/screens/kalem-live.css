@@ -300,9 +300,14 @@ html[data-kalem-wide] {
   color: var(--fg-3);
 }
 
-.kl-toggle:hover,
 .kl-toggle:focus-visible {
   color: var(--fg);
+}
+
+@media (hover: hover) {
+  .kl-toggle:hover {
+    color: var(--fg);
+  }
 }
 
 .kl-steps {
@@ -430,9 +435,14 @@ html[data-kalem-wide] {
   background: var(--saff);
 }
 
-.kl-chip:not(:disabled):hover,
 .kl-chip:focus-visible {
   background: rgb(244 236 224 / 22%);
+}
+
+@media (hover: hover) {
+  .kl-chip:not(:disabled):hover {
+    background: rgb(244 236 224 / 22%);
+  }
 }
 
 .kl-chip:disabled {
@@ -485,9 +495,14 @@ html[data-kalem-wide] {
   box-shadow: inset 0 0 0 1px var(--rule);
 }
 
-.kl-starts button:hover,
 .kl-starts button:focus-visible {
   background: rgb(244 236 224 / 8%);
+}
+
+@media (hover: hover) {
+  .kl-starts button:hover {
+    background: rgb(244 236 224 / 8%);
+  }
 }
 
 .kl-form {
@@ -575,7 +590,8 @@ html[data-kalem-wide] {
 }
 
 .kl-files {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 4px;
 }
@@ -585,7 +601,9 @@ html[data-kalem-wide] {
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 10px;
+  flex: 1 1 14rem;
   min-width: 0;
+  max-width: 100%;
   padding-block: 2px;
   padding-inline: 12px 2px;
   border-radius: 12px;
@@ -651,13 +669,9 @@ html[data-kalem-wide] {
   color: var(--fg-3);
 }
 
-.kl-problem {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgb(255 90 60 / 12%);
-  color: #ffb3a3;
-  font-size: 14px;
-  line-height: 1.45;
+/* a problem is a calm note with its sign (the inline-note card in app.css), never a coloured block */
+.inline-note.kl-problem {
+  margin-top: 0;
 }
 
 .kl-spin {
@@ -780,6 +794,24 @@ html[data-kalem-wide] {
   .kl-widen {
     display: none;
   }
+
+  /* the composer is as wide as the sheet and sits above the bottom edge; 16px keeps a phone from zooming into it */
+  .kl-form {
+    width: 100%;
+  }
+
+  .kl-form textarea {
+    font-size: 16px;
+  }
+
+  .kl-tabs {
+    margin-inline: 12px;
+  }
+
+  .kl-ask,
+  .kl-pane {
+    padding-inline: 12px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -827,8 +859,10 @@ html[data-kalem-wide] {
   color: var(--fg-3);
 }
 
-.kl-chats li button:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .kl-chats li button:hover {
+    background: var(--surface-2);
+  }
 }
 
 .kl-chats li button[aria-current] {

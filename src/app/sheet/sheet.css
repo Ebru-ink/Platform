@@ -612,13 +612,6 @@
   gap: 8px;
 }
 
-.work-add-row,
-.work-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
 .work-link {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));

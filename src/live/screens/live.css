@@ -422,4 +422,8 @@
   .search input {
     width: 100%;
   }
+
+  .search input {
+    min-height: 46px;
+  }
 }

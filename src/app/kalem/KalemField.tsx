@@ -125,7 +125,7 @@ export function KalemField<D extends { note?: string }>({ form, project, field, 
             setDraft(null);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {
               e.preventDefault();
               e.stopPropagation();
               void send();

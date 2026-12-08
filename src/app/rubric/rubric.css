@@ -3,21 +3,9 @@
   position: relative;
 }
 
-/* Upload and paste share the available width, with room for both labels. */
-.rb-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  align-items: stretch;
-  gap: 10px;
-}
-
+/* Upload and paste share the available width (the action-row rule in app.css) and stack when both labels do not fit. */
 .rb .page > .rb-actions {
   margin-block-end: 16px;
-}
-
-.rb-actions > .btn {
-  padding-inline: 12px;
-  white-space: nowrap;
 }
 
 .rb-error,

@@ -159,8 +159,8 @@
   }
 
   .kf-send {
-    grid-column: 2 / -1;
-    justify-self: end;
+    grid-column: 1 / -1;
+    justify-self: stretch;
   }
 
   .kf-files li {
@@ -202,6 +202,11 @@
 }
 
 @media (max-width: 560px) {
+  .kf-row input:not([type='file']) {
+    min-height: 46px;
+    font-size: 16px;
+  }
+
   .kf-row {
     grid-template-columns: 34px minmax(0, 1fr) auto;
   }

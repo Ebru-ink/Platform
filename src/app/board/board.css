@@ -437,13 +437,8 @@
   background: transparent;
 }
 
-.kb .empty-act {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-}
-
 .kb .empty-act > .btn {
   padding-inline: 12px;
-  white-space: nowrap;
 }
 
 /* Narrow screens: the columns sit side by side and scroll sideways, each nearly a screen wide */

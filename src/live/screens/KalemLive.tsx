@@ -21,7 +21,8 @@ type AIState = 'checking' | 'on' | 'off' | 'unset';
 
 const POINTS = [1, 2, 3, 5, 8, 13] as const;
 
-const isCoarsePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+//a touch screen: Enter writes a new line there, and the arrow sends
+const isCoarsePointer = () => typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches);
 
 function safeIdemKey(prefix: string, answerId: string, ids: string[]): string {
   const raw = `${prefix}-${answerId}-${ids.join('.')}`.replace(/[^A-Za-z0-9_.:-]/g, '_');
@@ -245,7 +246,7 @@ function Chats({ project, userId, current, onPick }: { project: string; userId: 
         </ul>
       )}
       {problem && (
-        <p className="kl-problem" role="alert">
+        <p className="inline-note kl-problem" data-tone="bad" role="alert">
           {problem}
         </p>
       )}
@@ -520,7 +521,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
         <div ref={end} />
       </div>
       {problem && (
-        <p className="kl-problem" role="alert">
+        <p className="inline-note kl-problem" data-tone="bad" role="alert">
           {problem}
           {problem === t('kalem.fail.ai_off') && (
             <a href="#/settings" className="kl-link">
@@ -563,7 +564,8 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
           aria-label={t('kalem.ask')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (!touch && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            //never while a keyboard is still composing a word (keyCode 229 covers Safari, which ends the composition first)
+            if (!touch && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
               e.preventDefault();
               void ask(text);
             }
@@ -661,7 +663,7 @@ function RunView({ run, busy, onRetry }: { run: Run; busy: boolean; onRetry: (qu
       {run.visuals.length > 0 && <VisualList visuals={run.visuals} />}
       {run.status === 'failed' && (
         <div className="kl-fail-box">
-          <p className="kl-problem" role="alert">
+          <p className="inline-note kl-problem" data-tone="bad" role="alert">
             {failText(t, run.error ?? 'kalem_unavailable', '')}
             {run.error === 'ai_off' && (
               <a href="#/settings" className="kl-link">
@@ -1317,7 +1319,7 @@ function Today({ project }: { project: string }) {
       ) : (
         state !== 'working' && <p className="kl-empty">{t('kalem.briefNone')}</p>
       )}
-      {state === 'failed' && <p className="kl-problem" role="alert">{problem}</p>}
+      {state === 'failed' && <p className="inline-note kl-problem" data-tone="bad" role="alert">{problem}</p>}
       <Button busy={state === 'working'} disabled={state === 'working'} onClick={() => void make()}>
         {body ? t('kalem.briefAgain') : t('kalem.briefMake')}
       </Button>
@@ -1423,7 +1425,7 @@ function Meeting({ project }: { project: string }) {
           </div>
         </div>
       )}
-      {problem && <p className="kl-problem" role="alert">{problem}</p>}
+      {problem && <p className="inline-note kl-problem" data-tone="bad" role="alert">{problem}</p>}
     </section>
   );
 }
@@ -1479,7 +1481,7 @@ function Log({ project }: { project: string }) {
           </Button>
         </div>
       )}
-      {problem && <p className="kl-problem" role="alert">{problem}</p>}
+      {problem && <p className="inline-note kl-problem" data-tone="bad" role="alert">{problem}</p>}
       <Button busy={busy} onClick={() => void draft()}>
         {log ? t('kalem.logAgain') : t('kalem.logMake')}
       </Button>
