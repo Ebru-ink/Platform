@@ -108,7 +108,7 @@ export const test = base.extend<object, { remoteBrowser: Browser | null }>({
     await markSession(page, testInfo.status !== testInfo.expectedStatus ? [testInfo.title] : []);
     await context.close().catch(() => {});
     await phone.close().catch(() => {});
-  }, { timeout: 360_000 }],
+  }, { scope: 'test', timeout: 360_000 }],
 });
 
 /**
