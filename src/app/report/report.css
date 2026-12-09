@@ -83,8 +83,10 @@
 }
 
 .rp-page {
-  max-width: 1120px;
-  margin: 22px auto 0;
+  container-type: inline-size;
+  width: 100%;
+  max-width: none;
+  margin: 22px 0 0;
   border-radius: 14px;
   overflow: hidden;
   background: var(--bone);
@@ -124,9 +126,26 @@
 .rp-name {
   font-family: var(--display);
   font-weight: 500;
-  font-size: 54px;
+  font-size: clamp(34px, 4.6cqi, 54px);
   letter-spacing: -0.05em;
   line-height: 1;
+  overflow-wrap: break-word;
+}
+
+/* a narrow page (a phone, or Kalem open beside it): the name under the portrait, the numbers under the name, so a name
+   is never broken in the middle of a word */
+@container (max-width: 980px) {
+  .rp-page header {
+    flex-direction: column;
+    gap: 22px;
+    padding-block: 70px 0;
+    padding-inline: 44px;
+  }
+
+  .rp-page dl {
+    flex-wrap: wrap;
+    gap: 18px 34px;
+  }
 }
 
 .rp-page header p {

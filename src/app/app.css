@@ -24,6 +24,17 @@
   --rail: 92px;
   /* the side margin of every room, the same on both sides */
   --gutter: clamp(16px, 2.4vw, 32px);
+  /* one scale for everything that stacks: bars and docked panels, then menus, then toasts, then confirmations */
+  --layer-top: 12;
+  --layer-rail: 20;
+  --layer-sheet: 45;
+  --layer-panel: 48;
+  --layer-bar: 50;
+  --layer-full: 60;
+  --layer-full-panel: 62;
+  --layer-menu: 70;
+  --layer-toast: 80;
+  --layer-modal: 90;
   --top: 76px;
   --sheet: 460px;
   color-scheme: dark;
@@ -138,7 +149,7 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
 
 .rail {
   position: relative;
-  z-index: 20;
+  z-index: var(--layer-rail);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -302,7 +313,7 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
 
 .top {
   position: relative;
-  z-index: 12;
+  z-index: var(--layer-top);
   display: flex;
   align-items: center;
   gap: 16px;
@@ -1083,7 +1094,7 @@ textarea {
 
 .menu {
   position: absolute;
-  z-index: 60;
+  z-index: var(--layer-menu);
   top: calc(100% + 8px);
   inset-inline-end: 0;
   display: grid;
@@ -1106,6 +1117,11 @@ textarea {
   bottom: 0;
   inset-inline-start: calc(100% + 10px);
   inset-inline-end: auto;
+}
+
+/* a bar or panel that holds an open menu rises above the docked Kalem panel and the task sheet, so the menu is never drawn behind them */
+:is(.rail, .top, .sheet):has(.menu) {
+  z-index: var(--layer-menu);
 }
 
 @keyframes menu {
@@ -1199,7 +1215,7 @@ textarea {
 
 .confirm {
   position: fixed;
-  z-index: 90;
+  z-index: var(--layer-modal);
   inset: 0;
   display: grid;
   place-items: center;
@@ -1869,7 +1885,7 @@ textarea {
 
 .toast {
   position: fixed;
-  z-index: 70;
+  z-index: var(--layer-toast);
   left: 50%;
   bottom: 28px;
   display: flex;
@@ -1926,7 +1942,7 @@ textarea {
 .tour-hand {
   --u: 0.155px;
   position: fixed;
-  z-index: 90;
+  z-index: var(--layer-modal);
   left: 0;
   top: 0;
   width: 0;
@@ -1978,7 +1994,7 @@ textarea {
   /* the bar: equal places, each with its mark above its word on one shared line; the places are ordered here, not in the markup */
   .rail {
     position: fixed;
-    z-index: 50;
+    z-index: var(--layer-bar);
     inset-inline: 0;
     bottom: 0;
     display: grid;
@@ -2148,7 +2164,7 @@ textarea {
 
   .more-scrim {
     position: fixed;
-    z-index: 49;
+    z-index: calc(var(--layer-bar) - 1);
     inset: 0;
     display: block;
     background: rgb(4 4 8 / 55%);
@@ -2156,7 +2172,7 @@ textarea {
   }
 
   .more-sheet {
-    z-index: 55;
+    z-index: calc(var(--layer-bar) + 1);
     display: grid;
     min-width: 0;
     padding: 8px;

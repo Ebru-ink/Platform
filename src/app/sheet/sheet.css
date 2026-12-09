@@ -3,7 +3,7 @@
 
 .sheet {
   position: fixed;
-  z-index: 45;
+  z-index: var(--layer-sheet);
   top: 0;
   bottom: 0;
   inset-inline-end: 0;
@@ -1006,7 +1006,7 @@
 @media (max-width: 860px) {
   .sheet {
     width: 100vw;
-    z-index: 60;
+    z-index: var(--layer-full);
   }
 
   .sheet-in {

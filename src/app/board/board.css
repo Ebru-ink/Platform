@@ -66,7 +66,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .kb-col {
@@ -150,6 +150,11 @@
 .kb-list {
   display: grid;
   gap: 8px;
+}
+
+/* an empty column's dashed hint fills the height the tallest column gives it */
+.kb-list:has(> .kb-hint:only-child) {
+  flex: 1;
 }
 
 .kb-hint {

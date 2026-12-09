@@ -3,7 +3,7 @@
 .palette-veil {
   position: fixed;
   inset: 0;
-  z-index: 90;
+  z-index: var(--layer-modal);
   background: rgb(8 8 13 / 62%);
   backdrop-filter: blur(3px);
   animation: palette-veil 0.2s ease-out;
@@ -11,7 +11,7 @@
 
 .palette-box {
   position: fixed;
-  z-index: 91;
+  z-index: calc(var(--layer-modal) + 1);
   top: 12vh;
   left: 50%;
   width: min(660px, calc(100vw - 32px));

@@ -10,7 +10,7 @@ html[data-kalem-wide] {
 
 .kl {
   position: fixed;
-  z-index: 48;
+  z-index: var(--layer-panel);
   inset-block: 0;
   inset-inline-start: var(--rail);
   width: var(--kl-w);
@@ -773,7 +773,7 @@ html[data-kalem-wide] {
 /* where the task panel covers the whole screen, Kalem opens as a bottom sheet over it and the bottom nav */
 @media (max-width: 860px) {
   .kl {
-    z-index: 62;
+    z-index: var(--layer-full-panel);
     inset: 44px 0 0;
     width: auto;
     border-inline-end: 0;
