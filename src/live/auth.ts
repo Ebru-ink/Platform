@@ -8,7 +8,8 @@ export interface User {
   name: string;
   email: string;
   labels: string[];
-  prefs: { lang?: Lang };
+  /** portrait: the picture they chose (1–12) or 0 for their initials; missing until they were asked. */
+  prefs: { lang?: Lang; portrait?: number };
 }
 
 export type Landing = { kind: 'failed'; reason: string } | null;
@@ -41,9 +42,10 @@ export class AuthService {
     await api('/auth/logout', 'POST', undefined, false);
   }
 
-  async setLanguage(user: User, lang: Lang): Promise<void> {
+  /** Keeps the language on the account; the account keeps its other preferences (it merges what it is sent). */
+  async setLanguage(lang: Lang): Promise<void> {
     try {
-      await api('/auth/account', 'PATCH', { prefs: { ...user.prefs, lang } });
+      await api('/auth/account', 'PATCH', { prefs: { lang } });
     } catch {
       // The language still changes on this device.
     }

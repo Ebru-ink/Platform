@@ -8,6 +8,7 @@ import { plain } from '../../i18n/index.ts';
 import { gsap, rise, useGSAP } from '../motion.ts';
 import { useApp, useT, useTeam } from '../store.ts';
 import { KalemField, type FieldChange } from '../kalem/KalemField.tsx';
+import { CriteriaList } from '../kalem/DraftLists.tsx';
 import { Button, EmptyState } from '../ui.tsx';
 import { readText, UnreadableFile } from '../read.ts';
 import './rubric.css';
@@ -126,23 +127,25 @@ export function Rubric() {
 
   const rubricChanges = (d: RubricDraft): FieldChange[] => {
     const out: FieldChange[] = [];
-    if (d.name && d.name !== rubric.name) out.push({ label: tr('kf.rubricName'), was: rubric.name || undefined, now: d.name });
+    if (d.name && d.name !== rubric.name) out.push({ key: 'name', label: tr('kf.rubricName'), was: rubric.name || undefined, now: d.name });
     if (d.criteria?.length) {
       out.push({
+        key: 'criteria',
         label: tr('kf.criteria', { n: d.criteria.length }),
-        now: d.criteria.map((c) => `${c.name} (${c.marks})`).join(' · '),
+        was: rubric.criteria.length ? rubric.criteria.map((c) => `${c.name} (${c.marks})`).join(' · ') : undefined,
+        now: <CriteriaList criteria={d.criteria} />,
       });
     }
     return out;
   };
-  const useRubricDraft = (d: RubricDraft) => {
+  //using the draft saves the rubric for the team; the strip waits for the save and shows a failure where it happened
+  const useRubricDraft = async (d: RubricDraft) => {
     const nextCriteria = d.criteria?.length ? d.criteria.map((c, i) => makeCriterion(c.name, c.marks, c.asks, i)) : rubric.criteria;
     if (!nextCriteria.length) return;
     const nextName = d.name || rubric.name || tr('rubric.pasted');
     setError(null);
-    void setRubric(nextName, nextCriteria)
-      .then(() => say(tr('rubric.found', { n: nextCriteria.length, marks: nextCriteria.reduce((s, c) => s + c.marks, 0) }), 'good'))
-      .catch((e) => setError(backend ? backend.explain(e) : tr('error.generic')));
+    await setRubric(nextName, nextCriteria);
+    say(tr('rubric.found', { n: nextCriteria.length, marks: nextCriteria.reduce((s, c) => s + c.marks, 0) }), 'good');
   };
 
   const loaders = (
@@ -205,6 +208,7 @@ export function Rubric() {
               values={{ name: rubric.name, criteria: rubric.criteria.map((c) => ({ name: c.name, marks: c.marks, asks: c.asks })) }}
               changes={rubricChanges}
               onUse={useRubricDraft}
+              saves
               placeholder={tr('kf.rubricPlaceholder')}
             />
           </div>

@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { KalemField, type FieldChange } from '../../app/kalem/KalemField.tsx';
+import { isDay } from '../../app/kalem/drafts.ts';
+import { CriteriaList, TaskList } from '../../app/kalem/DraftLists.tsx';
 import { useApp, useT } from '../../app/store.ts';
 import { Button, Field } from '../../app/ui.tsx';
-import { formatDay, type Key } from '../../i18n/index.ts';
+import { formatDay, type Key, type Lang } from '../../i18n/index.ts';
 import { ApiError } from '../errors.ts';
 import { goTo } from '../routes.ts';
 import { board, projects } from '../services.ts';
@@ -19,7 +21,45 @@ export interface ProjectDraft {
   note?: string;
 }
 
-const isDay = (s: string | null): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
+/** The fields both project forms share with Kalem's draft. */
+interface ProjectFields {
+  name: string;
+  course: string;
+  description: string;
+  starts: string;
+  deadline: string;
+}
+
+/** The project's own fields Kalem would change, before and after; both project forms show them the same way. */
+export function projectChanges(d: ProjectDraft, form: ProjectFields, t: (key: Key) => string, lang: Lang): FieldChange[] {
+  const out: FieldChange[] = [];
+  const text = (key: 'name' | 'course' | 'description', label: Key) => {
+    const now = d[key];
+    if (now && now !== form[key]) out.push({ key, label: t(label), was: form[key] || undefined, now });
+  };
+  const day = (key: 'starts' | 'deadline', label: Key) => {
+    const now = d[key];
+    if (isDay(now) && now !== form[key]) out.push({ key, label: t(label), was: form[key] ? formatDay(lang, form[key]) : undefined, now: formatDay(lang, now) });
+  };
+  text('name', 'new.name');
+  text('course', 'new.course');
+  text('description', 'new.description');
+  day('starts', 'new.starts');
+  day('deadline', 'new.deadline');
+  return out;
+}
+
+/** The form with Kalem's draft in it: a field the draft leaves empty keeps what the form has. */
+export function withDraft<F extends ProjectFields>(f: F, d: ProjectDraft): F {
+  return {
+    ...f,
+    name: d.name ?? f.name,
+    course: d.course ?? f.course,
+    description: d.description ?? f.description,
+    starts: isDay(d.starts) ? d.starts : f.starts,
+    deadline: isDay(d.deadline) ? d.deadline : f.deadline,
+  };
+}
 
 /**
  * A new project, on its own page: what it is called, what the team must make, when it ends, and Kalem's language.
@@ -94,27 +134,14 @@ export function NewProject() {
   };
 
   const changes = (d: ProjectDraft): FieldChange[] => {
-    const out: FieldChange[] = [];
-    const text = (label: string, was: string, now: string | null) => now && now !== was && out.push({ label, was: was || undefined, now });
-    text(t('new.name'), form.name, d.name);
-    text(t('new.course'), form.course, d.course);
-    text(t('new.description'), form.description, d.description);
-    if (isDay(d.starts) && d.starts !== form.starts) out.push({ label: t('new.starts'), was: formatDay(lang, form.starts), now: formatDay(lang, d.starts) });
-    if (isDay(d.deadline) && d.deadline !== form.deadline) out.push({ label: t('new.deadline'), was: form.deadline ? formatDay(lang, form.deadline) : undefined, now: formatDay(lang, d.deadline) });
-    if (d.tasks?.length) out.push({ label: t('kf.tasks', { n: d.tasks.length }), now: <TaskList tasks={d.tasks} /> });
-    if (d.criteria?.length) out.push({ label: t('kf.criteria', { n: d.criteria.length }), now: d.criteria.map((c) => `${c.name} (${c.marks})`).join(' · ') });
+    const out = projectChanges(d, form, t, lang);
+    if (d.tasks?.length) out.push({ key: 'tasks', label: t('kf.tasks', { n: d.tasks.length }), now: <TaskList tasks={d.tasks} /> });
+    if (d.criteria?.length) out.push({ key: 'criteria', label: t('kf.criteria', { n: d.criteria.length }), now: <CriteriaList criteria={d.criteria} /> });
     return out;
   };
 
   const use = (d: ProjectDraft) => {
-    setForm((f) => ({
-      ...f,
-      name: d.name ?? f.name,
-      course: d.course ?? f.course,
-      description: d.description ?? f.description,
-      starts: isDay(d.starts) ? d.starts : f.starts,
-      deadline: isDay(d.deadline) ? d.deadline : f.deadline,
-    }));
+    setForm((f) => withDraft(f, d));
     setPlan((p) => ({ tasks: d.tasks?.length ? d.tasks : p.tasks, criteria: d.criteria?.length ? d.criteria : p.criteria }));
   };
 
@@ -148,7 +175,11 @@ export function NewProject() {
         <KalemField<ProjectDraft> form="project" field="description" values={form} changes={changes} onUse={use} placeholder={t('kf.projectPlaceholder')} />
         {(plan.tasks.length > 0 || plan.criteria.length > 0) && (
           <p className="inline-note" data-tone="good" role="status">
-            {t('kf.comesAlong', { tasks: plan.tasks.length, criteria: plan.criteria.length })}
+            {plan.tasks.length > 0 && plan.criteria.length > 0
+              ? t('kf.comesAlong', { tasks: plan.tasks.length, criteria: plan.criteria.length })
+              : plan.tasks.length > 0
+                ? t('kf.comesTasks', { n: plan.tasks.length })
+                : t('kf.comesCriteria', { n: plan.criteria.length })}
           </p>
         )}
         <div className="form-row">
@@ -188,21 +219,6 @@ export function NewProject() {
         </div>
       </form>
     </div>
-  );
-}
-
-/** The first tasks Kalem read, each with the size it gave it. */
-function TaskList({ tasks }: { tasks: NonNullable<ProjectDraft['tasks']> }) {
-  const t = useT();
-  return (
-    <ul className="kf-tasks">
-      {tasks.map((x, i) => (
-        <li key={i}>
-          <span dir="auto">{x.title}</span>
-          <b>{t('task.points', { n: x.points })}</b>
-        </li>
-      ))}
-    </ul>
   );
 }
 

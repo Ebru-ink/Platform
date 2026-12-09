@@ -3,8 +3,8 @@ import { useApp, useT } from '../../app/store.ts';
 import { Badge, Button, Confirm, Field, Progress } from '../../app/ui.tsx';
 import type { Key, Lang } from '../../i18n/index.ts';
 import { auth, type User } from '../auth.ts';
-import { account } from '../client.ts';
 import { ApiError } from '../errors.ts';
+import { PicturePicker } from './People.tsx';
 import { kalem, projects, type MyAI } from '../services.ts';
 import { LINKS } from '../../links.ts';
 
@@ -123,16 +123,18 @@ function Profile({ user, onChanged }: { user: User; onChanged: () => Promise<voi
   const { lang, setLang } = useApp();
   const [name, setName] = useState(user.name);
   const [pick, setPick] = useState<Lang>(lang);
+  const [portrait, setPortrait] = useState(user.prefs.portrait ?? 0);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: 'good' | 'bad'; text: string } | null>(null);
   const save = async () => {
     setBusy(true);
     setNote(null);
     try {
-      if (name.trim() !== user.name) await account.updateName({ name: name.trim() });
+      //the name and the picture go on the account and on every project of theirs
+      if (name.trim() !== user.name || portrait !== (user.prefs.portrait ?? 0)) await projects.savePerson({ name: name.trim(), portrait });
       if (pick !== lang) {
         setLang(pick);
-        await auth.setLanguage(user, pick);
+        await auth.setLanguage(pick);
       }
       await onChanged();
       setNote({ tone: 'good', text: t('settings.saved') });
@@ -156,6 +158,11 @@ function Profile({ user, onChanged }: { user: User; onChanged: () => Promise<voi
       <Field label={t('user.email')} hint={t('user.emailHint')}>
         <input dir="ltr" value={user.email} readOnly />
       </Field>
+      <fieldset className="field">
+        <legend className="field-label">{t('picture.label')}</legend>
+        <p className="field-hint">{t('picture.hint')}</p>
+        <PicturePicker name={name} value={portrait} onChange={setPortrait} disabled={busy} />
+      </fieldset>
       <fieldset className="field">
         <legend className="field-label">{t('user.language')}</legend>
         <div className="toggles" role="group" aria-label={t('user.language')}>

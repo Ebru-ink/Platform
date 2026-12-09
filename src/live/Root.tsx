@@ -10,6 +10,7 @@ import { identify, inProject } from './monitor.ts';
 import { AdminPage } from './screens/AdminPage.tsx';
 import { Feedback } from './screens/Feedback.tsx';
 import { NewProject } from './screens/NewProject.tsx';
+import { Introduce } from './screens/People.tsx';
 import { ProjectScreen } from './screens/ProjectScreen.tsx';
 import { Projects } from './screens/Projects.tsx';
 import { Shell } from './screens/Shell.tsx';
@@ -116,6 +117,14 @@ export function Root() {
 
   const user = session.user;
   const out = () => void signOut();
+  // a first sign-in asks what the team should call them and which picture is theirs: ebru never picks one for them
+  if (user.prefs.portrait === undefined && route.name !== 'settings') {
+    return (
+      <Shell user={user} place="projects" onSignOut={out}>
+        <Introduce user={user} onDone={refresh} />
+      </Shell>
+    );
+  }
   switch (route.name) {
     case 'project':
       return <ProjectScreen key={route.id} project={route.id} page={route.page} user={user} onSignOut={out} />;

@@ -3,12 +3,12 @@ import { HEX, type InkName } from '../../brand/palette.ts';
 import { useChrome } from '../../app/chrome.ts';
 import { useApp, usePeople, useT, useTeam } from '../../app/store.ts';
 import { Button, Confirm, Field } from '../../app/ui.tsx';
-import { formatDay, formatList, type Key } from '../../i18n/index.ts';
+import { formatList, type Key } from '../../i18n/index.ts';
 import { ApiError } from '../errors.ts';
 import { goTo } from '../routes.ts';
 import { projects } from '../services.ts';
 import { KalemField, type FieldChange } from '../../app/kalem/KalemField.tsx';
-import { LanguagePick, type ProjectDraft } from './NewProject.tsx';
+import { LanguagePick, projectChanges, withDraft, type ProjectDraft } from './NewProject.tsx';
 
 const INKS: InkName[] = ['blue', 'verm', 'saff', 'pink', 'teal', 'bone'];
 
@@ -68,27 +68,9 @@ function ProjectForm({ project }: { project: string }) {
   const archive = useSaver();
   const owner = live!.owner;
   const locked = !owner || live!.archived;
-  const isDay = (s: string | null): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
   //kalem fills the project's own fields here; tasks and rubric live on their own pages
-  const changes = (d: ProjectDraft): FieldChange[] => {
-    const out: FieldChange[] = [];
-    const text = (label: string, was: string, now: string | null) => now && now !== was && out.push({ label, was: was || undefined, now });
-    text(t('new.name'), form.name, d.name);
-    text(t('new.course'), form.course, d.course);
-    text(t('new.description'), form.description, d.description);
-    if (isDay(d.starts) && d.starts !== form.starts) out.push({ label: t('new.starts'), was: form.starts ? formatDay(lang, form.starts) : undefined, now: formatDay(lang, d.starts) });
-    if (isDay(d.deadline) && d.deadline !== form.deadline) out.push({ label: t('new.deadline'), was: form.deadline ? formatDay(lang, form.deadline) : undefined, now: formatDay(lang, d.deadline) });
-    return out;
-  };
-  const use = (d: ProjectDraft) =>
-    setForm((f) => ({
-      ...f,
-      name: d.name ?? f.name,
-      course: d.course ?? f.course,
-      description: d.description ?? f.description,
-      starts: isDay(d.starts) ? d.starts : f.starts,
-      deadline: isDay(d.deadline) ? d.deadline : f.deadline,
-    }));
+  const changes = (d: ProjectDraft): FieldChange[] => projectChanges(d, form, t, lang);
+  const use = (d: ProjectDraft) => setForm((f) => withDraft(f, d));
   return (
     <>
       <form

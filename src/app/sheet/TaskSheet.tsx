@@ -5,8 +5,8 @@ import { cleanSkill, fitFor, MAX_SKILL, MAX_SKILLS, teamSkills } from '../../eng
 import type { Task } from '../../engine/types.ts';
 import { formatDay, formatList, plain, type Key } from '../../i18n/index.ts';
 import { rightsOf, stageOf } from '../rights.ts';
-import { KalemField, type FieldChange } from '../kalem/KalemField.tsx';
-import type { TaskDraft } from '../board/Board.tsx';
+import { KalemField } from '../kalem/KalemField.tsx';
+import { isDay, taskChanges, type TaskDraft } from '../kalem/drafts.ts';
 import { explain, nextPoints, useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
 import { Avatar, Badge, Button, Confirm } from '../ui.tsx';
 import { Work } from './Work.tsx';
@@ -491,7 +491,6 @@ function Notes({ task, steers }: { task: Task; steers: boolean }) {
   const [pendingPoints, setPendingPoints] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const isDay = (s: string | null): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
 
   if (!editing) {
     if (!task.description && !steers) return null;
@@ -517,14 +516,8 @@ function Notes({ task, steers }: { task: Task; steers: boolean }) {
       </section>
     );
   }
-  const draftChanges = (d: TaskDraft): FieldChange[] => {
-    const out: FieldChange[] = [];
-    if (d.title && d.title !== (pendingTitle ?? task.title)) out.push({ label: t('board.taskTitle'), was: task.title, now: d.title });
-    if (d.notes && d.notes !== value) out.push({ label: t('task.notes'), was: value || undefined, now: d.notes });
-    if (d.points && d.points !== (pendingPoints ?? task.points)) out.push({ label: t('task.size'), was: t('task.points', { n: task.points }), now: t('task.points', { n: d.points }) });
-    if (isDay(d.due) && d.due !== (pendingDue ?? task.due)) out.push({ label: t('task.due'), was: formatDay(lang, task.due), now: formatDay(lang, d.due) });
-    return out;
-  };
+  //before is what the sheet holds now, a change already taken from Kalem included
+  const draftChanges = (d: TaskDraft) => taskChanges(d, { title: pendingTitle ?? task.title, notes: value, points: pendingPoints ?? task.points, due: pendingDue ?? task.due }, t, lang);
   const useDraft = (d: TaskDraft) => {
     if (d.notes) setValue(d.notes);
     if (d.title) setPendingTitle(d.title);

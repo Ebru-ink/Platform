@@ -7,19 +7,11 @@ import type { Task } from '../../engine/types.ts';
 import { formatDay, type Key } from '../../i18n/index.ts';
 import { useApp, usePeople, usePerson, useT, useTeam } from '../store.ts';
 import { rightsOf, stageOf, type Stage } from '../rights.ts';
-import { KalemField, type FieldChange } from '../kalem/KalemField.tsx';
+import { KalemField } from '../kalem/KalemField.tsx';
+import { isDay, taskChanges, type TaskDraft } from '../kalem/drafts.ts';
 import { Avatar, Badge, Button, EmptyState } from '../ui.tsx';
 import './board.css';
 
-export interface TaskDraft {
-  title: string | null;
-  notes: string | null;
-  points: number | null;
-  due: string | null;
-  note?: string;
-}
-
-const isDay = (s: string | null): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
 const isTouch = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
 type Column = 'todo' | 'doing' | 'done';
@@ -353,14 +345,7 @@ function Composer({ onClose }: { onClose: () => void }) {
     setBusy(false);
   };
 
-  const taskChanges = (d: TaskDraft): FieldChange[] => {
-    const out: FieldChange[] = [];
-    if (d.title && d.title !== title) out.push({ label: t('board.taskTitle'), was: title || undefined, now: d.title });
-    if (d.notes && d.notes !== notes) out.push({ label: t('task.notes'), was: notes || undefined, now: d.notes });
-    if (d.points && d.points !== points) out.push({ label: t('task.size'), was: points ? t('task.points', { n: points }) : undefined, now: t('task.points', { n: d.points }) });
-    if (isDay(d.due) && d.due !== due) out.push({ label: t('board.due'), was: formatDay(lang, due), now: formatDay(lang, d.due) });
-    return out;
-  };
+  const draftChanges = (d: TaskDraft) => taskChanges(d, { title, notes, points, due }, t, lang);
   const useTaskDraft = (d: TaskDraft) => {
     if (d.title) setTitle(d.title);
     if (d.notes) setNotes(d.notes);
@@ -412,7 +397,7 @@ function Composer({ onClose }: { onClose: () => void }) {
           project={live.project}
           field="title"
           values={{ title, notes, due, points }}
-          changes={taskChanges}
+          changes={draftChanges}
           onUse={useTaskDraft}
           placeholder={t('kf.taskPlaceholder')}
         />

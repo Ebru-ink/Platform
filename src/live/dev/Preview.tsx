@@ -12,6 +12,7 @@ import type { ProjectRow } from '../model.ts';
 import { KalemLive } from '../screens/KalemLive.tsx';
 import { Me, MeEntries } from '../screens/Me.tsx';
 import { Feedback } from '../screens/Feedback.tsx';
+import { Introduce } from '../screens/People.tsx';
 import { NewProject } from '../screens/NewProject.tsx';
 import { ProjectsView } from '../screens/Projects.tsx';
 import { Shell } from '../screens/Shell.tsx';
@@ -127,6 +128,12 @@ export default function Preview({ which }: { which: string }) {
       return (
         <Shell user={user} place="projects" onSignOut={nothing}>
           <NewProject />
+        </Shell>
+      );
+    case 'intro':
+      return (
+        <Shell user={user} place="projects" onSignOut={nothing}>
+          <Introduce user={user} onDone={later} />
         </Shell>
       );
     case 'feedback':

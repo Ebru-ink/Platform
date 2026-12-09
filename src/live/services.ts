@@ -41,6 +41,15 @@ export class ProjectService {
     return gateway.call<{ left: boolean }>(FUNCTIONS.projects, 'POST', `/projects/${project}/leave`);
   }
 
+  /**
+   * How the person shows up: their name and the picture they chose (0 for their initials), on their account (for the
+   * projects they join later) and on every project of theirs now. The account keeps its other preferences.
+   */
+  async savePerson(input: { name: string; portrait: number }) {
+    await api('/auth/account', 'PATCH', { name: input.name, prefs: { portrait: input.portrait } });
+    await gateway.call<{ updated: number }>(FUNCTIONS.projects, 'PATCH', '/people/me', input);
+  }
+
   /** Deletes the caller's account for good; `confirm` is their email, typed again. */
   deleteAccount(confirm: string) {
     return gateway.call<{ deleted: boolean }>(FUNCTIONS.projects, 'POST', '/me/delete', { confirm });
@@ -308,6 +317,15 @@ export interface MyAI {
   own: OwnAI | null;
 }
 
+/**
+ * One step of Kalem filling a form, as the kalem service reports it: what it read (the board's counts, the files), the
+ * field it is writing (and which item of a list), and its check of the draft before it shows it.
+ */
+export type FillStep =
+  | { step: 'read'; files: number; tasks?: number; people?: number; criteria?: number }
+  | { step: 'write'; field: string; item?: number }
+  | { step: 'check' };
+
 /** Kalem: the kalem and brief services. */
 export class KalemService {
   status(project: string) {
@@ -365,9 +383,14 @@ export class KalemService {
     }>(FUNCTIONS.kalem, 'POST', '/estimate', { project, title, notes, lang });
   }
 
-  /** Kalem fills a form from a line or the words of files (read on the device); nothing is saved. */
-  fill<D>(input: { form: 'project' | 'task' | 'rubric'; project?: string; values: Record<string, unknown>; field: string; text: string; files: { name: string; text: string }[]; lang: string }) {
-    return gateway.call<{ draft: D }>(FUNCTIONS.kalem, 'POST', '/fill', input);
+  /**
+   * Kalem fills a form from a line or the words of files (read on the device); nothing is saved. onStep hears what
+   * Kalem is doing while it works: what it read, the field it is writing, and its last check.
+   */
+  fill<D>(input: { form: 'project' | 'task' | 'rubric'; project?: string; values: Record<string, unknown>; field: string; text: string; files: { name: string; text: string }[]; lang: string }, onStep?: (step: FillStep) => void) {
+    return onStep
+      ? gateway.follow<{ draft: D }>(FUNCTIONS.kalem, 'POST', '/fill', input, (step) => onStep(step as FillStep))
+      : gateway.call<{ draft: D }>(FUNCTIONS.kalem, 'POST', '/fill', input);
   }
 
   log(project: string, lang: string) {

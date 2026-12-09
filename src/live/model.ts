@@ -2,7 +2,7 @@ import type { Row } from './records.ts';
 import { HEX, onInk, type InkName } from '../brand/palette.ts';
 import type { Criterion } from '../engine/rubric.ts';
 import type { Evidence, EvidenceKind, EvidenceSeen, Member, ProofTogether, Task, TaskStatus, Team } from '../engine/types.ts';
-import type { Person } from '../app/people.ts';
+import { initialsPortrait, PORTRAITS, portraitUrl, type Person } from '../app/people.ts';
 
 /** Rows as the backend writes them (the same columns as Backend/schema/ebru.json). */
 export interface ProjectRow extends Row {
@@ -32,6 +32,8 @@ export interface MemberRow extends Row {
   /** What they want to learn; null on rows from before levels. */
   learning?: string[] | null;
   active: boolean;
+  /** The picture they chose (1–12); 0 or missing: their initials. */
+  portrait?: number;
 }
 
 export interface TaskRow extends Row {
@@ -271,20 +273,15 @@ function estimateOf(t: TaskRow): Pick<Task, 'estimate' | 'difficulty'> {
   }
 }
 
-const CAMEOS = 12;
-
-/** A paper collage of nobody in particular, the same one for a member every time. */
-function cameo(id: string): string {
-  let h = 0;
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return `./ebru/show/cameo-${(h % CAMEOS) + 1}.webp`;
-}
-
-/** The people of the project as the interface draws them. */
+/** The people of the project as the interface draws them: the picture each chose, or their initials until they do. */
 export function toPeople(members: MemberRow[]): Person[] {
   return members
     .filter((m) => m.active)
-    .map((m) => ({ id: m.$id, name: m.name, first: m.first, role: '', ink: m.ink, hex: HEX[m.ink], text: onInk(m.ink), portrait: cameo(m.$id) }));
+    .map((m) => {
+      const chosen = typeof m.portrait === 'number' && m.portrait >= 1 && m.portrait <= PORTRAITS;
+      const portrait = chosen ? portraitUrl(m.portrait!) : initialsPortrait(m.name || m.first, HEX[m.ink], onInk(m.ink));
+      return { id: m.$id, name: m.name, first: m.first, role: '', ink: m.ink, hex: HEX[m.ink], text: onInk(m.ink), portrait };
+    });
 }
 
 /** The rubric's criteria. */

@@ -42,6 +42,7 @@ const KEYS: Record<string, string> = {
   forbidden: 'error.forbidden',
   in_progress: 'error.inProgress',
   kalem_cut: 'kalem.fail.kalem_cut',
+  answer_cut: 'error.cut',
   team_invalid_secret: 'error.inviteUsed',
   team_invite_mismatch: 'error.inviteMismatch',
   membership_already_confirmed: 'error.inviteUsed',
