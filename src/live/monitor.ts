@@ -1,5 +1,9 @@
 import * as Sentry from '@sentry/react';
 import type { Lang } from '../i18n/index.ts';
+import { PLATFORM_API } from './config.ts';
+
+/** The build's stamp, set by vite.config.ts. */
+declare const __EBRU_BUILD__: string;
 
 /**
  * Sentry for the web app: errors with their path, traces of slow screens, replays of the moments around an error, and a
@@ -19,7 +23,9 @@ export function startMonitoring(): void {
   Sentry.init({
     dsn: DSN,
     environment: env.MODE === 'staging' ? 'staging' : 'production',
-    release: env.VITE_RELEASE || undefined,
+    release: env.VITE_RELEASE || `ebru-web@${__EBRU_BUILD__}`,
+    //through ebru's own API: browsers and ad blockers that refuse sentry.io (Brave does) still let feedback and errors in
+    tunnel: `${PLATFORM_API}/v1/platform/monitor`,
     //no cookies, headers, bodies or query strings: a sign-in secret can never ride along
     dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
     integrations: [
@@ -28,8 +34,8 @@ export function startMonitoring(): void {
       Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] }),
     ],
     tracesSampleRate: 0.2,
-    //Appwrite's CORS rules decide which headers it takes, so traces stay in the browser
-    tracePropagationTargets: [],
+    //a screen's trace continues into ebru's API (it accepts sentry-trace and baggage), so a slow screen shows its slow call
+    tracePropagationTargets: [PLATFORM_API],
     replaysSessionSampleRate: 0.02,
     replaysOnErrorSampleRate: 1,
     ignoreErrors: ['ResizeObserver loop', 'Failed to fetch dynamically imported module'],
