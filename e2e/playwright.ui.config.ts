@@ -1,14 +1,12 @@
 import { defineConfig } from '@playwright/test';
-import { deviceByKey } from './lib/devices.ts';
 import { shared } from './lib/settings.ts';
 
-//the real app in a browserstack browser; lib/browsers.ts runs this once per device with EBRU_DEVICE set
-const device = process.env.EBRU_DEVICE ? deviceByKey(process.env.EBRU_DEVICE) : null;
-const base = shared(device ? `ui-${device.key}` : 'ui');
+//the real app in a browserstack browser; lib/browsers.ts runs this once per device with EBRU_DEVICE set, and the page
+//fixture in tests/ui/ui.ts connects to that device
+const name = process.env.EBRU_DEVICE ? `ui-${process.env.EBRU_DEVICE}` : 'ui';
 
 export default defineConfig({
-  ...base,
+  ...shared(name),
   testDir: './tests/ui',
   workers: 1,
-  use: { ...base.use, viewport: device ? device.viewport : { width: 1440, height: 900 } },
 });

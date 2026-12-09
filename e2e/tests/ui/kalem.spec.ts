@@ -1,6 +1,6 @@
 import { Session } from '../../lib/api.ts';
-import { day, expect, newProject, test } from '../fixtures.ts';
-import { ME, fitsTheScreen, loaded, myFirstName, openRoom, statePath, watchErrors } from './ui.ts';
+import { day, newProject } from '../fixtures.ts';
+import { ME, expect, fitsTheScreen, loaded, myFirstName, openRoom, statePath, test, watchErrors } from './ui.ts';
 
 test.use({ storageState: statePath(ME) });
 
@@ -35,5 +35,28 @@ test.describe('Kalem', () => {
       expect(onTop).toBe(true);
     }
     expect(errors).toEqual([]);
+  });
+
+  test('prepares the tasks a person lists, and adds them to the board only when they say so', async ({ page }) => {
+    const me = await Session.saved(ME);
+    const { project } = await newProject(me);
+    await me.dispose();
+    await openRoom(page, project.$id, 'board');
+    await loaded(page);
+    await page.locator('button.rail-eye').click();
+    const panel = page.getByRole('complementary', { name: 'Kalem' });
+    await panel.getByRole('textbox', { name: 'Ask Kalem' }).fill('Add these tasks:\n- Book the room\n- Write the final report');
+    await panel.getByRole('button', { name: 'Send', exact: true }).click();
+
+    const ready = panel.getByRole('region', { name: 'Ready to do, when you say so' });
+    await expect(ready).toBeVisible({ timeout: 90_000 });
+    await expect(ready.getByText('Nothing changes until you confirm.')).toBeVisible();
+    //nothing is on the board before the person confirms
+    await expect(page.locator('.kb-col').getByText('Book the room')).toHaveCount(0);
+    await ready.getByRole('button', { name: 'Do all 2' }).click();
+    await expect(ready.locator('.kl-action[data-state="done"]')).toHaveCount(2, { timeout: 30_000 });
+    for (const title of ['Book the room', 'Write the final report']) {
+      await expect(page.locator('.kb-col').getByText(title)).toBeVisible({ timeout: 20_000 });
+    }
   });
 });

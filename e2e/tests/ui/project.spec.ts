@@ -1,7 +1,7 @@
 import { Session } from '../../lib/api.ts';
 import { tag } from '../../lib/env.ts';
-import { day, expect, newProject, test } from '../fixtures.ts';
-import { APP_URL, ME, fitsTheScreen, isPhone, loaded, openRoom, statePath, watchErrors } from './ui.ts';
+import { day, newProject } from '../fixtures.ts';
+import { APP_URL, ME, expect, fitsTheScreen, isPhone, loaded, openRoom, statePath, test, watchErrors } from './ui.ts';
 
 test.use({ storageState: statePath(ME) });
 

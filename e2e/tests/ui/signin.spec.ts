@@ -1,6 +1,5 @@
 import { freshEmail } from '../../lib/env.ts';
-import { expect, test } from '../fixtures.ts';
-import { APP_URL, fitsTheScreen, watchErrors } from './ui.ts';
+import { APP_URL, expect, fitsTheScreen, test, watchErrors } from './ui.ts';
 
 test.describe('signing in', () => {
   test('a new teammate signs in with the emailed code, says who they are and picks their own picture', async ({ page, kit }) => {

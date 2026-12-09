@@ -1,6 +1,5 @@
 import { Session } from '../../lib/api.ts';
-import { expect, test } from '../fixtures.ts';
-import { APP_URL, ME, fitsTheScreen, statePath, watchErrors } from './ui.ts';
+import { APP_URL, ME, expect, fitsTheScreen, statePath, test, watchErrors } from './ui.ts';
 
 test.describe('a person’s own pages', () => {
   test.use({ storageState: statePath(ME) });

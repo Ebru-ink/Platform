@@ -1,28 +1,31 @@
 import { TEST_DOMAIN } from './env.ts';
 
-//the computers and phones the app is checked on; each one runs the ui tests as its own student
+//the computers and phones the app is checked on; each one runs the ui tests as its own student. caps are browserstack's
+//own capability names; a phone draws at its real size, a computer gets a common laptop window
 export interface Device {
   key: string;
   label: string;
   person: string;
-  //real phones and tablets draw at their own size; desktop browsers get a common laptop window
-  viewport: { width: number; height: number } | null;
-  platform: Record<string, string>;
+  kind: 'desktop' | 'android';
+  caps: Record<string, string>;
+  viewport?: { width: number; height: number };
+  //a playwright device whose size, touch and user agent a desktop engine takes on
+  emulate?: string;
 }
 
 const laptop = { width: 1440, height: 900 };
 
 export const DEVICES: Device[] = [
-  { key: 'win-chrome', label: 'Windows 11, Chrome', person: 'Salma Fathy', viewport: laptop, platform: { os: 'Windows', osVersion: '11', browserName: 'chrome', browserVersion: 'latest' } },
-  { key: 'win-edge', label: 'Windows 11, Edge', person: 'Karim Adel', viewport: laptop, platform: { os: 'Windows', osVersion: '11', browserName: 'edge', browserVersion: 'latest' } },
-  { key: 'win-firefox', label: 'Windows 10, Firefox', person: 'Hoda Mansour', viewport: laptop, platform: { os: 'Windows', osVersion: '10', browserName: 'playwright-firefox', browserVersion: 'latest' } },
-  { key: 'mac-webkit', label: 'macOS Sequoia, Safari’s engine', person: 'Tarek Nabil', viewport: laptop, platform: { os: 'OS X', osVersion: 'Sequoia', browserName: 'playwright-webkit', browserVersion: 'latest' } },
-  { key: 'mac-chrome', label: 'macOS Sonoma, Chrome', person: 'Mariam Saad', viewport: { width: 1280, height: 800 }, platform: { os: 'OS X', osVersion: 'Sonoma', browserName: 'chrome', browserVersion: 'latest' } },
-  { key: 'galaxy-s24', label: 'Samsung Galaxy S24, Chrome', person: 'Ahmed Fouad', viewport: null, platform: { deviceName: 'Samsung Galaxy S24', osVersion: '14.0', browserName: 'chrome' } },
-  { key: 'pixel-8', label: 'Google Pixel 8, Chrome', person: 'Yara Hesham', viewport: null, platform: { deviceName: 'Google Pixel 8', osVersion: '14.0', browserName: 'chrome' } },
-  { key: 'galaxy-m32', label: 'Samsung Galaxy M32 (Android 11), Chrome', person: 'Mostafa Gamal', viewport: null, platform: { deviceName: 'Samsung Galaxy M32', osVersion: '11.0', browserName: 'chrome' } },
-  { key: 'galaxy-tab-s9', label: 'Samsung Galaxy Tab S9, Chrome', person: 'Dina Lotfy', viewport: null, platform: { deviceName: 'Samsung Galaxy Tab S9', osVersion: '13.0', browserName: 'chrome' } },
-  { key: 'iphone-16', label: 'iPhone 16 (iOS 18), Safari', person: 'Sherif Wael', viewport: null, platform: { deviceName: 'iPhone 16', osVersion: '18', browserName: 'safari' } },
+  { key: 'win-chrome', label: 'Windows 11, Chrome', person: 'Salma Fathy', kind: 'desktop', viewport: laptop, caps: { browser: 'chrome', browser_version: 'latest', os: 'Windows', os_version: '11' } },
+  { key: 'win-edge', label: 'Windows 11, Edge', person: 'Karim Adel', kind: 'desktop', viewport: laptop, caps: { browser: 'edge', browser_version: 'latest', os: 'Windows', os_version: '11' } },
+  { key: 'win-firefox', label: 'Windows 10, Firefox', person: 'Hoda Mansour', kind: 'desktop', viewport: laptop, caps: { browser: 'playwright-firefox', os: 'Windows', os_version: '10' } },
+  { key: 'mac-webkit', label: 'macOS Sequoia, Safari’s engine', person: 'Tarek Nabil', kind: 'desktop', viewport: laptop, caps: { browser: 'playwright-webkit', os: 'OS X', os_version: 'Sequoia' } },
+  { key: 'mac-chrome', label: 'macOS Sonoma, Chrome', person: 'Mariam Saad', kind: 'desktop', viewport: { width: 1280, height: 800 }, caps: { browser: 'chrome', browser_version: 'latest', os: 'OS X', os_version: 'Sonoma' } },
+  { key: 'iphone-webkit', label: 'iPhone 15 size, Safari’s engine', person: 'Sherif Wael', kind: 'desktop', emulate: 'iPhone 15', caps: { browser: 'playwright-webkit', os: 'OS X', os_version: 'Sequoia' } },
+  { key: 'galaxy-s24', label: 'Samsung Galaxy S24, Chrome', person: 'Ahmed Fouad', kind: 'android', caps: { browser: 'chrome', deviceName: 'Samsung Galaxy S24', osVersion: '14.0', realMobile: 'true' } },
+  { key: 'pixel-8', label: 'Google Pixel 8, Chrome', person: 'Yara Hesham', kind: 'android', caps: { browser: 'chrome', deviceName: 'Google Pixel 8', osVersion: '14.0', realMobile: 'true' } },
+  { key: 'galaxy-m32', label: 'Samsung Galaxy M32 (Android 11), Chrome', person: 'Mostafa Gamal', kind: 'android', caps: { browser: 'chrome', deviceName: 'Samsung Galaxy M32', osVersion: '11.0', realMobile: 'true' } },
+  { key: 'galaxy-tab-s9', label: 'Samsung Galaxy Tab S9, Chrome', person: 'Dina Lotfy', kind: 'android', caps: { browser: 'chrome', deviceName: 'Samsung Galaxy Tab S9', osVersion: '13.0', realMobile: 'true' } },
 ];
 
 //the pilot checks the tests themselves on one computer and one phone

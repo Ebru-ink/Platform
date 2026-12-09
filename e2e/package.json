@@ -12,7 +12,6 @@
     "cleanup": "node lib/cleanup.ts"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
-    "browserstack-node-sdk": "1.81.3"
+    "@playwright/test": "1.65.2"
   }
 }

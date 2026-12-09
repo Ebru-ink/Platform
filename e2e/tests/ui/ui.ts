@@ -1,14 +1,114 @@
-import type { Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { devices, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import { account, statePath } from '../../lib/api.ts';
-import { deviceAccount, deviceByKey } from '../../lib/devices.ts';
-import { APP_URL } from '../../lib/env.ts';
-import { expect } from '../fixtures.ts';
+import { deviceAccount, deviceByKey, type Device } from '../../lib/devices.ts';
+import { APP_URL, RUN, secret } from '../../lib/env.ts';
+import { test as base, expect } from '../fixtures.ts';
 
-export { APP_URL, statePath };
+export { APP_URL, expect, statePath };
+
+const device = process.env.EBRU_DEVICE ? deviceByKey(process.env.EBRU_DEVICE) : null;
+const playwrightVersion = (createRequire(import.meta.url)('@playwright/test/package.json') as { version: string }).version;
 
 //the student this device signs in as (prepare made one per device); nour when the ui tests run on their own
-export const ME = process.env.EBRU_DEVICE ? deviceAccount(deviceByKey(process.env.EBRU_DEVICE)).key : 'nour';
+export const ME = device ? deviceAccount(device).key : 'nour';
 export const myFirstName = () => account(ME).name.split(' ')[0];
+
+//playwright connects straight to browserstack: no sdk, nothing downloaded or run on the ci machine
+function endpoint(d: Device, name: string): string {
+  const caps = {
+    ...d.caps,
+    project: 'ebru',
+    build: `ebru-e2e ${process.env.EBRU_SUITE ?? 'local'} ${RUN}`,
+    name,
+    'browserstack.username': secret('BROWSERSTACK_USERNAME'),
+    'browserstack.accessKey': secret('BROWSERSTACK_ACCESS_KEY'),
+    'client.playwrightVersion': playwrightVersion,
+    'browserstack.networkLogs': 'true',
+    'browserstack.console': 'errors',
+  };
+  return `wss://cdp.browserstack.com/playwright?caps=${encodeURIComponent(JSON.stringify(caps))}`;
+}
+
+//a failed connection names its address, which carries the access key; the error keeps only what went wrong
+async function quietly<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (e) {
+    const key = process.env.BROWSERSTACK_ACCESS_KEY ?? '';
+    const said = String((e as Error).message ?? e).split('\n')[0].replace(/wss:\/\/\S+/g, 'wss://cdp.browserstack.com/playwright');
+    throw new Error(`browserstack: ${key ? said.replaceAll(key, '…') : said}`);
+  }
+}
+
+async function markSession(page: Page, failed: string[]) {
+  const status = failed.length ? 'failed' : 'passed';
+  const reason = failed.length ? `failed: ${failed.join('; ')}`.slice(0, 250) : 'all passed';
+  await page.evaluate(() => {}, `browserstack_executor: ${JSON.stringify({ action: 'setSessionStatus', arguments: { status, reason } })}`).catch(() => {});
+}
+
+function contextFor(d: Device, storageState: BrowserContextOptions['storageState']): BrowserContextOptions {
+  if (d.emulate) {
+    const { defaultBrowserType: _engine, ...phone } = devices[d.emulate];
+    return { ...phone, locale: 'en-GB', storageState };
+  }
+  return { viewport: d.viewport, locale: 'en-GB', storageState };
+}
+
+const failedHere: string[] = [];
+
+export const test = base.extend<object, { remoteBrowser: Browser | null }>({
+  //a computer's browser is one browserstack session for the device's run; each test gets a fresh context in it
+  remoteBrowser: [
+    async ({ playwright }, use) => {
+      if (!device || device.kind !== 'desktop') {
+        await use(null);
+        return;
+      }
+      const browser = await quietly(playwright.chromium.connect(endpoint(device, `${device.label} · ${RUN}`), { timeout: 180_000 }));
+      await use(browser);
+      const last = await browser.newContext().then((c) => c.newPage()).catch(() => null);
+      if (last) await markSession(last, failedHere);
+      await browser.close().catch(() => {});
+    },
+    { scope: 'worker' },
+  ],
+
+  page: async ({ remoteBrowser, playwright, storageState }, use, testInfo) => {
+    const done = () => {
+      if (testInfo.status !== testInfo.expectedStatus) failedHere.push(testInfo.title);
+    };
+    if (!device) {
+      //on its own, the suite drives a local chromium
+      const browser = await playwright.chromium.launch();
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB', storageState });
+      await use(await context.newPage());
+      await browser.close();
+      return;
+    }
+    if (device.kind === 'desktop') {
+      const context = await remoteBrowser!.newContext(contextFor(device, storageState));
+      await use(await context.newPage());
+      done();
+      await context.close().catch(() => {});
+      return;
+    }
+    //a real phone is its own session per test, its chrome started clean and given the student's sign-in
+    const phone = await quietly(playwright._android.connect(endpoint(device, `${testInfo.title} · ${device.label}`), { timeout: 300_000 }));
+    await phone.shell('am force-stop com.android.chrome');
+    const context = await phone.launchBrowser({ locale: 'en-GB' });
+    if (typeof storageState === 'string') {
+      const saved = JSON.parse(readFileSync(storageState, 'utf8')) as { cookies: Parameters<typeof context.addCookies>[0] };
+      await context.addCookies(saved.cookies);
+    }
+    const page = context.pages()[0] ?? (await context.newPage());
+    await use(page);
+    await markSession(page, testInfo.status !== testInfo.expectedStatus ? [testInfo.title] : []);
+    await context.close().catch(() => {});
+    await phone.close().catch(() => {});
+  },
+});
 
 /** Errors the page throws while a test runs; a test ends by checking there were none. */
 export function watchErrors(page: Page): string[] {

@@ -1,7 +1,7 @@
 import { Session } from '../../lib/api.ts';
 import { tag } from '../../lib/env.ts';
-import { day, expect, newProject, test } from '../fixtures.ts';
-import { ME, fitsTheScreen, isPhone, loaded, openRoom, statePath, watchErrors } from './ui.ts';
+import { day, newProject } from '../fixtures.ts';
+import { ME, expect, fitsTheScreen, isPhone, loaded, openRoom, statePath, test, watchErrors } from './ui.ts';
 
 test.use({ storageState: statePath(ME) });
 
@@ -34,5 +34,21 @@ test.describe('the board', () => {
     await expect(sheet).toHaveAttribute('data-on', 'true');
     await fitsTheScreen(page, 'the board with a task open');
     expect(errors).toEqual([]);
+  });
+
+  test('the search box (Ctrl K) finds a room and jumps to it', async ({ page }) => {
+    const me = await Session.saved(ME);
+    const { project } = await newProject(me);
+    await me.dispose();
+    await openRoom(page, project.$id, 'board');
+    await loaded(page);
+    test.skip(await isPhone(page), 'a phone has no keyboard shortcut');
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.locator('.palette-box');
+    await expect(palette).toBeVisible();
+    await palette.getByPlaceholder('Search tasks, people and rooms, or what to do…').fill('team');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`#/p/${project.$id}/team$`));
+    await expect(palette).toHaveCount(0);
   });
 });

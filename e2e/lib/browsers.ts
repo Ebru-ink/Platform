@@ -1,17 +1,16 @@
 //runs the ui tests on browserstack: one device per free session (the plan's limit counts every run together), each
 //device as its own student with a fresh sign-in, then one line per device. EBRU_DEVICES and EBRU_UI_SPECS narrow a
-//rerun to the devices and files that did not pass.
+//rerun to the devices and files that did not pass. playwright connects to browserstack itself (tests/ui/ui.ts).
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Session } from './api.ts';
 import { deviceAccount, pickDevices, type Device } from './devices.ts';
-import { RESULTS_DIR, RUN, secret } from './env.ts';
+import { RESULTS_DIR, secret } from './env.ts';
 
 const suite = process.env.EBRU_SUITE ?? 'pilot';
 const devices = pickDevices(process.env.EBRU_DEVICES, suite);
-const specs = (process.env.EBRU_UI_SPECS ?? (suite === 'pilot' ? 'tests/ui/signin.spec.ts tests/ui/project.spec.ts' : '')).split(/[\s,]+/).filter(Boolean);
-const accessibility = suite === 'full' && process.env.EBRU_A11Y !== 'off';
+const specs = (process.env.EBRU_UI_SPECS || (suite === 'pilot' ? 'tests/ui/signin.spec.ts tests/ui/project.spec.ts' : '')).split(/[\s,]+/).filter(Boolean);
 //a device that has not finished in this time is stopped and reported, so one stuck phone cannot hold the run
 const DEVICE_MINUTES = 50;
 
@@ -46,33 +45,10 @@ function freshSignIns(keys: string[]) {
   return job;
 }
 
-function configFor(d: Device): string {
-  const dir = join(RESULTS_DIR, 'browserstack');
-  mkdirSync(dir, { recursive: true });
-  const platform = Object.entries(d.platform).map(([k, v], i) => `${i ? '    ' : '  - '}${k}: '${v}'`);
-  const lines = [
-    'projectName: ebru',
-    `buildName: ebru-e2e-${suite}`,
-    `buildIdentifier: '${RUN} ${d.key}'`,
-    'platforms:',
-    ...platform,
-    'parallelsPerPlatform: 1',
-    'browserstackLocal: false',
-    'debug: false',
-    'networkLogs: true',
-    'consoleLogs: errors',
-    'testReporting: true',
-    `accessibility: ${accessibility}`,
-  ];
-  const file = join(dir, `${d.key}.yml`);
-  writeFileSync(file, lines.join('\n') + '\n');
-  return file;
-}
-
 function runDevice(d: Device): Promise<number | 'stopped'> {
   return new Promise((resolve) => {
-    const env = { ...process.env, BROWSERSTACK_CONFIG_FILE: configFor(d), EBRU_DEVICE: d.key, BROWSERSTACK_BUILD_NAME: `ebru-e2e-${suite}` };
-    const child = spawn(join('node_modules', '.bin', 'browserstack-node-sdk'), ['playwright', 'test', '--config=playwright.ui.config.ts', ...specs], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const env = { ...process.env, EBRU_DEVICE: d.key };
+    const child = spawn(join('node_modules', '.bin', 'playwright'), ['test', '--config=playwright.ui.config.ts', ...specs], { env, stdio: ['ignore', 'pipe', 'pipe'] });
     const prefix = (chunk: Buffer) => chunk.toString().split('\n').filter((l) => l.trim()).map((l) => `[${d.key}] ${l}`).join('\n') + '\n';
     child.stdout.on('data', (c: Buffer) => process.stdout.write(prefix(c)));
     child.stderr.on('data', (c: Buffer) => process.stderr.write(prefix(c)));
@@ -138,6 +114,16 @@ outcomes.sort((a, b) => devices.findIndex((d) => d.key === a.device) - devices.f
 writeFileSync(join(RESULTS_DIR, 'devices.json'), JSON.stringify(outcomes, null, 2));
 console.log('\ndevice results');
 for (const o of outcomes) console.log(`${o.result.padEnd(11)} ${o.label.padEnd(42)} passed ${o.passed}, failed ${o.failed}, flaky ${o.flaky}, ${o.minutes} min`);
+
+//what each device waited for, from tests/ui/speed.spec.ts
+const timingsFile = join(RESULTS_DIR, 'timings.jsonl');
+if (existsSync(timingsFile)) {
+  console.log('\nopening times (ms): first byte / page loaded / content shown');
+  for (const line of readFileSync(timingsFile, 'utf8').split('\n').filter(Boolean)) {
+    const t = JSON.parse(line) as { device: string; page: string; visit: string; firstByte: number; loaded: number; content: number; kilobytes: number };
+    console.log(`${t.device.padEnd(14)} ${t.page.padEnd(17)} ${t.visit.padEnd(12)} ${String(t.firstByte).padStart(5)} / ${String(t.loaded).padStart(5)} / ${String(t.content).padStart(5)}   ${t.kilobytes} KB`);
+  }
+}
 const again = outcomes.filter((o) => o.result !== 'passed').map((o) => o.device);
 if (again.length) {
   console.log(`\nto run again only these: devices=${again.join(',')}`);

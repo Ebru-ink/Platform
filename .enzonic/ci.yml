@@ -44,4 +44,4 @@ jobs:
         run: bash e2e/run.sh
     artifacts:
       - name: ebru-e2e-results
-        paths: [e2e/results/, e2e/log/]
+        paths: [e2e/results/]

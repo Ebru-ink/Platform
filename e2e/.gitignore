@@ -1,6 +1,3 @@
 node_modules/
 .auth/
 results/
-log/
-local.log
-browserstack.err
