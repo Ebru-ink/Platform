@@ -2,9 +2,14 @@
   "name": "ebru-platform-e2e",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "test": "playwright test",
-    "test:browserstack": "npx browserstack-node-sdk playwright test"
+    "accounts": "node lib/prepare.ts",
+    "api": "playwright test",
+    "ui": "node lib/browsers.ts",
+    "cleanup": "node lib/cleanup.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
