@@ -1,6 +1,6 @@
 import { Session } from '../../lib/api.ts';
 import { day, newProject } from '../fixtures.ts';
-import { ME, expect, fitsTheScreen, loaded, myFirstName, openRoom, statePath, test, watchErrors } from './ui.ts';
+import { expect, fitsTheScreen, loaded, ME, myFirstName, openRoom, press, statePath, test, watchErrors } from './ui.ts';
 
 test.use({ storageState: statePath(ME) });
 
@@ -13,19 +13,19 @@ test.describe('Kalem', () => {
     const errors = watchErrors(page);
     await openRoom(page, project.$id, 'board');
     await loaded(page);
-    await page.locator('button.rail-eye').click();
+    await press(page.locator('button.rail-eye'));
     const panel = page.getByRole('complementary', { name: 'Kalem' });
     await expect(panel).toBeVisible();
     await panel.getByRole('textbox', { name: 'Ask Kalem' }).fill('Who has the most work right now?');
     //on a phone Enter adds a line, so the test presses Send like a person would
-    await panel.getByRole('button', { name: 'Send', exact: true }).click();
+    await press(panel.getByRole('button', { name: 'Send', exact: true }));
     await expect(panel.getByText(new RegExp(`Write the survey|${myFirstName()}`)).first()).toBeVisible({ timeout: 90_000 });
     await fitsTheScreen(page, 'the board with Kalem open');
 
     //the person's menu opens above Kalem, never behind it (on a phone the menu lives in More)
     const menu = page.getByRole('button', { name: /^Your menu/ });
     if (await menu.isVisible()) {
-      await menu.click();
+      await press(menu);
       const onTop = await page.evaluate(() => {
         const open = document.querySelector('.menu[role="menu"]');
         if (!open) return false;
@@ -43,17 +43,17 @@ test.describe('Kalem', () => {
     await me.dispose();
     await openRoom(page, project.$id, 'board');
     await loaded(page);
-    await page.locator('button.rail-eye').click();
+    await press(page.locator('button.rail-eye'));
     const panel = page.getByRole('complementary', { name: 'Kalem' });
     await panel.getByRole('textbox', { name: 'Ask Kalem' }).fill('Add these tasks:\n- Book the room\n- Write the final report');
-    await panel.getByRole('button', { name: 'Send', exact: true }).click();
+    await press(panel.getByRole('button', { name: 'Send', exact: true }));
 
     const ready = panel.getByRole('region', { name: 'Ready to do, when you say so' });
     await expect(ready).toBeVisible({ timeout: 90_000 });
     await expect(ready.getByText('Nothing changes until you confirm.')).toBeVisible();
     //nothing is on the board before the person confirms
     await expect(page.locator('.kb-col').getByText('Book the room')).toHaveCount(0);
-    await ready.getByRole('button', { name: 'Do all 2' }).click();
+    await press(ready.getByRole('button', { name: 'Do all 2' }));
     await expect(ready.locator('.kl-action[data-state="done"]')).toHaveCount(2, { timeout: 30_000 });
     for (const title of ['Book the room', 'Write the final report']) {
       await expect(page.locator('.kb-col').getByText(title)).toBeVisible({ timeout: 20_000 });

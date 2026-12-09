@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { devices, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { devices, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { account, statePath } from '../../lib/api.ts';
 import { deviceAccount, deviceByKey, type Device } from '../../lib/devices.ts';
 import { APP_URL, RUN, secret } from '../../lib/env.ts';
@@ -75,7 +75,8 @@ export const test = base.extend<object, { remoteBrowser: Browser | null }>({
     { scope: 'worker' },
   ],
 
-  page: async ({ remoteBrowser, playwright, storageState }, use, testInfo) => {
+  //starting a real phone's session can take minutes; that wait has its own clock, not the test's
+  page: [async ({ remoteBrowser, playwright, storageState }, use, testInfo) => {
     const done = () => {
       if (testInfo.status !== testInfo.expectedStatus) failedHere.push(testInfo.title);
     };
@@ -107,8 +108,24 @@ export const test = base.extend<object, { remoteBrowser: Browser | null }>({
     await markSession(page, testInfo.status !== testInfo.expectedStatus ? [testInfo.title] : []);
     await context.close().catch(() => {});
     await phone.close().catch(() => {});
-  },
+  }, { timeout: 360_000 }],
 });
+
+/**
+ * Presses a control. On a real phone chrome's address bar slides away while the page scrolls, which moves the page
+ * under a pointer aimed a moment earlier, so there the control is brought into view, checked visible and enabled, and
+ * given its own click.
+ */
+export async function press(target: Locator) {
+  if (device?.kind !== 'android') {
+    await target.click();
+    return;
+  }
+  await target.scrollIntoViewIfNeeded();
+  await expect(target).toBeVisible();
+  await expect(target).toBeEnabled();
+  await target.dispatchEvent('click');
+}
 
 /** Errors the page throws while a test runs; a test ends by checking there were none. */
 export function watchErrors(page: Page): string[] {

@@ -1,5 +1,5 @@
 import { Session } from '../../lib/api.ts';
-import { APP_URL, ME, expect, fitsTheScreen, statePath, test, watchErrors } from './ui.ts';
+import { APP_URL, expect, fitsTheScreen, ME, press, statePath, test, watchErrors } from './ui.ts';
 
 test.describe('a person’s own pages', () => {
   test.use({ storageState: statePath(ME) });
@@ -16,16 +16,16 @@ test.describe('a person’s own pages', () => {
     await page.goto(APP_URL + '/#/settings');
     await expect(page.getByRole('textbox', { name: 'Your name' })).toBeVisible({ timeout: 20_000 });
     await fitsTheScreen(page, 'the settings page');
-    await page.getByRole('radio', { name: 'Picture 8' }).click();
-    await page.getByRole('button', { name: 'Save' }).first().click();
+    await press(page.getByRole('radio', { name: 'Picture 8' }));
+    await press(page.getByRole('button', { name: 'Save' }).first());
     await expect(page.getByText('Saved.').first()).toBeVisible({ timeout: 20_000 });
 
-    await page.getByRole('button', { name: 'العربية' }).click();
-    await page.getByRole('button', { name: 'Save' }).first().click();
+    await press(page.getByRole('button', { name: 'العربية' }));
+    await press(page.getByRole('button', { name: 'Save' }).first());
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl', { timeout: 20_000 });
     await fitsTheScreen(page, 'the Arabic settings page');
-    await page.getByRole('button', { name: 'English' }).click();
-    await page.getByRole('button', { name: /^(Save|حفظ)$/ }).first().click();
+    await press(page.getByRole('button', { name: 'English' }));
+    await press(page.getByRole('button', { name: /^(Save|حفظ)$/ }).first());
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr', { timeout: 20_000 });
     expect(errors).toEqual([]);
   });
@@ -57,11 +57,11 @@ test.describe('a person’s own pages', () => {
     await expect(page.getByRole('heading', { name: 'Tell us what happened' })).toBeVisible({ timeout: 20_000 });
     await fitsTheScreen(page, 'the feedback page');
     await page.getByRole('textbox', { name: 'Your message' }).fill('End-to-end test: the board loads well on this device.');
-    await page.getByRole('button', { name: 'Send' }).click();
+    await press(page.getByRole('button', { name: 'Send' }));
     await expect(page.getByRole('alert').filter({ hasText: 'It did not send.' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('heading', { name: 'Thank you. It reached us.' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Send' }).click();
+    await press(page.getByRole('button', { name: 'Send' }));
     await expect(page.getByRole('heading', { name: 'Thank you. It reached us.' })).toBeVisible({ timeout: 30_000 });
     expect(delivered).toContain('End-to-end test: the board loads well on this device.');
   });

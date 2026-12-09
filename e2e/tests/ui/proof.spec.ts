@@ -1,6 +1,6 @@
 import { Session } from '../../lib/api.ts';
 import { body, day, newProject } from '../fixtures.ts';
-import { ME, expect, fitsTheScreen, loaded, openRoom, statePath, test, watchErrors } from './ui.ts';
+import { expect, fitsTheScreen, loaded, ME, openRoom, press, statePath, test, watchErrors } from './ui.ts';
 
 test.use({ storageState: statePath(ME) });
 
@@ -14,23 +14,23 @@ test.describe('proof', () => {
     await openRoom(page, project.$id, 'board');
     await loaded(page);
 
-    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await press(page.getByRole('button', { name: 'Start', exact: true }));
     await expect(page.locator('.kb-col[data-col="doing"]').getByText(title)).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('button', { name: 'Hand in', exact: true }).click();
+    await press(page.getByRole('button', { name: 'Hand in', exact: true }));
     const sheet = page.getByRole('complementary', { name: title });
     await expect(sheet).toHaveAttribute('data-on', 'true');
-    await sheet.getByRole('button', { name: 'Add a link' }).click();
+    await press(sheet.getByRole('button', { name: 'Add a link' }));
     await sheet.getByRole('textbox', { name: 'A link that shows the work' }).fill('https://ebru.ink/');
-    await sheet.getByRole('button', { name: 'Add the link' }).click();
+    await press(sheet.getByRole('button', { name: 'Add the link' }));
     await expect(sheet.locator('ul.pieces > li').first()).toBeVisible({ timeout: 20_000 });
     await fitsTheScreen(page, 'the task panel with its proof');
 
-    await sheet.getByRole('button', { name: 'Hand it in' }).click();
+    await press(sheet.getByRole('button', { name: 'Hand it in' }));
     //with rubric parts not shown yet, ebru asks first; the person hands it in anyway
     const ask = page.getByRole('alertdialog');
     const waiting = page.getByText('Waiting for a check').first();
     await expect(ask.or(waiting).first()).toBeVisible({ timeout: 20_000 });
-    if (await ask.isVisible()) await ask.getByRole('button', { name: 'Hand it in anyway' }).click();
+    if (await ask.isVisible()) await press(ask.getByRole('button', { name: 'Hand it in anyway' }));
     await expect(waiting).toBeVisible({ timeout: 20_000 });
     //the server keeps it as handed in: done by its owner, not yet accepted by a teammate
     await expect

@@ -107,10 +107,10 @@ export class TestKit {
     }
   }
 
-  /** The sign-in code in the newest sign-in letter after `since`. */
+  /** The sign-in code in the newest sign-in letter after `since` (an invitation in the same box never counts). */
   async code(email: string, since: number): Promise<string> {
-    const letter = await this.letter(email, since, /\b\d{6,10}\b/);
-    return /\b(\d{6,10})\b/.exec(letter.text)![1];
+    const letter = await this.letter(email, since, /sign-in code[\s\S]*\b\d{6}\b/i);
+    return /\b(\d{6})\b/.exec(letter.text)![1];
   }
 
   dispose() {

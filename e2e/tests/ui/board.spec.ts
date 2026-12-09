@@ -1,7 +1,7 @@
 import { Session } from '../../lib/api.ts';
 import { tag } from '../../lib/env.ts';
 import { day, newProject } from '../fixtures.ts';
-import { ME, expect, fitsTheScreen, isPhone, loaded, openRoom, statePath, test, watchErrors } from './ui.ts';
+import { expect, fitsTheScreen, isPhone, loaded, ME, openRoom, press, statePath, test, watchErrors } from './ui.ts';
 
 test.use({ storageState: statePath(ME) });
 
@@ -22,13 +22,13 @@ test.describe('the board', () => {
     }
 
     const title = `Make the slides ${tag()}`;
-    await page.getByRole('button', { name: '+ New task' }).first().click();
+    await press(page.getByRole('button', { name: '+ New task' }).first());
     await page.getByRole('textbox', { name: 'What has to be done' }).fill(title);
-    await page.getByRole('button', { name: 'Add the task' }).click();
+    await press(page.getByRole('button', { name: 'Add the task' }));
     await expect(page.getByText(title)).toBeVisible({ timeout: 20_000 });
     await fitsTheScreen(page, 'the board');
 
-    await page.getByRole('button', { name: 'Open Book the room' }).click();
+    await press(page.getByRole('button', { name: 'Open Book the room' }));
     const sheet = page.getByRole('complementary', { name: 'Book the room' });
     await expect(sheet).toBeVisible();
     await expect(sheet).toHaveAttribute('data-on', 'true');

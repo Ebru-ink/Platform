@@ -1,7 +1,7 @@
 import { Session } from '../../lib/api.ts';
 import { tag } from '../../lib/env.ts';
 import { day, newProject } from '../fixtures.ts';
-import { APP_URL, ME, expect, fitsTheScreen, isPhone, loaded, openRoom, statePath, test, watchErrors } from './ui.ts';
+import { APP_URL, expect, fitsTheScreen, isPhone, loaded, ME, openRoom, press, statePath, test, watchErrors } from './ui.ts';
 
 test.use({ storageState: statePath(ME) });
 
@@ -14,18 +14,18 @@ test.describe('a project', () => {
 
     const kalem = page.locator('.kf');
     await kalem.getByRole('textbox', { name: 'Ask Kalem to fill this' }).fill(`Campus bike-share study ${tag()} due ${day(20)}`);
-    await kalem.getByRole('button', { name: 'Fill', exact: true }).click();
+    await press(kalem.getByRole('button', { name: 'Fill', exact: true }));
     //kalem says what it does while it writes, then shows each change before and after
     const draft = page.locator('.kf-draft');
     await expect(draft.getByRole('heading', { name: "Kalem's draft" })).toBeVisible({ timeout: 45_000 });
     await expect(draft.getByRole('checkbox').first()).toHaveAttribute('aria-checked', 'true');
     await fitsTheScreen(page, 'the new project page with Kalem’s draft');
-    await draft.getByRole('button', { name: 'Use all' }).click();
+    await press(draft.getByRole('button', { name: 'Use all' }));
     await expect(page.getByRole('textbox', { name: 'Project name' })).not.toHaveValue('');
 
     const deadline = page.locator('input[type="date"]').last();
     if (!(await deadline.inputValue())) await deadline.fill(day(20));
-    await page.getByRole('button', { name: 'Create the project' }).click();
+    await press(page.getByRole('button', { name: 'Create the project' }));
     await expect(page).toHaveURL(/#\/p\/[A-Za-z0-9._-]+$/, { timeout: 30_000 });
     await expect(page.locator('.home')).toBeVisible();
     expect(errors).toEqual([]);

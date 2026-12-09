@@ -11,8 +11,9 @@ import { RESULTS_DIR, secret } from './env.ts';
 const suite = process.env.EBRU_SUITE ?? 'pilot';
 const devices = pickDevices(process.env.EBRU_DEVICES, suite);
 const specs = (process.env.EBRU_UI_SPECS || (suite === 'pilot' ? 'tests/ui/signin.spec.ts tests/ui/project.spec.ts' : '')).split(/[\s,]+/).filter(Boolean);
-//a device that has not finished in this time is stopped and reported, so one stuck phone cannot hold the run
-const DEVICE_MINUTES = 50;
+//a device that has not finished in this time is stopped and reported, so one stuck phone cannot hold the run; a real
+//phone starts a fresh session for every test, so it gets longer
+const minutesFor = (d: Device) => (d.kind === 'android' ? 100 : 50);
 
 async function freeSessions(): Promise<number> {
   const auth = Buffer.from(`${secret('BROWSERSTACK_USERNAME')}:${secret('BROWSERSTACK_ACCESS_KEY')}`).toString('base64');
@@ -56,7 +57,7 @@ function runDevice(d: Device): Promise<number | 'stopped'> {
     const timer = setTimeout(() => {
       stopped = true;
       child.kill('SIGTERM');
-    }, DEVICE_MINUTES * 60_000);
+    }, minutesFor(d) * 60_000);
     child.on('close', (code) => {
       clearTimeout(timer);
       resolve(stopped ? 'stopped' : (code ?? 1));

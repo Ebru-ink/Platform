@@ -56,8 +56,12 @@ for (let round = 0; round < 4 && left.length > 0; round++) {
 }
 
 for (const user of left) {
-  await kit.removeUser(user.id);
-  report.push({ email: user.email, how: 'removed by the test door; their projects need a look' });
+  try {
+    await kit.removeUser(user.id);
+    report.push({ email: user.email, how: 'removed by the test door; their projects need a look' });
+  } catch (e) {
+    report.push({ email: user.email, how: `could not be removed: ${(e as Error).message}` });
+  }
 }
 for (const session of sessions.values()) await session.dispose();
 const remaining = await kit.users();

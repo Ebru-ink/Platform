@@ -45,3 +45,4 @@ jobs:
     artifacts:
       - name: ebru-e2e-results
         paths: [e2e/results/]
+        when: always
