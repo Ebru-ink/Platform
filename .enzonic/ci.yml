@@ -26,7 +26,7 @@ jobs:
   # (pilot, full, api or ui); a push gives no suite, so this job ends at once
   e2e:
     image: node:24-bookworm@sha256:9a870218441ce75f25e49dff2ab2a8eefd47004b77da810b4b51986adf4cffcc
-    timeout-minutes: 240
+    timeout: 240
     cache:
       key: platform-e2e-npm-${{ hashFiles('e2e/package-lock.json') }}
       paths: [~/.npm]
