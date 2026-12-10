@@ -50,8 +50,11 @@ type Answer = { $id?: string; version?: number } | null;
 /** One student's browser: one http/2 connection to the api, opened again if it closes, with their sign-in cookie. */
 class Browser {
   private session: ClientHttp2Session | null = null;
+  private readonly cookie: string;
 
-  constructor(private readonly cookie: string) {}
+  constructor(cookie: string) {
+    this.cookie = cookie;
+  }
 
   private open(): ClientHttp2Session {
     if (this.session && !this.session.closed && !this.session.destroyed) return this.session;
