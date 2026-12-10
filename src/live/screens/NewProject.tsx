@@ -21,6 +21,9 @@ export interface ProjectDraft {
   note?: string;
 }
 
+/** The details the new project form shows a problem under. */
+const FORM_FIELDS = ['name', 'course', 'description', 'starts', 'deadline'];
+
 /** The fields both project forms share with Kalem's draft. */
 interface ProjectFields {
   name: string;
@@ -127,7 +130,9 @@ export function NewProject() {
       goTo({ name: 'project', id: projectId, page: 'home' });
     } catch (e) {
       const err = ApiError.from(e);
-      setError(err.key ? t(err.key as Key) : err.message);
+      //a detail the form has no field for is named in the message, so "some details need a look" always says which
+      const unseen = Object.entries(err.fields).filter(([name]) => !FORM_FIELDS.includes(name));
+      setError([err.key ? t(err.key as Key) : err.message, ...unseen.map(([name, problem]) => `${name}: ${problem}.`)].join(' '));
       setFields(err.fields);
       setBusy(false);
     }

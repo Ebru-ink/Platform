@@ -6,6 +6,7 @@ import { FUNCTIONS, PLATFORM_API } from './config.ts';
 import { ApiError } from './errors.ts';
 import { gateway } from './gateway.ts';
 import type { Visual } from './kalem.ts';
+import { report } from './monitor.ts';
 import type { BriefRow, DecisionRow, EvidenceRow, MemberRow, MoveRow, MovePayload, ProjectRow, RubricRow, TaskRow } from './model.ts';
 import type { EvidenceKind, TaskStatus } from '../engine/types.ts';
 
@@ -25,8 +26,22 @@ export interface ProjectInput {
 
 /** Projects, people, the rubric and invitations: the projects service and team routes. */
 export class ProjectService {
-  create(input: ProjectInput, idempotencyKey?: string) {
-    return gateway.call<{ project: ProjectRow; member: MemberRow }>(FUNCTIONS.projects, 'POST', '/projects', input, idem(idempotencyKey));
+  /**
+   * Makes a project in the device's time zone. Some phones report a zone no server knows (a bare offset such as
+   * GMT+05:30); that never stops the person: the project is made in ebru's default zone, and we hear which zone it was.
+   */
+  async create(input: ProjectInput, idempotencyKey?: string) {
+    const make = (body: ProjectInput, key?: string) => gateway.call<{ project: ProjectRow; member: MemberRow }>(FUNCTIONS.projects, 'POST', '/projects', body, idem(key));
+    try {
+      return await make(input, idempotencyKey);
+    } catch (e) {
+      const problem = ApiError.from(e);
+      const onlyTheZone = problem.status === 422 && Boolean(problem.fields.timezone) && Object.keys(problem.fields).length === 1;
+      if (!onlyTheZone || !input.timezone) throw e;
+      report(new Error(`a device time zone the server does not know: ${input.timezone}`), 'new-project');
+      const { timezone: _unknown, ...rest } = input;
+      return make(rest, idempotencyKey && `${idempotencyKey}-zone`);
+    }
   }
 
   update(project: string, input: ProjectInput) {
