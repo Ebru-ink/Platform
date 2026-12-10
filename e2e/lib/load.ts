@@ -7,14 +7,17 @@ import { Session, TestKit, readAccounts, writeAccounts, type Account } from './a
 import { API_URL, APP_URL, RESULTS_DIR, TEST_DOMAIN, tag } from './env.ts';
 
 const PEOPLE = Number(process.env.EBRU_LOAD_ACCOUNTS ?? 10);
-//[people at once, seconds]: a gentle climb, a plateau at the peak, and a cool-down
-const STAGES: [number, number][] = [
-  [5, 60],
-  [15, 60],
-  [30, 60],
-  [40, 90],
-  [10, 30],
-];
+//[people at once, seconds]: a gentle climb, a plateau at the peak, and a cool-down. EBRU_LOAD_STAGES ("[[3,20]]") runs
+//a short check of the test itself before the real run
+const STAGES: [number, number][] = process.env.EBRU_LOAD_STAGES
+  ? (JSON.parse(process.env.EBRU_LOAD_STAGES) as [number, number][])
+  : [
+      [5, 60],
+      [15, 60],
+      [30, 60],
+      [40, 90],
+      [10, 30],
+    ];
 const names = ['Amira Zaki', 'Bassem Ali', 'Farida Nasser', 'Hazem Reda', 'Ingy Samir', 'Khaled Fawzy', 'Lamia Osman', 'Marwan Said', 'Nada Kamel', 'Ramy Hosny'];
 
 interface Person {
@@ -117,7 +120,8 @@ async function student(n: number, who: Person) {
       if (made.status < 300 && made.json?.$id) mine.push({ id: made.json.$id, version: made.json.version ?? 1 });
     } else if (roll < 0.15) {
       const task = mine[Math.floor(Math.random() * mine.length)];
-      const edited = await call(who, 'edit task', 'PATCH', `/v1/platform/actions/board/tasks/${task.id}`, { version: task.version, progress: Math.floor(Math.random() * 90) + 5 });
+      //progress is a share of the work, from 0 to 1
+      const edited = await call(who, 'edit task', 'PATCH', `/v1/platform/actions/board/tasks/${task.id}`, { version: task.version, progress: Math.round(Math.random() * 90 + 5) / 100 });
       if (edited.status < 300 && edited.json?.version) task.version = edited.json.version;
     } else if (roll < 0.3) {
       await board(who);

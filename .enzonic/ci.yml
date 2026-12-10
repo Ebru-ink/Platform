@@ -35,6 +35,7 @@ jobs:
       EBRU_DEVICES: ${{ inputs.devices }}
       EBRU_API_SPECS: ${{ inputs.api_specs }}
       EBRU_UI_SPECS: ${{ inputs.ui_specs }}
+      EBRU_LOAD_STAGES: ${{ inputs.load_stages }}
       EBRU_E2E_KEY: ${{ secrets.EBRU_E2E_KEY }}
       KALEMSIM_KEY: ${{ secrets.KALEMSIM_KEY }}
       BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
