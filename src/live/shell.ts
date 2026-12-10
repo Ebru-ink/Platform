@@ -25,7 +25,7 @@ function detect(): Shell | null {
 /** The shell this page runs in, or null in a browser. */
 export const shell = detect();
 
-type Outgoing = { type: 'ready' } | { type: 'google'; id: string };
+type Outgoing = { type: 'ready' } | { type: 'google'; id: string; lang: 'en' | 'ar' };
 type Reply = { id: string; type: 'handoff'; code: string } | { id: string; type: 'failed'; reason: 'cancelled' | 'failed' | 'offline' };
 
 interface Engines {
@@ -101,11 +101,12 @@ export const shellSignsIn = send !== null;
 
 /**
  * Google sign-in inside the app: the shell runs the native sign-in and hands back a code that becomes this page's
- * session. Answers false when the person closed the sign-in themselves.
+ * session. Answers false when the person closed the sign-in themselves. The page's language goes with it, so what the
+ * shell shows in the browser after Google speaks it too.
  */
-export async function signInThroughShell(): Promise<boolean> {
+export async function signInThroughShell(lang: 'en' | 'ar'): Promise<boolean> {
   if (!send) throw new ApiError(503, 'auth_unavailable', 'Sign-in is temporarily unavailable.');
-  const reply = await send({ type: 'google', id: crypto.randomUUID() });
+  const reply = await send({ type: 'google', id: crypto.randomUUID(), lang });
   if (!reply || reply.type === 'failed') {
     if (reply?.reason === 'cancelled') return false;
     throw reply?.reason === 'offline' ? new ApiError(0, 'offline', 'You seem to be offline.') : new ApiError(401, 'sign_in_failed', '');

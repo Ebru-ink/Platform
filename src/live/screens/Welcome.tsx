@@ -52,7 +52,7 @@ export function Welcome({ problem, invited, onSignedIn }: { problem?: ApiError; 
     // Inside ebru's own app the app signs in natively; a browser goes to Google and comes back.
     if (!shellSignsIn) return auth.google();
     try {
-      if (await signInThroughShell()) await onSignedIn();
+      if (await signInThroughShell(lang)) await onSignedIn();
       else {
         //the person closed the native sign-in: say so, calmly
         setClosed(true);
