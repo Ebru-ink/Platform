@@ -1,7 +1,10 @@
 //measures the api under a steady crowd of students with the board open: polling for changes, loading the board,
 //adding and editing tasks and asking kalem (through the simulator), rising step by step to the peak and back.
 //it stops early if more than a fifth of recent calls fail, so a struggling server is never pushed further.
+//each student is one browser: a single http/2 connection carries all of their calls at once, as a browser's does,
+//and the whole crowd comes from one address, like a class on the campus network.
 import { writeFileSync } from 'node:fs';
+import { connect, constants, type ClientHttp2Session } from 'node:http2';
 import { join } from 'node:path';
 import { Session, TestKit, readAccounts, writeAccounts, type Account } from './api.ts';
 import { API_URL, APP_URL, RESULTS_DIR, TEST_DOMAIN, tag } from './env.ts';
@@ -32,6 +35,8 @@ interface Sample {
   ms: number;
   status: number;
   stage: number;
+  //why a call got no answer at all (status 0)
+  cause?: string;
 }
 
 const samples: Sample[] = [];
@@ -42,34 +47,69 @@ const query = (method: string, attribute?: string, values?: unknown[]) => JSON.s
 
 type Answer = { $id?: string; version?: number } | null;
 
-async function call(who: Person, op: string, method: string, path: string, data?: unknown): Promise<{ status: number; json: Answer }> {
+/** One student's browser: one http/2 connection to the api, opened again if it closes, with their sign-in cookie. */
+class Browser {
+  private session: ClientHttp2Session | null = null;
+
+  constructor(private readonly cookie: string) {}
+
+  private open(): ClientHttp2Session {
+    if (this.session && !this.session.closed && !this.session.destroyed) return this.session;
+    const session = connect(API_URL);
+    //a call on a broken connection reports its own error
+    session.on('error', () => {});
+    session.on('close', () => {
+      if (this.session === session) this.session = null;
+    });
+    this.session = session;
+    return session;
+  }
+
+  send(method: string, path: string, body?: string): Promise<{ status: number; text: string }> {
+    return new Promise((resolve, reject) => {
+      const stream = this.open().request({ ':method': method, ':path': path, origin: APP_URL, cookie: this.cookie, ...(body === undefined ? {} : { 'content-type': 'application/json' }) });
+      let status = 0;
+      const chunks: Buffer[] = [];
+      stream.setTimeout(30_000, () => stream.close(constants.NGHTTP2_CANCEL));
+      stream.on('response', (headers) => (status = Number(headers[':status'])));
+      stream.on('data', (chunk: Buffer) => chunks.push(chunk));
+      stream.on('end', () => resolve({ status, text: Buffer.concat(chunks).toString('utf8') }));
+      stream.on('error', reject);
+      stream.on('close', () => reject(new Error(status ? 'closed before the end' : 'closed with no answer')));
+      stream.end(body);
+    });
+  }
+
+  close() {
+    this.session?.close();
+  }
+}
+
+async function call(browser: Browser, op: string, method: string, path: string, data?: unknown): Promise<{ status: number; json: Answer }> {
   const started = performance.now();
   let status = 0;
   let json: Answer = null;
+  let cause: string | undefined;
   try {
-    const res = await fetch(API_URL + path, {
-      method,
-      headers: { Origin: APP_URL, Cookie: who.cookie, ...(data === undefined ? {} : { 'Content-Type': 'application/json' }) },
-      body: data === undefined ? undefined : JSON.stringify(data),
-    });
+    const res = await browser.send(method, path, data === undefined ? undefined : JSON.stringify(data));
     status = res.status;
-    const text = await res.text();
-    json = text ? JSON.parse(text) : null;
-  } catch {
+    json = res.text ? JSON.parse(res.text) : null;
+  } catch (e) {
     status = 0;
+    cause = (e as NodeJS.ErrnoException).code ?? String((e as Error).message).slice(0, 40);
   }
-  if (stage >= 0) samples.push({ op, ms: performance.now() - started, status, stage });
+  if (stage >= 0) samples.push({ op, ms: performance.now() - started, status, stage, ...(cause ? { cause } : {}) });
   return { status, json };
 }
 
 //the seven reads the app makes at once when the board changes; the whole load is timed as well as each read
-async function board(who: Person) {
+async function board(browser: Browser, who: Person) {
   const of = query('equal', 'project', [who.project]);
   const rows = (table: string, ...more: string[]) =>
-    call(who, 'board read', 'GET', `/v1/platform/rows/${table}?` + new URLSearchParams([of, ...more, query('limit', undefined, [500])].map((q) => ['queries[]', q])));
+    call(browser, 'board read', 'GET', `/v1/platform/rows/${table}?` + new URLSearchParams([of, ...more, query('limit', undefined, [500])].map((q) => ['queries[]', q])));
   const started = performance.now();
   const all = await Promise.all([
-    call(who, 'board read', 'GET', `/v1/platform/rows/projects/${who.project}`),
+    call(browser, 'board read', 'GET', `/v1/platform/rows/projects/${who.project}`),
     rows('tasks', query('equal', 'removed', [false])),
     rows('evidence', query('equal', 'removed', [false])),
     rows('decisions', query('equal', 'removed', [false])),
@@ -107,6 +147,7 @@ async function signedIn(kit: TestKit, i: number): Promise<{ person: Person; acco
 
 //one student with the board open: mostly checking for changes, sometimes loading it all, editing their own tasks
 async function student(n: number, who: Person) {
+  const browser = new Browser(who.cookie);
   const mine: { id: string; version: number }[] = [];
   const due = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
   while (!stopped && stage < STAGES.length) {
@@ -116,32 +157,33 @@ async function student(n: number, who: Person) {
     }
     const roll = Math.random();
     if (mine.length < 2 || roll < 0.05) {
-      const made = await call(who, 'add task', 'POST', '/v1/platform/actions/board/tasks', { project: who.project, title: `Load task ${n}-${mine.length + 1}`, points: 2, pointsBy: 'team', owners: [{ member: who.member }], due });
+      const made = await call(browser, 'add task', 'POST', '/v1/platform/actions/board/tasks', { project: who.project, title: `Load task ${n}-${mine.length + 1}`, points: 2, pointsBy: 'team', owners: [{ member: who.member }], due });
       if (made.status < 300 && made.json?.$id) mine.push({ id: made.json.$id, version: made.json.version ?? 1 });
     } else if (roll < 0.15) {
       const task = mine[Math.floor(Math.random() * mine.length)];
       //progress is a share of the work, from 0 to 1
-      const edited = await call(who, 'edit task', 'PATCH', `/v1/platform/actions/board/tasks/${task.id}`, { version: task.version, progress: Math.round(Math.random() * 90 + 5) / 100 });
+      const edited = await call(browser, 'edit task', 'PATCH', `/v1/platform/actions/board/tasks/${task.id}`, { version: task.version, progress: Math.round(Math.random() * 90 + 5) / 100 });
       if (edited.status < 300 && edited.json?.version) task.version = edited.json.version;
     } else if (roll < 0.3) {
-      await board(who);
+      await board(browser, who);
     } else if (roll < 0.4) {
-      await call(who, 'account', 'GET', '/v1/platform/auth/account');
+      await call(browser, 'account', 'GET', '/v1/platform/auth/account');
     } else if (roll < 0.44) {
       //the api's own check of the database: one hop inside, measured against health below
-      await call(who, 'ready', 'GET', '/readyz');
+      await call(browser, 'ready', 'GET', '/readyz');
     } else if (roll < 0.47) {
       //the api alone, nothing behind it: the network between this machine and the api
-      await call(who, 'health', 'GET', '/healthz');
+      await call(browser, 'health', 'GET', '/healthz');
     } else if (roll < 0.5 && who.kalem.filter((at) => Date.now() - at < 61_000).length < 4) {
       //kalem answers a person six times a minute at most; the crowd stays under it
       who.kalem.push(Date.now());
-      await call(who, 'kalem fill', 'POST', '/v1/platform/actions/kalem/fill', { form: 'task', project: who.project, values: { title: '', notes: '' }, field: 'notes', text: `Write the methods section by ${due}`, files: [], lang: 'en' });
+      await call(browser, 'kalem fill', 'POST', '/v1/platform/actions/kalem/fill', { form: 'task', project: who.project, values: { title: '', notes: '' }, field: 'notes', text: `Write the methods section by ${due}`, files: [], lang: 'en' });
     } else {
-      await call(who, 'revision', 'GET', `/v1/platform/projects/${who.project}/revision`);
+      await call(browser, 'revision', 'GET', `/v1/platform/projects/${who.project}/revision`);
     }
     await sleep(750 + Math.random() * 750);
   }
+  browser.close();
 }
 
 const pct = (sorted: number[], p: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)] : 0);
@@ -196,7 +238,11 @@ const ops = [...new Set(samples.map((s) => s.op))];
 const byOp = Object.fromEntries(ops.map((op) => [op, summarise(samples.filter((s) => s.op === op), total)]));
 const byStage = STAGES.map(([n, sec], i) => ({ people: n, seconds: sec, ...summarise(samples.filter((s) => s.stage === i), sec) }));
 const statuses = Object.fromEntries([...new Set(samples.map((s) => s.status))].map((st) => [st, samples.filter((s) => s.status === st).length]));
-const report = { at: new Date().toISOString(), api: API_URL, people: PEOPLE, stages: STAGES, stopped, overall: summarise(samples, total), byStage, byOp, statuses };
+const unanswered = samples.filter((s) => s.cause);
+const causes = Object.fromEntries([...new Set(unanswered.map((s) => s.cause))].map((c) => [c, unanswered.filter((s) => s.cause === c).length]));
+//every call that failed, kept whole, so a failure can be read afterwards (a few hundred at most)
+const failures = samples.filter((s) => s.status === 0 || s.status >= 500 || s.status === 429).slice(0, 500);
+const report = { at: new Date().toISOString(), api: API_URL, transport: 'http/2, one connection per student', people: PEOPLE, stages: STAGES, stopped, overall: summarise(samples, total), byStage, byOp, statuses, causes, failures };
 writeFileSync(join(RESULTS_DIR, 'load.json'), JSON.stringify(report, null, 2));
 
 console.log('\nby stage (ms)');
@@ -204,6 +250,7 @@ for (const s of byStage) console.log(`${String(s.people).padStart(3)} people  ${
 console.log('\nby call (ms)');
 for (const [op, s] of Object.entries(byOp)) console.log(`${op.padEnd(12)} ${String(s.calls).padStart(6)} calls  p50 ${s.p50}  p90 ${s.p90}  p95 ${s.p95}  p99 ${s.p99}  max ${s.max}  failed ${s.failed}  refused ${s.refused}`);
 console.log(`\nstatuses ${JSON.stringify(statuses)}`);
+if (unanswered.length) console.log(`no answer, by cause ${JSON.stringify(causes)}`);
 if (stopped) {
   console.log(stopped);
   process.exit(1);
