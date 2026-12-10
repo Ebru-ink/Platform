@@ -234,3 +234,18 @@ export function account(key: string): Account {
   if (!found) throw new Error(`no saved account ${key}: run prepare first`);
   return found;
 }
+
+/** What prepare made for the whole run, beside the accounts. */
+export interface RunSetup {
+  outsideProject: string;
+}
+
+const runPath = join(AUTH_DIR, 'run.json');
+
+export function writeRun(setup: RunSetup) {
+  writeFileSync(runPath, JSON.stringify(setup, null, 2));
+}
+
+export function readRun(): RunSetup {
+  return JSON.parse(readFileSync(runPath, 'utf8')) as RunSetup;
+}

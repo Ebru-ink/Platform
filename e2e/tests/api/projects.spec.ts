@@ -20,6 +20,17 @@ test.describe('projects and their teams', () => {
     expect((await nour.json<{ archived: boolean }>('projects', 'PATCH', `/projects/${project.$id}`, { archived: false })).archived).toBe(false);
   });
 
+  test('a project keeps the time zone of whoever makes it, wherever they are', async ({ as }) => {
+    const laila = await as('laila');
+    const { project } = await newProject(laila, { timezone: 'Asia/Kolkata' });
+    expect((project as { timezone?: string }).timezone).toBe('Asia/Kolkata');
+    //zones phones and laptops report, old spellings included; each one must be taken as it is
+    for (const timezone of ['Asia/Riyadh', 'Asia/Calcutta', 'Europe/London', 'America/Los_Angeles', 'America/Sao_Paulo', 'Asia/Tokyo', 'Australia/Sydney', 'Pacific/Auckland', 'UTC', 'Etc/UTC', 'Etc/GMT-3', 'GMT']) {
+      const res = await laila.action('projects', 'PATCH', `/projects/${project.$id}`, { timezone });
+      expect(res.status(), `${timezone}: ${(await res.text()).slice(0, 160)}`).toBe(200);
+    }
+  });
+
   test('a project refuses what is not a project', async ({ as }) => {
     const nour = await as('nour');
     for (const bad of [{ name: '' }, { name: 'x'.repeat(300) }, { name: 'Dates', starts: day(10), deadline: day(1) }]) {

@@ -1,6 +1,6 @@
 //prepares a run: each test account signs in once through the emailed code (read from the test mailbox), gets a name,
 //a picture and english, and answers through the kalem simulator; the saved sessions spare the tests a sign-in each
-import { Session, TestKit, writeAccounts, type Account } from './api.ts';
+import { Session, TestKit, writeAccounts, writeRun, type Account } from './api.ts';
 import { deviceAccount, pickDevices } from './devices.ts';
 import { TEST_DOMAIN } from './env.ts';
 
@@ -33,3 +33,16 @@ for (const [i, person] of everyone.entries()) {
 writeAccounts(ready);
 await kit.dispose();
 console.log(`${ready.length} test accounts are signed in and answer through the kalem simulator`);
+
+//one project none of the students is in, for every device's "not your project" test (a person may own 20 projects)
+const admin = await Session.saved('admin');
+const outside = await admin.json<{ project: { $id: string } }>('projects', 'POST', '/projects', {
+  name: 'Not yours',
+  starts: new Date().toISOString().slice(0, 10),
+  deadline: new Date(Date.now() + 21 * 86_400_000).toISOString().slice(0, 10),
+  timezone: 'Africa/Cairo',
+  language: 'en',
+  kalem: true,
+});
+writeRun({ outsideProject: outside.project.$id });
+await admin.dispose();

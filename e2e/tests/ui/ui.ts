@@ -94,12 +94,24 @@ export const test = base.extend<object, { remote: Remote }>({
   ],
 
   page: async ({ remote, playwright, storageState }, use, testInfo) => {
+    //what the api turned down while the test ran, printed when it fails, so a refusal the page did not show is seen
+    const refused: string[] = [];
+    const listen = (page: Page) =>
+      page.on('response', async (res) => {
+        if (!res.url().startsWith(API_URL) || res.status() < 400) return;
+        const said = await res.text().catch(() => '');
+        refused.push(`${res.request().method()} ${new URL(res.url()).pathname} → ${res.status()} ${said.slice(0, 300)}`);
+      });
     const done = () => {
-      if (testInfo.status !== testInfo.expectedStatus) failedHere.push(testInfo.title);
+      if (testInfo.status === testInfo.expectedStatus) return;
+      failedHere.push(testInfo.title);
+      if (refused.length) console.log(`the api turned down, in "${testInfo.title}":\n  ${refused.join('\n  ')}`);
     };
     if (remote.browser) {
       const context = await remote.browser.newContext(contextFor(device!, storageState));
-      await use(await context.newPage());
+      const page = await context.newPage();
+      listen(page);
+      await use(page);
       done();
       await context.close().catch(() => {});
       return;
@@ -117,6 +129,7 @@ export const test = base.extend<object, { remote: Remote }>({
         const saved = JSON.parse(readFileSync(storageState, 'utf8')) as { cookies: Parameters<typeof context.addCookies>[0] };
         await context.addCookies(saved.cookies);
       }
+      listen(page);
       await use(page);
       done();
       await page.close().catch(() => {});

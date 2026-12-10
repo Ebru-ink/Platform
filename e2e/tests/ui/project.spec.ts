@@ -1,4 +1,4 @@
-import { Session } from '../../lib/api.ts';
+import { Session, readRun } from '../../lib/api.ts';
 import { tag } from '../../lib/env.ts';
 import { day, newProject } from '../fixtures.ts';
 import { APP_URL, expect, fitsTheScreen, isPhone, loaded, ME, openRoom, press, statePath, test, watchErrors } from './ui.ts';
@@ -32,12 +32,10 @@ test.describe('a project', () => {
   });
 
   test('a project the person is not in says so plainly, and stays where it is', async ({ page }) => {
-    const admin = await Session.saved('admin');
-    const { project } = await newProject(admin);
-    await admin.dispose();
-    await openRoom(page, project.$id);
+    const { outsideProject } = readRun();
+    await openRoom(page, outsideProject);
     await expect(page.getByRole('heading', { name: /^(This project is not here\.|You cannot open this project\.)$/ })).toBeVisible({ timeout: 30_000 });
-    await expect(page).toHaveURL(new RegExp(`#/p/${project.$id}$`));
+    await expect(page).toHaveURL(new RegExp(`#/p/${outsideProject}$`));
   });
 
   test('every room opens, fits the screen and has no errors', async ({ page }) => {
