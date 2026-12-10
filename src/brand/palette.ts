@@ -39,6 +39,11 @@ const DEEP: Record<string, string> = {
   [HEX.teal]: '#065a52',
 };
 
+/** An ink as it must be drawn on the blue water: blue would vanish into it, so it goes to its deep hue. */
+export function waterInk(hex: string): string {
+  return hex === HEX.blue ? DEEP[HEX.blue] : hex;
+}
+
 /** One ink in its own tints and shades, for a member's bar, jar or sleeve. */
 export function tints(hex: string): RGB[] {
   const base = rgb(hex);

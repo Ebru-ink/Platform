@@ -107,6 +107,23 @@ export function balanceScore(loads: number[]): number {
   return Math.round(100 * Math.max(0, 1 - cv));
 }
 
+export interface Lowest {
+  ids: string[];
+  /** The share as a person reads it, in whole percent. */
+  percent: number;
+  /** Two or more people, all on the same percent. */
+  all: boolean;
+}
+
+/** Who holds the least, judged by the whole percents people see, so a tie is never reported as one name. */
+export function lowestHolders(shares: { id: string; share: number }[]): Lowest | null {
+  if (!shares.length) return null;
+  const percents = shares.map((s) => ({ id: s.id, percent: Math.round(s.share * 100) }));
+  const percent = Math.min(...percents.map((p) => p.percent));
+  const ids = percents.filter((p) => p.percent === percent).map((p) => p.id);
+  return { ids, percent, all: shares.length > 1 && ids.length === shares.length };
+}
+
 export interface Alert {
   member: Member;
   /** Their load: 1.5 is half again an even share. */

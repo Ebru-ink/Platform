@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { HEX, tints } from '../../brand/palette.ts';
+import { HEX, tints, waterInk } from '../../brand/palette.ts';
 import { inkState, type InkState } from '../../ink/Marble.ts';
 import { rng } from '../../ink/random.ts';
 import { inkTexture } from '../../ink/texture.ts';
@@ -13,7 +13,7 @@ function paper(p: Person, i: number): InkState {
   const r = rng(310 + i * 17);
   const drops = Array.from({ length: 92 }, (_, k) => ({ x: (r() - 0.5) * 0.9, y: (r() - 0.5) * 1.1, r: 0.02 + r() * 0.055, c: 1 + (k % 6) }));
   return inkState({
-    palette: tints(HEX[p.ink]),
+    palette: tints(waterInk(HEX[p.ink])),
     drops,
     warp: [0.06, 3.4, r() * 3, r() * 3],
     comb: [0.1, 0.07 + (i % 3) * 0.012, 0.3 * (i - 2), r()],

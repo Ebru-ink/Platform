@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { applySuggestion, forecast, skillsToLearn, whyUnmovable, type Suggestion } from '../../engine/fairguard.ts';
+import { applySuggestion, forecast, lowestHolders, skillsToLearn, whyUnmovable, type Lowest, type Suggestion } from '../../engine/fairguard.ts';
 import { coverage } from '../../engine/skills.ts';
 import type { Task, Team } from '../../engine/types.ts';
 import { formatList, type Lang } from '../../i18n/index.ts';
@@ -212,7 +212,7 @@ export function Home() {
     plop(0.4, 0.5);
     setChosen(chosen === id ? null : id);
   };
-  const room = [...now.loads].sort((a, b) => a.ratio - b.ratio)[0];
+  const room = lowestHolders(now.loads.map((l) => ({ id: l.id, share: l.ratio })));
 
   // A real project with no work on it yet starts with its first steps, not with empty rings.
   if (live && tasks.length === 0) return <FirstSteps />;
@@ -389,12 +389,12 @@ export function Home() {
 /**
  * Nothing to decide: say so in the same shape as a decision, with the one useful next step for this project.
  */
-function Calm({ waiting, onAgain, room, solo, noWork }: { waiting: string | null; onAgain: () => void; room: { id: string; ratio: number } | undefined; solo: boolean; noWork: boolean }) {
-  const { go, live } = useApp();
+function Calm({ waiting, onAgain, room, solo, noWork }: { waiting: string | null; onAgain: () => void; room: Lowest | null; solo: boolean; noWork: boolean }) {
+  const { go, live, lang } = useApp();
   const t = useT();
   const chrome = useChrome();
   const person = usePerson();
-  const mate = room ? person(room.id) : undefined;
+  const names = room ? room.ids.flatMap((id) => person(id)?.first ?? []) : [];
   if (waiting)
     return (
       <article className="hm-decide hm-card" data-tone="quiet" data-tour="decide">
@@ -432,11 +432,16 @@ function Calm({ waiting, onAgain, room, solo, noWork }: { waiting: string | null
         </div>
       </article>
     );
+  //everybody on one percent has no "least"; several tied name all of them
+  const same = room !== null && room.all;
+  const list = formatList(lang, names);
   return (
     <article className="hm-decide hm-card" data-tone="good" data-tour="decide">
       <p className="hm-eyebrow">{t('home.calm')}</p>
-      <h3>{mate ? t('home.nextTo', { name: mate.first }) : t('home.calmTitle')}</h3>
-      {mate && room && <p>{t('home.roomMost', { name: mate.first, n: Math.round(room.ratio * 100) })}</p>}
+      <h3>{same ? t('home.nextToAny') : names.length ? t('home.nextTo', { name: list }) : t('home.calmTitle')}</h3>
+      {room && names.length > 0 && (
+        <p>{same ? t('home.roomSame', { n: room.percent }) : t(names.length > 1 ? 'home.roomMostMany' : 'home.roomMost', { name: list, n: room.percent })}</p>
+      )}
       <div className="hm-act">
         <KalemAsk question={t('kalem.askNext')} />
       </div>
