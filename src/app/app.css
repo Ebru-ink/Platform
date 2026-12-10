@@ -560,8 +560,9 @@ button[aria-busy='true'],
   opacity: 1;
 }
 
+/* the words turn transparent but stay, so a screen reader still says what the button is while it works */
 button[aria-busy='true'] > * {
-  visibility: hidden;
+  opacity: 0;
 }
 
 button[aria-busy='true']::after {
