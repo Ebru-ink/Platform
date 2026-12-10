@@ -11,6 +11,8 @@ test.describe('a project', () => {
     await page.goto(APP_URL + '/#/new');
     await expect(page.getByRole('heading', { name: 'A new project' })).toBeVisible();
     await fitsTheScreen(page, 'the new project page');
+    //the zone the device reports, which the project is made in (some phones report a bare offset)
+    console.log(`device time zone: ${await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone)}`);
 
     const kalem = page.locator('.kf');
     await kalem.getByRole('textbox', { name: 'Ask Kalem to fill this' }).fill(`Campus bike-share study ${tag()} due ${day(20)}`);
