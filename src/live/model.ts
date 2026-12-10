@@ -152,6 +152,20 @@ export interface MovePayload {
 /** What unjudged proof counts for until Kalem has read it (the backend uses the same number). */
 export const UNJUDGED_RELEVANCE = 0.5;
 
+/**
+ * The device's time zone, named the way the server names zones. Some phones report a bare offset (+03:00) instead of a
+ * place: a whole-hour offset has a name of its own (Etc/GMT-3, whose sign runs the other way), and any other offset is
+ * left out, so the project takes the server's default zone.
+ */
+export function deviceZone(zone = Intl.DateTimeFormat().resolvedOptions().timeZone): string | undefined {
+  const offset = /^([+-])(\d{2}):(\d{2})$/.exec(zone ?? '');
+  if (!offset) return zone || undefined;
+  const [, sign, hours, minutes] = offset;
+  const h = Number(hours);
+  if (minutes !== '00' || h > (sign === '+' ? 14 : 12)) return undefined;
+  return h === 0 ? 'UTC' : `Etc/GMT${sign === '+' ? '-' : '+'}${h}`;
+}
+
 /** Today's date in a time zone, YYYY-MM-DD. */
 export function todayIn(zone: string, now = new Date()): string {
   try {

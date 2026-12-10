@@ -6,6 +6,8 @@ import { useApp, useT } from '../../app/store.ts';
 import { Button, Field } from '../../app/ui.tsx';
 import { formatDay, type Key, type Lang } from '../../i18n/index.ts';
 import { ApiError } from '../errors.ts';
+import { deviceZone } from '../model.ts';
+import { report } from '../monitor.ts';
 import { goTo } from '../routes.ts';
 import { board, projects } from '../services.ts';
 
@@ -111,10 +113,10 @@ export function NewProject() {
     try {
       let projectId = createdId;
       if (!projectId) {
-        const { project } = await projects.create(
-          { ...form, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Cairo', kalem: true },
-          `${runId.current}-p`,
-        );
+        //a zone ebru cannot name (an offset like +05:30) leaves the project on the server's default zone, and says so
+        const timezone = deviceZone();
+        if (!timezone) report(new Error(`a device time zone ebru cannot name: ${Intl.DateTimeFormat().resolvedOptions().timeZone}`), 'new-project');
+        const { project } = await projects.create({ ...form, timezone, kalem: true }, `${runId.current}-p`);
         projectId = project.$id;
         setCreatedId(projectId);
       }
