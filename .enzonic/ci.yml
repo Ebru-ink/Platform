@@ -21,3 +21,29 @@ jobs:
           grep -q 'https://api.ebru.ink' dist/index.html
           grep -q 'https://api.rapidfile.cc' dist/index.html
           grep -q 'https://cdn.rapidfile.cc' dist/index.html
+
+  # end-to-end tests on production with test accounts, started through the api with the input suite
+  # (pilot, full, api or ui); a push gives no suite, so this job ends at once
+  e2e:
+    image: node:24-bookworm@sha256:9a870218441ce75f25e49dff2ab2a8eefd47004b77da810b4b51986adf4cffcc
+    timeout: 240
+    cache:
+      key: platform-e2e-npm-${{ hashFiles('e2e/package-lock.json') }}
+      paths: [~/.npm]
+    env:
+      EBRU_SUITE: ${{ inputs.suite }}
+      EBRU_DEVICES: ${{ inputs.devices }}
+      EBRU_API_SPECS: ${{ inputs.api_specs }}
+      EBRU_UI_SPECS: ${{ inputs.ui_specs }}
+      EBRU_LOAD_STAGES: ${{ inputs.load_stages }}
+      EBRU_E2E_KEY: ${{ secrets.EBRU_E2E_KEY }}
+      KALEMSIM_KEY: ${{ secrets.KALEMSIM_KEY }}
+      BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+      BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+    steps:
+      - name: End-to-end run
+        run: bash e2e/run.sh
+    artifacts:
+      - name: ebru-e2e-results
+        paths: [e2e/results/]
+        when: always
