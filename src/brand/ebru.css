@@ -80,10 +80,17 @@ html {
   }
 }
 
-/* Inside the Android app, inner scrollers keep their fading overlay while softening the thumb to match the ink. */
+/* Inside the Android app, hide scrollbars completely while keeping touch scrolling. */
+:where(html[data-shell='android']),
 :where(html[data-shell='android']) * {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, currentColor 24%, transparent) transparent;
+  scrollbar-width: none;
+}
+
+:where(html[data-shell='android'])::-webkit-scrollbar,
+:where(html[data-shell='android']) *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 body {
