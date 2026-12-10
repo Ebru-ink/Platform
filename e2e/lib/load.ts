@@ -96,7 +96,12 @@ async function call(browser: Browser, op: string, method: string, path: string, 
   try {
     const res = await browser.send(method, path, data === undefined ? undefined : JSON.stringify(data));
     status = res.status;
-    json = res.text ? JSON.parse(res.text) : null;
+    //a body that is not json (a proxy's own error page) keeps the status it came with
+    try {
+      json = res.text ? JSON.parse(res.text) : null;
+    } catch {
+      json = null;
+    }
   } catch (e) {
     status = 0;
     cause = (e as NodeJS.ErrnoException).code ?? String((e as Error).message).slice(0, 40);
