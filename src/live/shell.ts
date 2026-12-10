@@ -26,7 +26,7 @@ function detect(): Shell | null {
 export const shell = detect();
 
 type Outgoing = { type: 'ready' } | { type: 'google'; id: string; lang: 'en' | 'ar' };
-type Reply = { id: string; type: 'handoff'; code: string } | { id: string; type: 'failed'; reason: 'cancelled' | 'failed' | 'offline' };
+type Reply = { id: string; type: 'handoff'; code: string } | { id: string; type: 'failed'; reason: 'cancelled' | 'failed' | 'offline' | 'invite_only' };
 
 interface Engines {
   chrome?: { webview?: { postMessage(message: unknown): void; addEventListener(type: 'message', listener: (e: MessageEvent) => void): void } };
@@ -109,7 +109,10 @@ export async function signInThroughShell(lang: 'en' | 'ar'): Promise<boolean> {
   const reply = await send({ type: 'google', id: crypto.randomUUID(), lang });
   if (!reply || reply.type === 'failed') {
     if (reply?.reason === 'cancelled') return false;
-    throw reply?.reason === 'offline' ? new ApiError(0, 'offline', 'You seem to be offline.') : new ApiError(401, 'sign_in_failed', '');
+    if (reply?.reason === 'offline') throw new ApiError(0, 'offline', 'You seem to be offline.');
+    //google signed the person in, but their email has no invitation yet: say that, not "did not finish"
+    if (reply?.reason === 'invite_only') throw new ApiError(403, 'invite_only', '');
+    throw new ApiError(401, 'sign_in_failed', '');
   }
   await api('/auth/handoff/open', 'POST', { code: reply.code }, false);
   return true;

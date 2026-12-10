@@ -999,6 +999,7 @@ export const ar: Record<keyof typeof en, string> = {
   'error.googleOff': 'الدخول بـ Google غير مفعّل بعد. استخدم رمز البريد.',
   'error.googleToken': 'تعذّر التحقق من رد Google. حاول مرة أخرى.',
   'error.signInFailed': 'لم يكتمل الدخول بـ Google. حاول مجددًا، أو استخدم رمز البريد.',
+  'error.googleAccountMismatch': 'هذا البريد مرتبط بحساب Google آخر. ادخل بذلك الحساب، أو استخدم رمز البريد.',
   'error.generic': 'لم ينجح ذلك. حاول مجددًا من فضلك.',
   'kalem.askHere': 'اسأل قلم',
   'kalem.askLoad': 'هل العمل موزّع بعدل على المشروع كله؟',

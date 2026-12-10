@@ -997,6 +997,7 @@ export const en = {
   'error.googleOff': 'Google sign-in is not switched on yet. Use an email code.',
   'error.googleToken': 'Google’s answer could not be checked. Please try once more.',
   'error.signInFailed': 'Signing in with Google did not finish. Try again, or use an email code.',
+  'error.googleAccountMismatch': 'This email is already linked to another Google account. Sign in with that one, or use an email code.',
   'error.generic': 'That did not work. Please try again.',
   'kalem.askHere': 'Ask Kalem',
   'kalem.askLoad': 'Is the work shared fairly across the project?',

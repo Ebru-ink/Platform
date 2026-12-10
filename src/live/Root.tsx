@@ -43,10 +43,10 @@ export function Root() {
     applyLang(sample ? 'en' : lang, !sample);
   }, [lang, sample]);
 
-  // Inside ebru's own app, its splash stays until the first real screen (sign-in or the person's work) is drawn.
-  useEffect(() => {
-    if (session.state !== 'loading') shellReady();
-  }, [session.state]);
+  // Inside ebru's own app, the app's splash gives way as soon as this page draws its first frame (its own loader
+  // included): from then on the page shows how its loading goes, so a slow sign-in check never reads as ebru being
+  // slow to open.
+  useEffect(() => shellReady(), []);
 
   //sentry knows who and where by ID only, so an issue points at the right person and project
   const userId = session.state === 'in' ? session.user.$id : null;
@@ -80,7 +80,9 @@ export function Root() {
     const landing = readLanding(url);
     const invited = url.searchParams.has('invited');
     if (url.search || url.pathname !== '/') history.replaceState(null, '', `/${location.hash || '#/'}`);
-    const failed = landing?.kind === 'failed' ? new ApiError(401, 'sign_in_failed', landing.reason) : undefined;
+    //google proved the email but it has no invitation yet (or is linked to another google account): say that, not "did not finish"
+    const named = landing?.kind === 'failed' && (landing.reason === 'invite_only' || landing.reason === 'google_account_mismatch');
+    const failed = landing?.kind !== 'failed' ? undefined : named ? new ApiError(403, landing.reason, '') : new ApiError(401, 'sign_in_failed', landing.reason);
     refresh()
       .then(() => setSession((s) => (s.state === 'out' ? { state: 'out', problem: failed ?? s.problem, invited } : s)))
       .catch((e) => setSession({ state: 'out', problem: ApiError.from(e), invited }));

@@ -50,5 +50,6 @@ const KEYS: Record<string, string> = {
   project_provider_disabled: 'error.googleOff',
   user_oauth2_token_invalid: 'error.googleToken',
   sign_in_failed: 'error.signInFailed',
+  google_account_mismatch: 'error.googleAccountMismatch',
   general_bad_request: 'error.generic',
 };
