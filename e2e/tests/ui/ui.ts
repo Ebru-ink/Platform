@@ -13,6 +13,9 @@ const playwrightVersion = (createRequire(import.meta.url)('@playwright/test/pack
 
 //the student this device signs in as (prepare made one per device); nour when the ui tests run on their own
 export const ME = device ? deviceAccount(device).key : 'nour';
+
+//whether this device runs Safari's engine (every desktop browser connects through chromium's door, so the device says)
+export const safariEngine = device?.caps.browser === 'playwright-webkit';
 export const myFirstName = () => account(ME).name.split(' ')[0];
 
 //playwright connects straight to browserstack: no sdk, nothing downloaded or run on the ci machine

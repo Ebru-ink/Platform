@@ -1,6 +1,6 @@
 import { Session } from '../../lib/api.ts';
 import { noisyPng } from '../../lib/png.ts';
-import { APP_URL, expect, fitsTheScreen, ME, press, statePath, test, watchErrors } from './ui.ts';
+import { APP_URL, expect, fitsTheScreen, ME, press, safariEngine, statePath, test, watchErrors } from './ui.ts';
 
 test.describe('a person’s own pages', () => {
   test.use({ storageState: statePath(ME) });
@@ -15,8 +15,9 @@ test.describe('a person’s own pages', () => {
   test('settings change the picture and the language, and say when it is saved', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto(APP_URL + '/#/settings');
-    //the profile card has its own Save; the AI card under it has more ("Save the provider") and its own notes
-    const profile = page.locator('form').filter({ has: page.getByRole('textbox', { name: 'Your name' }) });
+    //the profile card has its own Save; the AI card under it has more ("Save the provider") and its own notes. its name
+    //field is found in either language, since the page turns to Arabic halfway
+    const profile = page.locator('form').filter({ has: page.getByRole('textbox', { name: /Your name|اسمك/ }) });
     await expect(profile).toBeVisible({ timeout: 20_000 });
     await fitsTheScreen(page, 'the settings page');
     await press(profile.getByRole('radio', { name: 'Picture 8' }));
@@ -39,9 +40,7 @@ test.describe('a person’s own pages', () => {
     const shot = noisyPng(256, 256);
     let tries = 0;
     let delivered: Buffer = Buffer.alloc(0);
-    //the feedback travels through ebru's api to sentry; here the test answers in its place, so no report reaches the
-    //team. the screenshot (about 200 KB) also keeps it answerable on every engine: a body over 64 KB is never sent as
-    //a keep-alive request, which safari's engine sends past the test, to the real inbox
+    //the feedback travels through ebru's api to sentry; here the test answers in its place, so no report reaches the team
     await page.route('**/v1/platform/monitor', async (route) => {
       const cors = { 'Access-Control-Allow-Origin': APP_URL, 'Access-Control-Allow-Credentials': 'true' };
       if (route.request().method() === 'OPTIONS') {
@@ -67,6 +66,13 @@ test.describe('a person’s own pages', () => {
     await page.getByRole('textbox', { name: 'Your message' }).fill(said);
     await page.locator('input[type="file"]').setInputFiles({ name: 'board.png', mimeType: 'image/png', buffer: shot });
     await expect(page.getByText('board.png')).toBeVisible();
+    //safari's engine sends sentry's reports past the test's stand-in, straight to the team's inbox, so there the test
+    //stops before Send; sending is checked on the other engines
+    if (safariEngine) {
+      await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+      test.info().annotations.push({ type: 'not sent', description: 'Safari’s engine: Send is checked on the other engines' });
+      return;
+    }
     await press(page.getByRole('button', { name: 'Send', exact: true }));
     await expect(page.getByRole('alert').filter({ hasText: 'It did not send.' })).toBeVisible({ timeout: 30_000 });
     expect(tries, 'the test answered the first report').toBe(1);
