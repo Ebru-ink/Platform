@@ -72,6 +72,7 @@ iPhone 15's size, and real phones: Galaxy S24, Pixel 8, Galaxy M32 (Android 11),
 | Website | every page answers, old links move, a missing page says so; the app's security rules and caching | api/site |
 | The API's edge | alive and ready, CORS for ebru only, sign-in asked for, unknown routes, test routes shut without the key | api/health |
 | Speed | on every device: first byte, page load and content shown, first visit and from the cache | ui/speed |
+| Access | every screen and room: a language, one main landmark, a name for every control, a label for every field, alt text | ui/access |
 | Load | revision checks, board loads, task writes, account checks and Kalem fills under a rising crowd | lib/load.ts |
 
 ## Not covered here
