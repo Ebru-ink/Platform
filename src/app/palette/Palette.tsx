@@ -149,7 +149,7 @@ export function Palette() {
               }
             >
               <img className="palette-face" src={p.portrait} alt="" style={{ '--c': p.hex } as React.CSSProperties} />
-              <span dir="auto">{t('palette.reportOf', { name: p.first })}</span>
+              <span>{t('palette.reportOf', { name: p.first })}</span>
             </Command.Item>
           ))}
         </Command.Group>

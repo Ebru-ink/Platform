@@ -120,7 +120,7 @@ function Requests() {
               <span className="row-words">
                 <b dir="auto">{r.name}</b>
                 <small dir="ltr">{r.email}</small>
-                <small dir="auto">
+                <small>
                   {[r.school, r.team ? t('admin.teamOf', { n: r.team }) : '', formatDay(lang, r.$createdAt.slice(0, 10))].filter(Boolean).join(' · ')}
                 </small>
                 {r.why && (
@@ -235,8 +235,8 @@ function People() {
             <li key={a.id} className="row-item">
               <Avatar name={a.name || a.email} size={38} />
               <span className="row-words">
-                <b dir="auto">
-                  {a.name || a.email}
+                <b>
+                  <span dir="auto">{a.name || a.email}</span>
                   {a.admin && <Badge tone="info">{t('admin.isAdmin')}</Badge>}
                   {!a.signedIn && <Badge tone="warn">{t('team.pending')}</Badge>}
                 </b>

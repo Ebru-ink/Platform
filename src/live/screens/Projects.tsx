@@ -65,7 +65,7 @@ export function ProjectsView({ list, error, onRetry }: { list: ProjectRow[] | nu
       <header className="page-head page-head-row">
         <div>
           <p className="eyebrow">{t('projects.title')}</p>
-          <h1 className="page-title" dir="auto">
+          <h1 className="page-title">
             {list.length === 0 ? t('projects.sayNone') : next ? t(daysLeft(next) > 0 ? 'projects.sayNext' : 'projects.sayDue', { name: next.name, n: daysLeft(next) }) : t('projects.sayArchived')}
           </h1>
           <p className="page-lead">{list.length === 0 ? t('projects.leadNone') : t('projects.leadSome', { n: open.length })}</p>

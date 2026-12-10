@@ -231,7 +231,8 @@ html[data-kalem-wide] {
   flex-direction: column;
   gap: 22px;
   padding-block: 4px 8px;
-  scrollbar-width: thin;
+  /* the bar sits on the inline-end side in both directions: keep the words clear of it */
+  padding-inline-end: 10px;
 }
 
 .kl-thread > .progress,
@@ -507,6 +508,7 @@ html[data-kalem-wide] {
 
 .kl-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   padding: 10px 10px 8px;
   border-radius: 16px;
@@ -541,6 +543,7 @@ html[data-kalem-wide] {
 .kl-form-row {
   display: flex;
   align-items: center;
+  min-width: 0;
   gap: 8px;
 }
 
@@ -770,15 +773,16 @@ html[data-kalem-wide] {
   }
 }
 
-/* where the task panel covers the whole screen, Kalem opens as a bottom sheet over it and the bottom nav */
+/* on a phone Kalem covers the whole screen, over the task panel and the bottom nav, and the page behind stays still */
 @media (max-width: 860px) {
   .kl {
     z-index: var(--layer-full-panel);
-    inset: 44px 0 0;
+    inset: 0;
     width: auto;
+    padding-top: env(safe-area-inset-top, 0px);
     border-inline-end: 0;
-    border-radius: 22px 22px 0 0;
-    box-shadow: 0 -20px 60px rgb(0 0 0 / 55%);
+    border-radius: 0;
+    box-shadow: none;
     transform: translateY(110%);
   }
 
@@ -789,6 +793,18 @@ html[data-kalem-wide] {
   /* open, in either direction (the line above would otherwise win in Arabic) */
   .kl[data-on='true'] {
     transform: none;
+    box-shadow: none;
+  }
+
+  html:has(.app[data-kalem]),
+  html:has(.app[data-kalem]) body {
+    overflow: hidden;
+  }
+
+  .kl-thread,
+  .kl-pane,
+  .kl-form textarea {
+    overscroll-behavior: contain;
   }
 
   .kl-widen {

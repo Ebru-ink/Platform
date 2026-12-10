@@ -5,21 +5,52 @@
   grid-template-columns: var(--rail) minmax(0, 1fr);
 }
 
+/* Feedback: the thanks take the form's place, in a card as wide and at least as tall, centred inside */
+
+.feedback-thanks {
+  align-content: center;
+  gap: 12px;
+}
+
+.feedback-thanks .page-lead {
+  margin-top: 0;
+  color: var(--fg-2);
+}
+
+.feedback-thanks-title {
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 550;
+  letter-spacing: -0.03em;
+}
+
+.feedback-thanks-title:focus {
+  outline: none;
+}
+
 /* Projects */
 
+/* as many cards per row as fit; the last row's cards grow to share the whole row, all of one height */
 .project-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 16px;
+}
+
+.project-grid > li {
+  display: flex;
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .project-card {
   position: relative;
   display: grid;
   grid-template-rows: auto auto 1fr auto;
+  flex: 1 1 auto;
   gap: 6px;
+  min-width: 0;
   min-height: 188px;
-  height: 100%;
   padding: 22px;
   border-radius: var(--r-l);
   background: var(--surface);

@@ -16,7 +16,7 @@ export function KalemAsk({ question, label }: { question: string; label?: string
       </span>
       <span className="kalem-ask-words">
         <b>{label ?? t('kalem.askHere')}</b>
-        <small dir="auto">{question}</small>
+        <small>{question}</small>
       </span>
     </button>
   );

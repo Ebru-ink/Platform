@@ -99,8 +99,8 @@ export function TeamPage({ project, user }: { project: string; user: User }) {
                 <li key={p.member} className="person">
                   <Avatar name={p.name} hex={drawnAs?.hex ?? HEX[p.ink] ?? HEX.bone} size={40} />
                   <span className="person-words">
-                    <b dir="auto">
-                      {p.name}
+                    <b>
+                      <span dir="auto">{p.name}</span>
                       {p.you && <Badge tone="info">{t('team.you')}</Badge>}
                       {p.owner && <Badge>{t('team.owner')}</Badge>}
                       {!p.joined && <Badge tone="warn">{t('team.pending')}</Badge>}

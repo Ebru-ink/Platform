@@ -43,15 +43,21 @@ export function Welcome({ problem, invited, onSignedIn }: { problem?: ApiError; 
   const [userId, setUserId] = useState<string | null>(null);
   const [busy, setBusy] = useState<'' | 'google' | 'send' | 'verify'>('');
   const [error, setError] = useState<string>(problem ? problemText(t, problem) : '');
+  const [closed, setClosed] = useState(false);
 
   const google = async () => {
     setBusy('google');
     setError('');
+    setClosed(false);
     // Inside ebru's own app the app signs in natively; a browser goes to Google and comes back.
     if (!shellSignsIn) return auth.google();
     try {
       if (await signInThroughShell()) await onSignedIn();
-      else setBusy('');
+      else {
+        //the person closed the native sign-in: say so, calmly
+        setClosed(true);
+        setBusy('');
+      }
     } catch (e) {
       setError(problemText(t, ApiError.from(e)));
       setBusy('');
@@ -61,6 +67,7 @@ export function Welcome({ problem, invited, onSignedIn }: { problem?: ApiError; 
   const sendCode = async () => {
     setBusy('send');
     setError('');
+    setClosed(false);
     try {
       setUserId(await auth.sendCode(email));
     } catch (e) {
@@ -73,6 +80,7 @@ export function Welcome({ problem, invited, onSignedIn }: { problem?: ApiError; 
     if (!userId) return;
     setBusy('verify');
     setError('');
+    setClosed(false);
     try {
       await auth.verifyCode(userId, code);
       await onSignedIn();
@@ -113,6 +121,12 @@ export function Welcome({ problem, invited, onSignedIn }: { problem?: ApiError; 
             <GoogleG />
             <span>{t('welcome.google')}</span>
           </button>
+
+          {closed && (
+            <p className="inline-note" role="status">
+              {t('welcome.googleClosed')}
+            </p>
+          )}
 
           <p className="wl-or">
             <span>{t('welcome.or')}</span>

@@ -612,14 +612,20 @@
   gap: 8px;
 }
 
+/* the field takes its own row; the buttons under it share the next one, a lone one across all of it */
 .work-link {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
+.work-link > .btn {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
 .work-link input {
-  grid-column: 1 / -1;
+  flex: 1 1 100%;
   min-width: 0;
   min-height: 46px;
   padding: 8px 12px;

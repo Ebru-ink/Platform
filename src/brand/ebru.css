@@ -36,36 +36,47 @@ html {
   background: var(--ink);
   color: var(--bone);
   -webkit-text-size-adjust: 100%;
-  scrollbar-color: rgb(244 236 224 / 26%) var(--ink);
 }
 
-/* Every scrollbar in ebru: thin and round, drawn in the ink of the surface it scrolls (its text colour), on no track.
-   Surfaces that need another tone set scrollbar-color themselves. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, currentColor 28%, transparent) transparent;
-}
-
-/* Browsers without scrollbar-color (older Safari) get the same look through the WebKit parts. */
-@supports not (scrollbar-color: auto) {
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+/* Every scrollbar in ebru on a mouse: thin and round, drawn in the ink of the surface it scrolls (its text colour), on
+   no track, faint at rest and clearer while the pointer is over that scroller. Touch screens keep their own bars (a
+   forced colour turns Android's fading overlay bar into a permanent one). Surfaces that need another tone set
+   scrollbar-color themselves. */
+@media (hover: hover) and (pointer: fine) {
+  html {
+    scrollbar-color: rgb(244 236 224 / 20%) var(--ink);
   }
 
-  ::-webkit-scrollbar-track,
-  ::-webkit-scrollbar-corner {
-    background: transparent;
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, currentColor 16%, transparent) transparent;
   }
 
-  ::-webkit-scrollbar-thumb {
-    border: 3px solid transparent;
-    border-radius: 999px;
-    background: color-mix(in srgb, currentColor 30%, transparent) padding-box;
+  *:not(html):hover {
+    scrollbar-color: color-mix(in srgb, currentColor 40%, transparent) transparent;
   }
 
-  ::-webkit-scrollbar-thumb:hover {
-    background-color: color-mix(in srgb, currentColor 50%, transparent);
+  /* Browsers without scrollbar-color (older Safari) get the same look through the WebKit parts. */
+  @supports not (scrollbar-color: auto) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      border: 3px solid transparent;
+      border-radius: 999px;
+      background: color-mix(in srgb, currentColor 16%, transparent) padding-box;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: color-mix(in srgb, currentColor 40%, transparent);
+    }
   }
 }
 
@@ -119,6 +130,15 @@ button {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+/* short user text keeps its own direction for its letters but sits where the page's lines start, so an English name in an
+   Arabic page is not thrown to the other side; paragraphs, lists and fields read in their own direction */
+:is(h1, h2, h3, h4, b, strong, span, small, em, q, s)[dir='auto'],
+:is(h1, h2, h3, h4, b, strong, span, small, em, q, s)[dir='ltr'] {
+  /* chromium knows only the prefixed name */
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
 }
 
 img,
