@@ -36,7 +36,8 @@ for (let round = 0; round < 4 && left.length > 0; round++) {
   for (const user of left) {
     try {
       const session = await sessionOf(user.email);
-      const res = await session.action('projects', 'POST', '/me/delete', { confirm: user.email });
+      //someone with many projects takes a while: every project they were alone in goes with its rows and files
+      const res = await session.action('projects', 'POST', '/me/delete', { confirm: user.email }, undefined, 120_000);
       if (res.ok()) {
         report.push({ email: user.email, how: 'deleted by the app' });
         sessions.delete(user.email);

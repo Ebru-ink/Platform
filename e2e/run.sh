@@ -26,6 +26,12 @@ echo "run $EBRU_RUN, suite $EBRU_SUITE, devices ${EBRU_DEVICES:-default}"
 npm ci --ignore-scripts --no-audit --no-fund || exit 1
 status=0
 
+# every step's output passes through lib/redact.ts, so no key, token or cookie reaches the log
+quiet() {
+  "$@" 2>&1 | node lib/redact.ts
+  return "${PIPESTATUS[0]}"
+}
+
 # what the page looked like when a test failed (its accessibility snapshot), so a failure can be read from the log
 show_failures() {
   find results -name error-context.md 2>/dev/null | sort | head -n 12 | while read -r file; do
@@ -34,21 +40,28 @@ show_failures() {
   done
 }
 
+# the results are kept as the run's artifact; they are cleaned the same way first
+finish() {
+  node lib/redact.ts results
+  exit "$status"
+}
+
 case "$EBRU_SUITE" in
   cleanup)
-    node lib/cleanup.ts || status=1
-    exit $status
+    quiet node lib/cleanup.ts || status=1
+    finish
     ;;
   load)
-    node lib/load.ts || status=1
-    node lib/cleanup.ts || status=1
-    exit $status
+    quiet node lib/load.ts || status=1
+    quiet node lib/cleanup.ts || status=1
+    finish
     ;;
 esac
 
-if ! node lib/prepare.ts; then
-  node lib/cleanup.ts
-  exit 1
+if ! quiet node lib/prepare.ts; then
+  quiet node lib/cleanup.ts
+  status=1
+  finish
 fi
 
 if [ "$EBRU_SUITE" != "ui" ]; then
@@ -57,13 +70,13 @@ if [ "$EBRU_SUITE" != "ui" ]; then
     api_specs="tests/api/health.spec.ts tests/api/auth.spec.ts tests/api/projects.spec.ts"
   fi
   # shellcheck disable=SC2086
-  node_modules/.bin/playwright test $api_specs || status=1
+  quiet node_modules/.bin/playwright test $api_specs || status=1
 fi
 
 if [ "$EBRU_SUITE" != "api" ]; then
-  node lib/browsers.ts || status=1
+  quiet node lib/browsers.ts || status=1
 fi
 
-[ "$status" -ne 0 ] && show_failures
-node lib/cleanup.ts || status=1
-exit $status
+[ "$status" -ne 0 ] && show_failures | node lib/redact.ts
+quiet node lib/cleanup.ts || status=1
+finish

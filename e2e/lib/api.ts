@@ -169,16 +169,16 @@ export class Session {
     await expectOk(await this.call('POST', '/v1/platform/auth/refresh'), `refresh ${this.email}`);
   }
 
-  call(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, data?: unknown, headers?: Record<string, string>) {
-    return this.ctx.fetch(path, { method, data, headers });
+  call(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, data?: unknown, headers?: Record<string, string>, timeout?: number) {
+    return this.ctx.fetch(path, { method, data, headers, timeout });
   }
 
   /** One of the domain services, as the web app calls it: /v1/platform/actions/<service><path>. */
-  async action(service: 'projects' | 'board' | 'kalem' | 'brief', method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, data?: unknown, headers?: Record<string, string>) {
+  async action(service: 'projects' | 'board' | 'kalem' | 'brief', method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, data?: unknown, headers?: Record<string, string>, timeout?: number) {
     const paced = countsForKalem(service, method, path);
     for (let attempt = 0; ; attempt++) {
       if (paced) await kalemTurn(this.email);
-      const res = await this.call(method, `/v1/platform/actions/${service}${path}`, data, headers);
+      const res = await this.call(method, `/v1/platform/actions/${service}${path}`, data, headers, timeout);
       //"kalem needs a moment": another worker used this person's minute, so try again once it has passed
       if (paced && res.status() === 429 && attempt < 2 && (await problemCode(res)) === 'slow_down') {
         await sleep(61_000);
