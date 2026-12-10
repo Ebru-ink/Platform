@@ -24,6 +24,9 @@ function detect(): Shell | null {
 
 /** The shell this page runs in, or null in a browser. */
 export const shell = detect();
+if (shell && typeof document !== 'undefined') {
+  document.documentElement.dataset.shell = shell.platform;
+}
 
 type Outgoing = { type: 'ready' } | { type: 'google'; id: string; lang: 'en' | 'ar' };
 type Reply = { id: string; type: 'handoff'; code: string } | { id: string; type: 'failed'; reason: 'cancelled' | 'failed' | 'offline' | 'invite_only' };
