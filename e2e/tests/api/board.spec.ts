@@ -41,8 +41,9 @@ test.describe('the board', () => {
     });
     expect(proof.kind).toBe('link');
 
+    //handed in means done by its owner and not yet accepted: a teammate's check accepts it or sends it back
     const handed = await nour.json<TaskRow>('board', 'POST', `/tasks/${made.$id}/deliver`, { version: started.version });
-    expect(handed.status).toBe('review');
+    expect(handed).toMatchObject({ status: 'done', accepted: false });
 
     const own = await nour.action('board', 'POST', `/tasks/${made.$id}/review`, { version: handed.version, accept: true, note: '' });
     expect(own.status(), 'the person who did the work does not check it').toBeGreaterThanOrEqual(400);
@@ -62,9 +63,11 @@ test.describe('the board', () => {
   test('Kalem sizes a task nobody sized, and reads its proof (through the simulator)', async ({ as }) => {
     const nour = await as('nour');
     const { project, member } = await newProject(nour);
+    //a task made without points waits for Kalem's estimate
     const made = await nour.json<TaskRow>('board', 'POST', '/tasks', {
-      project: project.$id, title: 'Write the final report chapter', points: 0, pointsBy: 'pending', owners: [{ member: member.$id }], due: day(9), status: 'todo',
+      project: project.$id, title: 'Write the final report chapter', owners: [{ member: member.$id }], due: day(9), status: 'todo',
     });
+    expect(made.pointsBy).toBe('pending');
     await expect.poll(async () => (await task(nour, made.$id)).pointsBy, { timeout: 60_000, intervals: [2_000] }).toBe('kalem');
     expect([1, 2, 3, 5, 8, 13]).toContain((await task(nour, made.$id)).points);
 

@@ -159,6 +159,16 @@ export async function press(target: Locator) {
   await target.dispatchEvent('click');
 }
 
+/**
+ * A control's name as a screen reader says it. The app wraps every word it fills into a label (a task's title, a
+ * person's name) in the invisible marks that keep that word's own direction beside Arabic or English; nobody hears
+ * them, so the match skips them.
+ */
+export function said(name: string): RegExp {
+  const marks = '[\\u2066-\\u2069]*';
+  return new RegExp(`^${marks}${[...name].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(marks)}${marks}$`);
+}
+
 /** Errors the page throws while a test runs; a test ends by checking there were none. */
 export function watchErrors(page: Page): string[] {
   const errors: string[] = [];

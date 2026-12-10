@@ -29,8 +29,10 @@ test.describe('files for proof', () => {
     const proof = await nour.json<{ $id: string; file: string }>('board', 'POST', '/evidence', { task: made.$id, kind: 'screenshot', title: 'Survey chart', note: 'Answers by year', file: upload.id });
     expect(proof.file).toBe(upload.id);
 
-    const mine = await nour.call('GET', `${route}/${upload.id}/download`);
-    expect(mine.status()).toBeLessThan(400);
+    //a new file is checked first (under a second usually); it opens once it has passed
+    await expect
+      .poll(async () => (await nour.call('GET', `${route}/${upload.id}/download`)).status(), { timeout: 30_000, intervals: [500, 1_000, 2_000] })
+      .toBeLessThan(400);
     const teammate = await omar.session.call('GET', `${route}/${upload.id}/download`);
     expect(teammate.status()).toBeLessThan(400);
     const stranger = await laila.call('GET', `${route}/${upload.id}/download`);

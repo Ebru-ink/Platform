@@ -19,8 +19,11 @@ test.describe('proof', () => {
     await press(page.getByRole('button', { name: 'Hand in', exact: true }));
     const sheet = page.getByRole('complementary', { name: title });
     await expect(sheet).toHaveAttribute('data-on', 'true');
-    await press(sheet.getByRole('button', { name: 'Add a link' }));
-    await sheet.getByRole('textbox', { name: 'A link that shows the work' }).fill('https://ebru.ink/');
+    //with no proof yet, the panel opens its link field at once instead of an "Add a link" button
+    const link = sheet.getByRole('textbox', { name: 'A link that shows the work' });
+    await expect(link).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Add a link' })).toHaveCount(0);
+    await link.fill('https://ebru.ink/');
     await press(sheet.getByRole('button', { name: 'Add the link' }));
     await expect(sheet.locator('ul.pieces > li').first()).toBeVisible({ timeout: 20_000 });
     await fitsTheScreen(page, 'the task panel with its proof');

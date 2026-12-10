@@ -1,7 +1,7 @@
 import { Session } from '../../lib/api.ts';
 import { tag } from '../../lib/env.ts';
 import { day, newProject } from '../fixtures.ts';
-import { expect, fitsTheScreen, isPhone, loaded, ME, openRoom, press, statePath, test, watchErrors } from './ui.ts';
+import { expect, fitsTheScreen, isPhone, loaded, ME, openRoom, press, said, statePath, test, watchErrors } from './ui.ts';
 
 test.use({ storageState: statePath(ME) });
 
@@ -28,7 +28,7 @@ test.describe('the board', () => {
     await expect(page.getByText(title)).toBeVisible({ timeout: 20_000 });
     await fitsTheScreen(page, 'the board');
 
-    await press(page.getByRole('button', { name: 'Open Book the room' }));
+    await press(page.getByRole('button', { name: said('Open Book the room') }));
     const sheet = page.getByRole('complementary', { name: 'Book the room' });
     await expect(sheet).toBeVisible();
     await expect(sheet).toHaveAttribute('data-on', 'true');

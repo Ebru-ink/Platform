@@ -1,4 +1,5 @@
 import { Session } from '../../lib/api.ts';
+import { noisyPng } from '../../lib/png.ts';
 import { APP_URL, expect, fitsTheScreen, ME, press, statePath, test, watchErrors } from './ui.ts';
 
 test.describe('a person’s own pages', () => {
@@ -14,33 +15,40 @@ test.describe('a person’s own pages', () => {
   test('settings change the picture and the language, and say when it is saved', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto(APP_URL + '/#/settings');
-    await expect(page.getByRole('textbox', { name: 'Your name' })).toBeVisible({ timeout: 20_000 });
+    //the profile card has its own Save; the AI card under it has more ("Save the provider") and its own notes
+    const profile = page.locator('form').filter({ has: page.getByRole('textbox', { name: 'Your name' }) });
+    await expect(profile).toBeVisible({ timeout: 20_000 });
     await fitsTheScreen(page, 'the settings page');
-    await press(page.getByRole('radio', { name: 'Picture 8' }));
-    await press(page.getByRole('button', { name: 'Save' }).first());
-    await expect(page.getByText('Saved.').first()).toBeVisible({ timeout: 20_000 });
+    await press(profile.getByRole('radio', { name: 'Picture 8' }));
+    await press(profile.getByRole('button', { name: 'Save', exact: true }));
+    await expect(profile.getByRole('status')).toHaveText('Saved.');
 
-    await press(page.getByRole('button', { name: 'العربية' }));
-    await press(page.getByRole('button', { name: 'Save' }).first());
-    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl', { timeout: 20_000 });
+    await press(profile.getByRole('button', { name: 'العربية' }));
+    await press(profile.getByRole('button', { name: 'Save', exact: true }));
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(profile.getByRole('status')).toHaveText(/^(Saved\.|تم الحفظ\.)$/);
     await fitsTheScreen(page, 'the Arabic settings page');
-    await press(page.getByRole('button', { name: 'English' }));
-    await press(page.getByRole('button', { name: /^(Save|حفظ)$/ }).first());
-    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr', { timeout: 20_000 });
+    await press(profile.getByRole('button', { name: 'English' }));
+    await press(profile.getByRole('button', { name: /^(Save|حفظ)$/ }));
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     expect(errors).toEqual([]);
   });
 
-  test('feedback says plainly when it did not send, and thanks only once it arrived', async ({ page }) => {
+  test('feedback with a screenshot says plainly when it did not send, and thanks only once it arrived', async ({ page }) => {
+    const said = 'End-to-end test: the board loads well on this device.';
+    const shot = noisyPng(256, 256);
     let tries = 0;
-    let delivered = '';
-    //the feedback travels through ebru's api to sentry; here the test stands in for it, so no report reaches the team
+    let delivered: Buffer = Buffer.alloc(0);
+    //the feedback travels through ebru's api to sentry; here the test answers in its place, so no report reaches the
+    //team. the screenshot (about 200 KB) also keeps it answerable on every engine: a body over 64 KB is never sent as
+    //a keep-alive request, which safari's engine sends past the test, to the real inbox
     await page.route('**/v1/platform/monitor', async (route) => {
       const cors = { 'Access-Control-Allow-Origin': APP_URL, 'Access-Control-Allow-Credentials': 'true' };
       if (route.request().method() === 'OPTIONS') {
         await route.fulfill({ status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': '*' } });
         return;
       }
-      const envelope = route.request().postData() ?? '';
+      const envelope = route.request().postDataBuffer() ?? Buffer.alloc(0);
       if (!envelope.includes('"type":"feedback"')) {
         await route.fulfill({ status: 200, body: '{}', headers: cors });
         return;
@@ -56,14 +64,19 @@ test.describe('a person’s own pages', () => {
     await page.goto(APP_URL + '/#/feedback');
     await expect(page.getByRole('heading', { name: 'Tell us what happened' })).toBeVisible({ timeout: 20_000 });
     await fitsTheScreen(page, 'the feedback page');
-    await page.getByRole('textbox', { name: 'Your message' }).fill('End-to-end test: the board loads well on this device.');
-    await press(page.getByRole('button', { name: 'Send' }));
+    await page.getByRole('textbox', { name: 'Your message' }).fill(said);
+    await page.locator('input[type="file"]').setInputFiles({ name: 'board.png', mimeType: 'image/png', buffer: shot });
+    await expect(page.getByText('board.png')).toBeVisible();
+    await press(page.getByRole('button', { name: 'Send', exact: true }));
     await expect(page.getByRole('alert').filter({ hasText: 'It did not send.' })).toBeVisible({ timeout: 30_000 });
+    expect(tries, 'the test answered the first report').toBe(1);
     await expect(page.getByRole('heading', { name: 'Thank you. It reached us.' })).toHaveCount(0);
 
-    await press(page.getByRole('button', { name: 'Send' }));
+    //the message and the screenshot are still there, so trying again is one press
+    await press(page.getByRole('button', { name: 'Send', exact: true }));
     await expect(page.getByRole('heading', { name: 'Thank you. It reached us.' })).toBeVisible({ timeout: 30_000 });
-    expect(delivered).toContain('End-to-end test: the board loads well on this device.');
+    expect(delivered.includes(said)).toBe(true);
+    expect(delivered.length, 'the screenshot went with it').toBeGreaterThan(shot.length);
   });
 });
 
