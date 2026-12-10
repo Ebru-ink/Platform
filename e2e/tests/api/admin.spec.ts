@@ -1,9 +1,10 @@
 import { request } from '@playwright/test';
 import { API_URL, SITE_URL, freshEmail } from '../../lib/env.ts';
-import { account } from '../../lib/api.ts';
+import { account, NO_ADMIN, readRun } from '../../lib/api.ts';
 import { expect, test } from '../fixtures.ts';
 
 test.describe('running ebru (admins)', () => {
+  test.skip(!readRun().admin, NO_ADMIN);
   test('an admin sees people, turns ebru’s own AI off and on for one, and invites someone', async ({ as, kit }) => {
     const admin = await as('admin');
     const people = await admin.json<{ people: { id: string; email: string; ai: boolean }[] }>('projects', 'GET', '/admin/people?q=e2e-');

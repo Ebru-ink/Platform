@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Session } from './api.ts';
+import { readRun, Session } from './api.ts';
 import { deviceAccount, pickDevices, type Device } from './devices.ts';
 import { RESULTS_DIR, secret } from './env.ts';
 
@@ -102,7 +102,7 @@ await Promise.all(
     for (let d = queue.shift(); d; d = queue.shift()) {
       const started = Date.now();
       try {
-        await freshSignIns([deviceAccount(d).key, 'admin']);
+        await freshSignIns([deviceAccount(d).key, ...(readRun().admin ? ['admin'] : [])]);
       } catch (e) {
         console.log(`[${d.key}] could not refresh its sign-in: ${(e as Error).message}`);
       }

@@ -1,4 +1,4 @@
-import { Session } from '../../lib/api.ts';
+import { NO_ADMIN, readRun, Session } from '../../lib/api.ts';
 import { noisyPng } from '../../lib/png.ts';
 import { APP_URL, expect, fitsTheScreen, ME, press, safariEngine, statePath, test, watchErrors } from './ui.ts';
 
@@ -88,6 +88,7 @@ test.describe('a person’s own pages', () => {
 
 test.describe('the admins’ page', () => {
   test.describe('for an admin', () => {
+    test.skip(!readRun().admin, NO_ADMIN);
     test.use({ storageState: statePath('admin') });
     test('shows the requests and the people', async ({ page }) => {
       await page.goto(APP_URL + '/#/admin');

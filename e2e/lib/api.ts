@@ -238,7 +238,12 @@ export function account(key: string): Account {
 /** What prepare made for the whole run, beside the accounts. */
 export interface RunSetup {
   outsideProject: string;
+  /** Whether the api let this run make its admin test account (EBRU_E2E_ADMIN on the api). */
+  admin: boolean;
 }
+
+/** Why the admin tests are skipped in a run without an admin account. */
+export const NO_ADMIN = 'admin test accounts are off on the api (EBRU_E2E_ADMIN), so the admins’ page was not tested';
 
 const runPath = join(AUTH_DIR, 'run.json');
 
