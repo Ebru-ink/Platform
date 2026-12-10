@@ -127,8 +127,12 @@ async function student(n: number, who: Person) {
       await board(who);
     } else if (roll < 0.4) {
       await call(who, 'account', 'GET', '/v1/platform/auth/account');
-    } else if (roll < 0.47) {
+    } else if (roll < 0.44) {
+      //the api's own check of the database: one hop inside, measured against health below
       await call(who, 'ready', 'GET', '/readyz');
+    } else if (roll < 0.47) {
+      //the api alone, nothing behind it: the network between this machine and the api
+      await call(who, 'health', 'GET', '/healthz');
     } else if (roll < 0.5 && who.kalem.filter((at) => Date.now() - at < 61_000).length < 4) {
       //kalem answers a person six times a minute at most; the crowd stays under it
       who.kalem.push(Date.now());
