@@ -80,6 +80,12 @@ html {
   }
 }
 
+/* Inside the Android app, inner scrollers keep their fading overlay while softening the thumb to match the ink. */
+:where(html[data-shell='android']) * {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 24%, transparent) transparent;
+}
+
 body {
   margin: 0;
   background: var(--ink);
