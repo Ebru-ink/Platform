@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { devices, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
+import { devices, type AndroidDevice, type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { account, statePath } from '../../lib/api.ts';
 import { deviceAccount, deviceByKey, type Device } from '../../lib/devices.ts';
-import { APP_URL, RUN, secret } from '../../lib/env.ts';
+import { API_URL, APP_URL, RUN, secret } from '../../lib/env.ts';
 import { test as base, expect } from '../fixtures.ts';
 
 export { APP_URL, expect, statePath };
@@ -58,57 +58,76 @@ function contextFor(d: Device, storageState: BrowserContextOptions['storageState
 
 const failedHere: string[] = [];
 
-export const test = base.extend<object, { remoteBrowser: Browser | null }>({
-  //a computer's browser is one browserstack session for the device's run; each test gets a fresh context in it
-  remoteBrowser: [
+interface Remote {
+  browser?: Browser;
+  phone?: { device: AndroidDevice; context: BrowserContext };
+}
+
+export const test = base.extend<object, { remote: Remote }>({
+  //one browserstack session for the device's run: a computer's browser, or a real phone's chrome. starting a phone can
+  //take minutes, so the wait has its own clock, not a test's
+  remote: [
     async ({ playwright }, use) => {
-      if (!device || device.kind !== 'desktop') {
-        await use(null);
+      if (!device) {
+        await use({});
         return;
       }
-      const browser = await quietly(playwright.chromium.connect(endpoint(device, `${device.label} · ${RUN}`), { timeout: 180_000 }));
-      await use(browser);
-      const last = await browser.newContext().then((c) => c.newPage()).catch(() => null);
+      const name = `${device.label} · ${RUN}`;
+      if (device.kind === 'desktop') {
+        const browser = await quietly(playwright.chromium.connect(endpoint(device, name), { timeout: 300_000 }));
+        await use({ browser });
+        const last = await browser.newContext().then((c) => c.newPage()).catch(() => null);
+        if (last) await markSession(last, failedHere);
+        await browser.close().catch(() => {});
+        return;
+      }
+      const phone = await quietly(playwright._android.connect(endpoint(device, name), { timeout: 300_000 }));
+      await phone.shell('am force-stop com.android.chrome');
+      const context = await phone.launchBrowser({ locale: 'en-GB' });
+      await use({ phone: { device: phone, context } });
+      const last = await context.newPage().catch(() => null);
       if (last) await markSession(last, failedHere);
-      await browser.close().catch(() => {});
+      await context.close().catch(() => {});
+      await phone.close().catch(() => {});
     },
-    { scope: 'worker' },
+    { scope: 'worker', timeout: 360_000 },
   ],
 
-  //starting a real phone's session can take minutes; that wait has its own clock, not the test's
-  page: [async ({ remoteBrowser, playwright, storageState }, use, testInfo) => {
+  page: async ({ remote, playwright, storageState }, use, testInfo) => {
     const done = () => {
       if (testInfo.status !== testInfo.expectedStatus) failedHere.push(testInfo.title);
     };
-    if (!device) {
-      //on its own, the suite drives a local chromium
-      const browser = await playwright.chromium.launch();
-      const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB', storageState });
-      await use(await context.newPage());
-      await browser.close();
-      return;
-    }
-    if (device.kind === 'desktop') {
-      const context = await remoteBrowser!.newContext(contextFor(device, storageState));
+    if (remote.browser) {
+      const context = await remote.browser.newContext(contextFor(device!, storageState));
       await use(await context.newPage());
       done();
       await context.close().catch(() => {});
       return;
     }
-    //a real phone is its own session per test, its chrome started clean and given the student's sign-in
-    const phone = await quietly(playwright._android.connect(endpoint(device, `${testInfo.title} · ${device.label}`), { timeout: 300_000 }));
-    await phone.shell('am force-stop com.android.chrome');
-    const context = await phone.launchBrowser({ locale: 'en-GB' });
-    if (typeof storageState === 'string') {
-      const saved = JSON.parse(readFileSync(storageState, 'utf8')) as { cookies: Parameters<typeof context.addCookies>[0] };
-      await context.addCookies(saved.cookies);
+    if (remote.phone) {
+      //a phone's chrome keeps one profile, so each test starts it clean: no cookies or stored data from the test before,
+      //then this test's sign-in
+      const { context } = remote.phone;
+      const page = await context.newPage();
+      await context.clearCookies();
+      const cdp = await context.newCDPSession(page);
+      for (const origin of [APP_URL, API_URL]) await cdp.send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' }).catch(() => {});
+      await cdp.detach().catch(() => {});
+      if (typeof storageState === 'string') {
+        const saved = JSON.parse(readFileSync(storageState, 'utf8')) as { cookies: Parameters<typeof context.addCookies>[0] };
+        await context.addCookies(saved.cookies);
+      }
+      await use(page);
+      done();
+      await page.close().catch(() => {});
+      return;
     }
-    const page = context.pages()[0] ?? (await context.newPage());
-    await use(page);
-    await markSession(page, testInfo.status !== testInfo.expectedStatus ? [testInfo.title] : []);
-    await context.close().catch(() => {});
-    await phone.close().catch(() => {});
-  }, { scope: 'test', timeout: 360_000 }],
+    //on its own, the suite drives a local chromium
+    const browser = await playwright.chromium.launch();
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB', storageState });
+    await use(await context.newPage());
+    await browser.close();
+  },
 });
 
 /**
