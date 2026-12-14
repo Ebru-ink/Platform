@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="54" viewBox="0 0 224 54" fill="none" role="img" aria-label="Powered by Enzonic">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="224" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0d1117" />
+      <stop offset="100%" stop-color="#11181c" />
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0" y1="0" x2="224" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#b2ff00" stop-opacity="0.45" />
+      <stop offset="50%" stop-color="#30363d" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#b2ff00" stop-opacity="0.28" />
+    </linearGradient>
+    <linearGradient id="enzTop" x1="0%" y1="0%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="30%" stop-color="#e2ff54" />
+      <stop offset="100%" stop-color="#b2ff00" />
+    </linearGradient>
+    <linearGradient id="enzTopBevel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#84cc16" />
+      <stop offset="100%" stop-color="#365314" />
+    </linearGradient>
+    <linearGradient id="enzSpine" x1="0%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#d9ff38" />
+      <stop offset="45%" stop-color="#b2ff00" />
+      <stop offset="100%" stop-color="#65a30d" />
+    </linearGradient>
+    <linearGradient id="enzMid" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="40%" stop-color="#b2ff00" />
+      <stop offset="100%" stop-color="#65a30d" />
+    </linearGradient>
+    <linearGradient id="enzMidBevel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4d7c0f" />
+      <stop offset="100%" stop-color="#1e3a07" />
+    </linearGradient>
+    <linearGradient id="enzBot" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d9ff38" />
+      <stop offset="60%" stop-color="#b2ff00" />
+      <stop offset="100%" stop-color="#4d7c0f" />
+    </linearGradient>
+    <linearGradient id="enzBotBevel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#365314" />
+      <stop offset="100%" stop-color="#142603" />
+    </linearGradient>
+    <filter id="enzGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="0" stdDeviation="1.4" flood-color="#b2ff00" flood-opacity="0.7" />
+    </filter>
+  </defs>
+
+  <rect x="0.75" y="0.75" width="222.5" height="52.5" rx="12" fill="url(#bgGrad)" stroke="url(#borderGrad)" stroke-width="1.5" />
+
+  <g transform="translate(18, 10) scale(0.95)" filter="url(#enzGlow)">
+    <path d="M 8.5 4 L 27.5 4 L 22.5 9.5 L 12.5 9.5 Z" fill="url(#enzTop)" />
+    <path d="M 12.5 9.5 L 22.5 9.5 L 20 12 L 11.5 12 Z" fill="url(#enzTopBevel)" />
+    <path d="M 8.5 4 L 13.5 4 L 7 31 L 2 31 Z" fill="url(#enzSpine)" />
+    <path d="M 10.5 14.5 L 23 14.5 L 19 18.5 L 9 18.5 Z" fill="url(#enzMid)" />
+    <path d="M 9 18.5 L 19 18.5 L 17.5 20.5 L 8.2 20.5 Z" fill="url(#enzMidBevel)" />
+    <path d="M 7.5 24.5 L 27.5 24.5 L 23.5 29 L 4 29 Z" fill="url(#enzBot)" />
+    <path d="M 4 29 L 23.5 29 L 21.5 31 L 2 31 Z" fill="url(#enzBotBevel)" />
+    <circle cx="27.5" cy="17.5" r="2.2" fill="#ffffff" />
+  </g>
+
+  <line x1="62" y1="13" x2="62" y2="41" stroke="#263038" stroke-width="1" />
+
+  <text x="74" y="22" fill="#9ca8b4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="600" letter-spacing="1.4">POWERED BY</text>
+  <text x="74" y="40" fill="#f5f7fa" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18.5" font-weight="700" letter-spacing="-0.3">Enzonic <tspan fill="#b2ff00">Cloud</tspan></text>
+</svg>

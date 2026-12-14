@@ -1,50 +1,57 @@
+<div align="center">
+
 # ebru · Platform
 
-The board itself: where a team's work is seen, proven and shared before anyone drowns.
+<p>
+The board itself: where a student team's work is planned, proven,<br />
+and shared fairly before anyone burns out.
+</p>
 
-**Private for now.** Live at [app.ebru.ink](https://app.ebru.ink).
+<p>
+<a href="https://app.ebru.ink"><b>Open app.ebru.ink</b></a>
+&nbsp;·&nbsp;
+<a href="https://ebru.ink"><b>Visit ebru.ink</b></a>
+&nbsp;·&nbsp;
+<a href="https://ebru.ink/download"><b>Windows & Android apps</b></a>
+</p>
 
-## Run it
+<p>
+<a href="https://app.ebru.ink"><img src="https://img.shields.io/badge/beta-app.ebru.ink-f4ece0?style=flat-square&labelColor=08080d" alt="Beta: app.ebru.ink" /></a>
+<a href="https://enzonic.com/cloud"><img src="https://img.shields.io/badge/powered%20by-Enzonic-b2ff00?style=flat-square&labelColor=08080d" alt="Powered by Enzonic" /></a>
+<a href="https://www.browserstack.com"><img src="https://img.shields.io/badge/tested%20with-BrowserStack-2a3df0?style=flat-square&labelColor=08080d" alt="Tested with BrowserStack" /></a>
+</p>
 
-You need Node.js 22 or newer.
+</div>
 
-```bash
-npm install
-npm run dev            # http://localhost:5174
-npm run build          # the finished board, in dist/
-npm run engine:report  # what FairProof and FairGuard compute for the sample team
-```
+<br />
 
-## Inside
+**Invite-only beta.** Live at **[app.ebru.ink](https://app.ebru.ink)**, with full English and Arabic (RTL) support.
+
+## What's inside
 
 | Folder | What it holds |
 | --- | --- |
-| `src/app` | The board: dashboard, board, proof, rubric, guard, report and Kalem |
-| `src/engine` | FairProof, FairGuard and the rubric check, in plain TypeScript |
-| `src/ink`, `src/cinema` | The marbling, painted live with WebGL2 |
+| `src/app` | The workspace: overview, board, proof hand-in, rubric check, workload guard, report, and Kalem |
+| `src/engine` | FairProof, FairGuard, and the rubric checker, written in plain TypeScript |
+| `src/ink`, `src/cinema` | The live WebGL2 Turkish marbling canvas |
 | `src/kalem` | Kalem in 3D |
-| `src/data` | Team Atlas, the fictional sample team |
-| `src/brand` | Colours, type and the wordmark |
+| `src/data` | Team Atlas, the fictional sample team used in demos |
+| `src/brand` | Colors, typography, and the ebru wordmark |
 
-Everything runs in the browser. Nothing a team enters leaves it.
+## Across every screen
 
-## Shared with the other repositories
+The same workspace powers the web app at **[app.ebru.ink](https://app.ebru.ink)** as well as the native **Windows Desktop** and **Android** beta apps at **[ebru.ink/download](https://ebru.ink/download)**.
 
-This repository keeps the originals of the engine, the ink, the brand and the board. The website and both presentations keep copies of the parts they use, listed in their `shared.json`.
+For the project overview and interactive demos, see **[Ebru-ink/Ebru](https://github.com/Ebru-ink/Ebru)**.
 
-Change those files **here**, then bring the copies up to date from each sibling repository:
+<br />
 
-```bash
-npm run sync              # shows what differs
-npm run sync -- --write   # copies the originals
-```
+<div align="center">
 
-The four repositories sit side by side in one folder: `Ebru`, `Platform`, `Presentation` and `Kalem-Presentation`.
+### Powered by
 
-## Next
+<a href="https://enzonic.com/cloud"><img src=".github/assets/powered-by-enzonic.svg" alt="Powered by Enzonic Cloud" width="224" /></a>
 
-The same board on Android, iOS, Windows and macOS.
+<p>Hosted and powered by <a href="https://enzonic.com/cloud"><b>Enzonic Cloud</b></a> · Tested with <a href="https://www.browserstack.com"><b>BrowserStack</b></a>.</p>
 
-## Deploy
-
-Appwrite Sites, project **Ebru**, site **ebru-platform**: a static upload of `dist/`.
+</div>
