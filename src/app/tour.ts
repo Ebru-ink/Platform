@@ -1,7 +1,4 @@
-/**
- * The guided tour: a hand does what a person would do. It uses the real interface and the real
- * state, so it is also the backup when a live demonstration has to be skipped.
- */
+// scripted interactive tour driving the real ui and store state
 import { translate, type Key } from '../i18n/index.ts';
 import { gsap, reducedMotion } from './motion.ts';
 import { classify, useApp } from './store.ts';
@@ -13,7 +10,7 @@ export interface HandState {
   x: number;
   y: number;
   down: boolean;
-  /** Out of the way while the interface shows a hand of its own. */
+  // hides tour cursor while ui shows its own pointer
   away: boolean;
   say: string;
 }
@@ -50,7 +47,6 @@ class Tour {
     this.show();
   }
 
-  /** A line of the tour in the open language. */
   words(key: Key): string {
     return translate(useApp.getState().lang, key);
   }
@@ -93,10 +89,7 @@ class Tour {
     await this.wait(0.35);
   }
 
-  /**
-   * A real drag: the board sees the same pointer events a mouse would send. It can wait over the
-   * target, and bring the thing back.
-   */
+  // simulates a pointer drag sequence with optional hold and return
   async drag(sel: string, to: () => [number, number], { hold = 0, back = false } = {}): Promise<void> {
     const el = await this.over(sel, 0.2, 0.5);
     if (!el || !this.alive) return;
@@ -184,7 +177,7 @@ const STEPS: Step[] = [
     if (bars) {
       const b = bars.getBoundingClientRect();
       await t.to(b.left + b.width * 0.15, b.top + b.height * 0.5);
-      // The loupe comes with a hand of its own.
+      // hide tour cursor while loupe shows its own
       t.away(true);
       for (let k = 0; k <= 16 && t.alive; k += 1) {
         const x = b.left + b.width * (0.15 + k * 0.045);

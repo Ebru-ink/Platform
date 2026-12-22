@@ -17,7 +17,7 @@ type T = ReturnType<typeof useT>;
 
 const pct = (ratio: number) => Math.round(ratio * 100);
 
-/** Each person's load: their share of the whole project against an even share. */
+// load ratios relative to an even share
 const loadsOf = (ids: string[], f: Forecast) => ids.map((id) => f.members.find((x) => x.member.id === id)?.load ?? 0);
 const word = (t: T, person: (id: string) => Person | undefined, s: Suggestion) => {
   const from = person(s.from)?.first ?? '';
@@ -25,10 +25,7 @@ const word = (t: T, person: (id: string) => Person | undefined, s: Suggestion) =
   return t(s.kind === 'move' ? 'guard.move' : 'guard.share', { task: s.taskTitle, from, to });
 };
 
-/**
- * Why each move, in the open language: who can take it (or who shares it to learn what it needs), and what it does to
- * both people, one move after the other.
- */
+// build sequential before/after explanations for each suggested move
 function reasonsOf(t: T, lang: Lang, team: Team, tasks: Task[], suggestions: Suggestion[], person: (id: string) => Person | undefined): string[][] {
   const loadOf = (f: Forecast, id: string) => pct(f.members.find((m) => m.member.id === id)?.load ?? 0);
   let current = tasks;
@@ -53,11 +50,7 @@ function reasonsOf(t: T, lang: Lang, team: Team, tasks: Task[], suggestions: Sug
   });
 }
 
-/**
- * The workload: each person's share of the whole project's work against an even share, as a bar per person with the
- * even line marked, who holds what in a table under it, and the smallest fair moves beside it. A move is made only after a person said yes, and the server made it. Plain HTML, so the
- * numbers show on every machine, the same numbers Kalem reads.
- */
+// workload balance view: per-member load bars, breakdown table, and rebalancing suggestions
 export function Guard() {
   const { tasks, approve, undoLast, approved, openTask, say, go, live: project, backend, lang } = useApp();
   const tr = useT();

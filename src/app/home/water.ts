@@ -5,10 +5,7 @@ import { rng } from '../../ink/random.ts';
 import { Stir } from '../../ink/stir.ts';
 import type { InkFrame, InkScene } from '../../ink/useInk.ts';
 
-/**
- * The water behind the dashboard's sentence: ebru's inks combed slowly, drawn grey and laid over the blue, as on the
- * website's sample dashboard. It turns while the person arrives or moves over it, and rests otherwise.
- */
+// animated marbled ink canvas scene with pointer stirring
 export class WaterScene implements InkScene {
   private still = reducedMotion();
   private state: InkState;
@@ -53,7 +50,6 @@ export class WaterScene implements InkScene {
     };
   }
 
-  /** Whether the water is being stirred right now. */
   get stirred() {
     return this.pointer.on;
   }

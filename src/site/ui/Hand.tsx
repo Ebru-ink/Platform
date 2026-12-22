@@ -5,12 +5,12 @@ import { inkState } from '../../ink/Marble.ts';
 import { rng } from '../../ink/random.ts';
 import { inkTexture } from '../../ink/texture.ts';
 
-/** Marbled cloth in the tints of one ink. */
+// generate cached marble sleeve texture for an ink palette
 export function clothTexture(ink: InkName, seed = 3): Promise<string> {
   return inkTexture(`cloth-${ink}-${seed}`, 1200, 420, () => {
     const r = rng(seed * 97 + ink.length * 13);
     const drops = [];
-    // Large stones first, then rings, then a spray of small drops: the order a real bath is thrown.
+    // layer base drops, concentric rings, and speckle
     for (let i = 0; i < 16; i += 1) drops.push({ x: (r() - 0.5) * 3, y: (r() - 0.5) * 1.2, r: 0.16 + r() * 0.2, c: [1, 2, 4, 5][i % 4] });
     for (let i = 0; i < 9; i += 1) {
       const x = (r() - 0.5) * 2.8;
@@ -43,16 +43,16 @@ interface Props {
   shape: HandShape;
   ink: InkName;
   mirror?: boolean;
-  /** Degrees, applied before mirroring. */
+  // rotation in degrees before mirror
   turn?: number;
-  /** How far the sleeve reaches, in the same units as the hand. */
+  // sleeve length in svg units
   length?: number;
   className?: string;
 }
-/** The cuff sits a little over the wrist. */
+// wrist overlap offset
 const OVERLAP = 16;
 
-/** A pinching hand whose fingertips sit exactly on the element's origin. Scale with --u (px per unit). */
+// svg hand anchored at fingertips; scale via --u
 export function Hand({ shape, ink, mirror = false, turn = 0, length = 3200, className = '' }: Props) {
   const id = useId();
   const [cloth, setCloth] = useState<string | null>(null);

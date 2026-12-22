@@ -1,14 +1,11 @@
 import type { InkState, Marble } from './Marble.ts';
 import { leaveSheet, roomFor, takeSheet } from './sheet.ts';
 
-/**
- * Still prints of an ink state, rendered once on the shared sheet and kept as object URLs.
- * Used where a live canvas would be wasteful: sleeves, chips, small papers.
- */
+// render and cache static ink snapshots as webp object urls via the shared offscreen canvas
 const cache = new Map<string, Promise<string>>();
 let queue: Promise<unknown> = Promise.resolve();
 
-/** Resolves when the driver has finished building; nothing blocks in the meantime. */
+// poll until shaders and noise field are ready
 export const whenReady = (m: Marble) =>
   new Promise<void>((resolve, reject) => {
     const look = () => {

@@ -1,16 +1,11 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { Person } from './people.ts';
 
-/**
- * The shared controls for buttons, fields, loading, people, and menus in ebru's dark style.
- */
+// shared ui primitives
 
 type Tone = 'primary' | 'secondary' | 'ghost' | 'danger';
 
-/**
- * A button. While `busy` it keeps its size, shows its own spinner, and cannot be pressed again, until the server
- * answers (the caller clears busy).
- */
+// button with built-in busy spinner that preserves layout width
 export function Button({ tone = 'primary', small, busy, children, className, disabled, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone; small?: boolean; busy?: boolean }) {
   return (
     <button {...rest} className={`btn btn-${tone}${small ? ' btn-s' : ''}${className ? ` ${className}` : ''}`} disabled={disabled || busy} aria-busy={busy || undefined} type={rest.type ?? 'button'}>
@@ -19,7 +14,7 @@ export function Button({ tone = 'primary', small, busy, children, className, dis
   );
 }
 
-/** A labelled field; its problem shows right under it. */
+// form field wrapper with optional hint or error message
 export function Field({ label, hint, problem, optional, children }: { label: string; hint?: string; problem?: string; optional?: string; children: ReactNode }) {
   return (
     <label className="field" data-problem={problem ? true : undefined}>
@@ -33,12 +28,11 @@ export function Field({ label, hint, problem, optional, children }: { label: str
   );
 }
 
-/** The centered loading state for a screen, card, or row. */
+// centered loading spinner
 export function Progress({ label, size = 'card' }: { label: string; size?: 'page' | 'card' | 'row' }) {
   return <div className="progress" data-size={size} role="progressbar" aria-label={label} />;
 }
 
-/** Up to two letters for a name. */
 export function initials(name: string): string {
   const words = (name || '?').trim().split(/[\s@._-]+/).filter(Boolean);
   return words
@@ -47,7 +41,7 @@ export function initials(name: string): string {
     .join('');
 }
 
-/** A person's drop: their ink, their initials. */
+// colored circle avatar with initials
 export function Avatar({ person, name, hex, size = 32, ring }: { person?: Person; name?: string; hex?: string; size?: number; ring?: boolean }) {
   const label = person?.name ?? name ?? '';
   const color = person?.hex ?? hex ?? 'var(--surface-3)';
@@ -58,7 +52,6 @@ export function Avatar({ person, name, hex, size = 32, ring }: { person?: Person
   );
 }
 
-/** A small label with a meaning: good, warn, bad, or plain. */
 export function Badge({ tone = 'plain', children, pulse }: { tone?: 'plain' | 'good' | 'warn' | 'bad' | 'info'; children: ReactNode; pulse?: boolean }) {
   return (
     <span className="badge" data-tone={tone} data-pulse={pulse || undefined}>
@@ -67,7 +60,7 @@ export function Badge({ tone = 'plain', children, pulse }: { tone?: 'plain' | 'g
   );
 }
 
-/** A short menu that opens from its button and closes on a press outside or Escape. */
+// dropdown menu with click-outside and escape dismissal
 export function Menu({ label, button, children, align = 'end' }: { label: string; button: ReactNode; children: (close: () => void) => ReactNode; align?: 'start' | 'end' }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -97,14 +90,11 @@ export function Menu({ label, button, children, align = 'end' }: { label: string
   );
 }
 
-/**
- * A short confirmation in a small box, for a step that cannot be undone or that needs one more word: it says plainly
- * what will happen, and works on every screen. It is never used for editing (forms are pages).
- */
+// confirmation modal for destructive or explicit actions
 export function Confirm({ title, body, yes, no, danger, busy, ready = true, onYes, onNo, children }: { title: string; body?: string; yes: string; no: string; danger?: boolean; busy?: boolean; ready?: boolean; onYes: () => void; onNo: () => void; children?: ReactNode }) {
   const yesRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    //a box that asks for a word first keeps the focus in its field
+    // skip button autofocus when custom input children are present
     if (!children) yesRef.current?.focus();
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && !busy && onNo();
     window.addEventListener('keydown', esc);
@@ -129,7 +119,6 @@ export function Confirm({ title, body, yes, no, danger, busy, ready = true, onYe
   );
 }
 
-/** An empty place that says what goes here and how to start. */
 export function EmptyState({ title, line, children, color }: { title: string; line: string; children?: ReactNode; color?: string }) {
   return (
     <div className="empty-state" style={color ? ({ '--c': color } as React.CSSProperties) : undefined}>

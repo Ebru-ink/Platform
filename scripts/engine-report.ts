@@ -1,8 +1,4 @@
-/**
- * Prints what the FairProof and FairGuard engines compute for the demo team.
- * The presentation narration quotes these numbers, so run this after any data change:
- *   npm run engine:report
- */
+// print fairproof and fairguard calculations for demo data (npm run engine:report)
 import { team, tasks } from '../src/data/atlas.ts';
 import { contributionReport, explainContribution, round1 } from '../src/engine/fairproof.ts';
 import { alerts, forecast, pct, planRebalance } from '../src/engine/fairguard.ts';

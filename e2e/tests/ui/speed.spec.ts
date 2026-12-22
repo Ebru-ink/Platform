@@ -8,8 +8,7 @@ import { APP_URL, ME, expect, loaded, statePath, test } from './ui.ts';
 
 test.use({ storageState: statePath(ME) });
 
-//what the person waits for, measured in their own browser: the first byte, the page's own load, and the moment the
-//screen has its content (the round loader gone); a second visit shows what the browser's cache saves
+// collect navigation timings, lcp, and transfer size
 async function timings(page: Page) {
   return page.evaluate(() => {
     const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
@@ -32,7 +31,7 @@ test('the app opens quickly on this device, and comes back faster from its cache
   await me.json('board', 'POST', '/tasks', { project: project.$id, title: 'Write the survey', points: 3, pointsBy: 'team', owners: [{ member: member.$id }], due: day(4) });
   await me.dispose();
 
-  //the first visit starts with an empty browser cache; the ones after it come back to files the browser kept
+  // first hit is cold cache, subsequent hits measure cached nav
   const visits = [
     ['projects page', '/', 'first visit'],
     ['project overview', `/#/p/${project.$id}`, 'cached'],

@@ -1,32 +1,29 @@
 import { lightDevice } from './device.ts';
 
-/**
- * One pixel ratio for every ink canvas, lowered when frames run long and raised again
- * only after a long calm stretch, so it never oscillates on a borderline GPU.
- */
+// shared adaptive resolution ladder with hysteresis to avoid dpr oscillation
 const STEPS = [0.34, 0.45, 0.55, 0.7, 0.85, 1, 1.25, 1.5, 1.75];
-/** Without a graphics card the processor paints every pixel: start small and stay modest. */
+// software rendering bounds
 const SOFT_START = 0.45;
 const SOFT_CEILING = 0.7;
-/** With one, ink is never drawn with fewer pixels than the screen layout has, unless the picture crawls for seconds. */
+// hardware rendering floor, dropping lower only on sustained stalls
 const HARD_FLOOR = 1;
 const CRAWL_FLOOR = 0.7;
 const CRAWL = 0.045;
-/** A phone has very small pixels: 1.5 for each point of the layout already looks sharp on it. */
+// mobile/low-power caps
 const LIGHT = { floor: 0.85, start: 1.25, ceiling: 1.5 };
 
 let index = -1;
 let stageScale = 1;
 let soft: boolean | null = null;
 
-/** A stage that is laid out large and shown small only needs the pixels it is shown at. */
+// scale factor when the stage is css-downscaled
 export function setStageScale(k: number) {
   stageScale = k;
 }
 
 let held = 0;
 
-/** Fixes the pixel ratio, for pictures that must be sharp however long a frame takes, such as a PDF. */
+// lock dpr for high-res exports (e.g. pdf)
 export function holdRatio(r: number) {
   held = r;
 }
@@ -36,7 +33,7 @@ let floor = 0;
 let slow = 0;
 let calm = 0;
 let crawl = 0;
-/** Calm frames before a softened picture gets its pixels back; longer every time it was needed. */
+// cooldown frames before stepping resolution back up; doubles on stalls
 let patience = 300;
 
 const listeners = new Set<() => void>();
@@ -47,11 +44,11 @@ function init() {
   const most = soft ? SOFT_CEILING : light ? Math.min(dpr, LIGHT.ceiling) : dpr;
   ceiling = STEPS.reduce((best, s, i) => (s <= most + 0.01 ? i : best), 0);
   floor = soft ? 0 : Math.min(ceiling, STEPS.indexOf(light ? LIGHT.floor : HARD_FLOOR));
-  // Start at the display ratio but never above 1.5: ink edges are antialiased analytically.
+  // cap initial dpr at 1.5 since ink edges are analytically antialiased
   index = soft ? STEPS.indexOf(SOFT_START) : Math.min(ceiling, STEPS.indexOf(light ? LIGHT.start : 1.5));
 }
 
-/** Called with the first context of the page: finds out whether a graphics card is behind it. */
+// detect software renderers from the first webgl2 context
 export function noteRenderer(gl: WebGL2RenderingContext) {
   if (soft !== null) return;
   const info = gl.getExtension('WEBGL_debug_renderer_info');
@@ -61,10 +58,9 @@ export function noteRenderer(gl: WebGL2RenderingContext) {
   if (soft) listeners.forEach((f) => f());
 }
 
-/** True when the browser draws without the graphics card. */
 export const softwareDrawing = () => soft === true;
 
-/** Runs once it is known that there is no graphics card. */
+// invoke callback now or once software rendering is detected
 export function onSoftware(f: () => void): () => void {
   if (soft) f();
   listeners.add(f);
@@ -77,10 +73,10 @@ export function pixelRatio(): number {
   return STEPS[index] * stageScale;
 }
 
-/** Feed the time since the previous frame, in seconds, while ink is on screen. */
+// update adaptive resolution state with frame delta (seconds)
 export function reportFrame(dt: number) {
   if (index < 0) init();
-  // Ignore tab switches and long tasks: they say nothing about the GPU.
+  // skip spikes from tab switches or backgrounded frames
   if (dt > 0.25 || document.hidden) return;
   const budget = soft ? 0.042 : 0.0225;
   if (dt > budget) {
@@ -108,7 +104,7 @@ export function reportFrame(dt: number) {
 }
 
 let beat = 0;
-/** Without a graphics card ink moves every second frame, and the page itself stays fluid. */
+// halve frame rate under software rendering
 export function skipFrame(): boolean {
   if (!soft) return false;
   return beat % 2 === 1;

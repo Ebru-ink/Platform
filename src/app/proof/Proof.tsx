@@ -12,12 +12,7 @@ interface Reading {
   line: ContributionLine;
 }
 
-/**
- * Who has proven what: a bar per person, as long as the work they handed in (on one scale for everybody), made of one
- * piece per task. The solid part of a piece is what its proof shows; the striped rest still waits for proof or a
- * teammate's check. Pointing at a piece says which task it is in a line above the bars; pressing it opens the task.
- * Plain HTML, so the numbers show on every machine.
- */
+// verified vs claimed contribution bars per member, broken down by task
 export function Proof() {
   const { tasks, openTask, setMember, go } = useApp();
   const team = useTeam();

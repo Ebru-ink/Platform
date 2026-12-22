@@ -1,4 +1,4 @@
-/* The workload: bars against each person's hours, the week as a table, and the fair moves beside them. */
+/* workload balance view */
 .gd-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
@@ -13,7 +13,7 @@
   min-width: 0;
 }
 
-/* the week table scrolls inside its card instead of widening the page */
+/* keep table overflow contained within its card */
 .gd-load,
 .gd-week {
   min-width: 0;
@@ -63,7 +63,7 @@
   white-space: nowrap;
 }
 
-/* The neutral track ends at an even share. Stripes extend past it for excess work. */
+/* neutral track marks even share; striped fill extends past it for overload */
 .gd-track {
   position: relative;
   height: 14px;
@@ -189,7 +189,7 @@
   box-shadow: inset 0 0 0 2px var(--fg);
 }
 
-/* The week: one cell per person and day, darker as the day fills up. */
+/* workload breakdown table */
 .gd-week h2 {
   margin-bottom: 14px;
 }
@@ -260,7 +260,7 @@
   background: color-mix(in oklab, var(--bad) 18%, var(--surface-2));
 }
 
-/* The moves: each says what changes and for whom, with one press to make it. */
+/* rebalancing suggestion cards */
 .gd-side {
   display: grid;
   gap: 12px;
@@ -418,7 +418,7 @@
   }
 }
 
-/* who holds what: plain figures, the one over its share in red */
+/* flat cell background for held-work summary table */
 .gd-held td {
   background: var(--surface-2);
 }

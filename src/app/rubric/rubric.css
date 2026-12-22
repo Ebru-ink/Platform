@@ -1,9 +1,9 @@
-/* The rubric: each criterion with its marks and how much of it is proven, and the one picked in detail. */
+/* rubric list and detail view */
 .rb {
   position: relative;
 }
 
-/* Upload and paste share the available width (the action-row rule in app.css) and stack when both labels do not fit. */
+/* spacing below rubric upload/paste actions */
 .rb .page > .rb-actions {
   margin-block-end: 16px;
 }

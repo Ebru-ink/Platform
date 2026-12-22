@@ -1,7 +1,4 @@
-/**
- * Everything the page says about the sample team comes from the same engines the product runs.
- * Team Atlas is fictional.
- */
+// sample data computed through the real engines using the fictional atlas team
 import { C, MEMBER_INK, type InkName } from '../brand/palette.ts';
 import { tasks, team } from '../data/atlas.ts';
 import { contributionReport, round1, type MemberContribution } from '../engine/fairproof.ts';
@@ -12,7 +9,7 @@ export const plan = planRebalance(team, tasks);
 
 export const contributionOf = (id: string): MemberContribution => report.members.find((m) => m.member.id === id)!;
 
-/** Short names for tight places; the full titles stay in the data. */
+// short task labels for compact ui
 const SHORT: Record<string, string> = {
   'ATL-02': 'API architecture',
   'ATL-03': 'Event data model',
@@ -71,7 +68,7 @@ for (const m of report.members) {
 }
 byInk.set(C.bone, open);
 
-/** The story behind the n-th drop of a given ink, so every drop on screen answers for itself. */
+// returns metadata for the nth drop of a given color
 export function dropStory(color: number, n: number): DropStory | null {
   const list = byInk.get(color);
   return list && list.length > 0 ? list[n % list.length] : null;

@@ -28,14 +28,14 @@ test.describe('running ebru (admins)', () => {
     const email = freshEmail('asker');
     const site = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { Origin: SITE_URL } });
     const since = Date.now();
-    //the form was on screen for a few seconds, like a person filling it in (faster is taken for a bot and dropped)
+    // backdate shown timestamp to pass bot-speed check
     const sent = await site.post('/v1/public/access-requests', {
-      data: { email, name: 'Test Asker', school: 'NOVA', team: 4, why: 'An end-to-end test of the request form.', lang: 'en', website: '', shown: Date.now() - 8_000 },
+      data: { email, name: 'Test Asker', school: 'Cairo Tech', team: 4, why: 'An end-to-end test of the request form.', lang: 'en', website: '', shown: Date.now() - 8_000 },
     });
     expect(sent.status()).toBeLessThan(300);
     await site.dispose();
 
-    //the admins' letter about a test request is kept for the test address, never sent to an admin
+    // test access-request notifications are routed to the test mailbox
     await kit.letter(email, since, /asked to try ebru/i);
 
     let request_: { $id: string } | undefined;

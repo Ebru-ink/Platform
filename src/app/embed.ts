@@ -1,7 +1,4 @@
-/**
- * The board can live inside a slide of the presentation. The slide starts and stops the tour, and
- * the board hands the presenter's keys back, so the remote control keeps working after a click.
- */
+// postmessage bridge when embedded in a presentation iframe (controls tour and forwards deck keys)
 import { setSound } from '../site/ui/sound.ts';
 import { gsap } from './motion.ts';
 import { useApp, type View } from './store.ts';
@@ -9,7 +6,7 @@ import { startTour, stopTour } from './tour.ts';
 
 export const embedded = window.parent !== window;
 
-/** What a slide may ask for. */
+// incoming commands from host slide
 export type Ask =
   | { ebru: 'run' }
   | { ebru: 'pause' }

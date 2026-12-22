@@ -1,11 +1,5 @@
-/*
- * ebru's service worker. The board opens instantly on a second visit and its shell works offline:
- *   - built assets (/assets/*) have hashed names, so a file never changes: served from the cache, fetched once;
- *   - the page itself is always the newest when online (network first), the last one seen when offline;
- *   - images, sounds and fonts are served from the cache and refreshed in the background.
- * Nothing else is touched: Appwrite (api.<domain>), Google and every other origin go straight to the network, and so do
- * all requests that are not GET. A project's data is never cached here; Realtime keeps it live.
- */
+// service worker: cache-first for /assets/*, network-first for navigation, swr for media
+// same-origin get only; api and cross-origin requests bypass cache
 const SHELL = 'ebru-shell-v1';
 const ASSETS = 'ebru-assets-v1';
 const MEDIA = 'ebru-media-v1';

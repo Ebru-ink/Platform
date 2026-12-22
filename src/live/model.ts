@@ -4,11 +4,11 @@ import type { Criterion } from '../engine/rubric.ts';
 import type { Evidence, EvidenceKind, EvidenceSeen, Member, ProofTogether, Task, TaskStatus, Team } from '../engine/types.ts';
 import { initialsPortrait, PORTRAITS, portraitUrl, type Person } from '../app/people.ts';
 
-/** Rows as the backend writes them (the same columns as Backend/schema/ebru.json). */
+// row shapes matching backend schema
 export interface ProjectRow extends Row {
   name: string;
   course: string;
-  /** What the team must make and hand in; null on projects from before it. */
+  // project description (null on older rows)
   description?: string | null;
   starts: string;
   deadline: string;
@@ -25,14 +25,14 @@ export interface MemberRow extends Row {
   name: string;
   first: string;
   ink: InkName;
-  /** What they can do, the skills they lead included. */
+  // all skills member can do, including led skills
   skills: string[];
-  /** The skills they lead; null on rows from before levels. */
+  // skills led by member (null on older rows)
   leads?: string[] | null;
-  /** What they want to learn; null on rows from before levels. */
+  // skills member is learning (null on older rows)
   learning?: string[] | null;
   active: boolean;
-  /** The picture they chose (1–12); 0 or missing: their initials. */
+  // avatar index 1-12, or 0/undefined for initials
   portrait?: number;
 }
 
@@ -44,9 +44,9 @@ export interface TaskRow extends Row {
   skills: string[];
   status: TaskStatus;
   points: number;
-  /** pending: made without points, and the effort function is estimating it. */
+  // pending while effort function estimates points
   pointsBy: 'team' | 'kalem' | 'pending';
-  /** Kalem's estimate as JSON (Backend kalem.Effort). */
+  // json-encoded effort estimate from backend
   effort?: string | null;
   owners: string[];
   shares: number[];
@@ -58,7 +58,7 @@ export interface TaskRow extends Row {
   dependsOn: string[];
   reviewer: string;
   accepted: boolean;
-  /** What the reviewer asked to change when they sent the work back. */
+  // feedback from reviewer on rejection
   reviewNote?: string | null;
   sortKey: number;
   version: number;
@@ -78,25 +78,25 @@ export interface EvidenceRow extends Row {
   author: string;
   at: string;
   relevance: number | null;
-  /** llm: Kalem read it; none: Kalem did not (findings.skipped says why); empty while it reads. */
+  // llm = evaluated, none = skipped, empty = pending
   judgedBy: string;
   concrete: number | null;
-  /** What Kalem saw in it, and (JSON) what it shows and misses. */
+  // kalem summary and json findings
   summary?: string | null;
   findings?: string | null;
   removed: boolean;
 }
 
-/** How long the proof function may take before the app stops saying Kalem is reading. */
+// timeout before pending proof check is treated as failed
 const READ_WAIT_MS = 4 * 60_000;
 
-/** What Kalem saw in a piece of proof, 'reading' while the proof function reads it, or why it did not read it. */
+// parse evidence evaluation state from row
 function seenOf(e: EvidenceRow): Evidence['seen'] {
   let found: { shows?: string[]; missing?: string[]; read?: EvidenceSeen['how']; skipped?: string } = {};
   try {
     found = e.findings ? JSON.parse(e.findings) : {};
   } catch {
-    // A row from before findings existed: the summary alone.
+    // legacy row without json findings
   }
   if (!e.judgedBy) return Date.now() - Date.parse(e.$createdAt) < READ_WAIT_MS ? 'reading' : { unread: 'failed' };
   if (e.judgedBy === 'none') return { unread: found.skipped === 'ai_off' || found.skipped === 'kalem_off' ? found.skipped : 'failed' };
@@ -149,14 +149,10 @@ export interface MovePayload {
   message?: string;
 }
 
-/** What unjudged proof counts for until Kalem has read it (the backend uses the same number). */
+// default relevance before proof evaluation (matches backend)
 export const UNJUDGED_RELEVANCE = 0.5;
 
-/**
- * The device's time zone, named the way the server names zones. Some phones report a bare offset (+03:00) instead of a
- * place: a whole-hour offset has a name of its own (Etc/GMT-3, whose sign runs the other way), and any other offset is
- * left out, so the project takes the server's default zone.
- */
+// normalize device timezone, converting whole-hour offsets to etc/gmt names
 export function deviceZone(zone = Intl.DateTimeFormat().resolvedOptions().timeZone): string | undefined {
   const offset = /^([+-])(\d{2}):(\d{2})$/.exec(zone ?? '');
   if (!offset) return zone || undefined;
@@ -166,7 +162,7 @@ export function deviceZone(zone = Intl.DateTimeFormat().resolvedOptions().timeZo
   return h === 0 ? 'UTC' : `Etc/GMT${sign === '+' ? '-' : '+'}${h}`;
 }
 
-/** Today's date in a time zone, YYYY-MM-DD. */
+// current date in timezone as yyyy-mm-dd
 export function todayIn(zone: string, now = new Date()): string {
   try {
     return new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
@@ -175,7 +171,7 @@ export function todayIn(zone: string, now = new Date()): string {
   }
 }
 
-/** The engines' view of the project: its active members, today where the team lives. */
+// convert project and active member rows to engine team shape
 export function toTeam(p: ProjectRow, members: MemberRow[]): Team {
   const active = members.filter((m) => m.active);
   return {
@@ -197,10 +193,7 @@ interface TogetherFound extends Omit<ProofTogether, 'ask'> {
   ask?: string | null;
 }
 
-/**
- * Kalem's check of a task's proof read together: the newest one that read exactly the proof the task has now. One
- * that read other pieces (one was added or removed since) is left out until the proof function reads them again.
- */
+// latest combined proof assessment matching exact current evidence ids
 function togetherOf(rows: EvidenceRow[]): ProofTogether | undefined {
   const now = new Set(rows.map((e) => e.$id));
   let best: { at: string; v: TogetherFound } | undefined;
@@ -219,7 +212,7 @@ function togetherOf(rows: EvidenceRow[]): ProofTogether | undefined {
   return { complete: v.complete, summary: v.summary, covered: v.covered ?? [], missing: v.missing ?? [], ask: v.ask || undefined };
 }
 
-/** The engines' view of the board: removed work and proof left out, owners who left dropped. */
+// convert task, evidence, and member rows to engine task list
 export function toTasks(rows: TaskRow[], evidence: EvidenceRow[], members: MemberRow[]): Task[] {
   const active = new Set(members.filter((m) => m.active).map((m) => m.$id));
   const proof = new Map<string, Evidence[]>();
@@ -263,10 +256,10 @@ export function toTasks(rows: TaskRow[], evidence: EvidenceRow[], members: Membe
     );
 }
 
-/** How long the effort function may take before the app stops saying Kalem is estimating. */
+// timeout before pending effort estimate is treated as failed
 const ESTIMATE_WAIT_MS = 3 * 60_000;
 
-/** Kalem's estimate of a task, from the effort column; or that it is still coming, or did not come. */
+// parse effort estimate state from task row
 function estimateOf(t: TaskRow): Pick<Task, 'estimate' | 'difficulty'> {
   if (t.pointsBy === 'pending') {
     const age = Date.now() - Date.parse(t.$createdAt);
@@ -275,7 +268,7 @@ function estimateOf(t: TaskRow): Pick<Task, 'estimate' | 'difficulty'> {
   if (!t.effort) return {};
   try {
     const e = JSON.parse(t.effort) as { difficulty?: number; hours?: [number, number]; confidence?: string; why?: string; split?: string | null; factors?: { label: string; value: number }[]; failed?: boolean; skipped?: string };
-    // The effort function settled the task without an estimate; once a person sets the points, it is theirs.
+    // hide failed/skipped estimate once a teammate manually sets points
     if (e.failed || e.skipped) return t.pointsBy === 'team' && t.version > 1 ? {} : { estimate: e.failed ? 'failed' : 'off' };
     const confidence = e.confidence === 'low' || e.confidence === 'high' ? e.confidence : 'medium';
     return {
@@ -287,7 +280,7 @@ function estimateOf(t: TaskRow): Pick<Task, 'estimate' | 'difficulty'> {
   }
 }
 
-/** The people of the project as the interface draws them: the picture each chose, or their initials until they do. */
+// map active members to ui person entries with avatars or initials
 export function toPeople(members: MemberRow[]): Person[] {
   return members
     .filter((m) => m.active)
@@ -298,7 +291,6 @@ export function toPeople(members: MemberRow[]): Person[] {
     });
 }
 
-/** The rubric's criteria. */
 export function toCriteria(row: RubricRow | null): Criterion[] {
   if (!row) return [];
   try {

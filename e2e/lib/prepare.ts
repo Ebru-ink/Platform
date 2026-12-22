@@ -1,5 +1,4 @@
-//prepares a run: each test account signs in once through the emailed code (read from the test mailbox), gets a name,
-//a picture and english, and answers through the kalem simulator; the saved sessions spare the tests a sign-in each
+// seed test accounts, sign them in once, configure kalem simulator, and save sessions
 import { Session, TestKit, writeAccounts, writeRun, type Account, NO_ADMIN } from './api.ts';
 import { deviceAccount, pickDevices } from './devices.ts';
 import { TEST_DOMAIN } from './env.ts';
@@ -11,14 +10,14 @@ const team: Omit<Account, 'id'>[] = [
   { key: 'omar', email: `e2e-2@${TEST_DOMAIN}`, name: 'Omar Khaled' },
   { key: 'youssef', email: `e2e-3@${TEST_DOMAIN}`, name: 'Youssef Samir' },
   { key: 'laila', email: `e2e-4@${TEST_DOMAIN}`, name: 'Laila Adel' },
-  //owns the one project no student is in
+  // owns the unauthorized project fixture
   { key: 'outsider', email: `e2e-outsider@${TEST_DOMAIN}`, name: 'Hana Mostafa' },
 ];
-//every device is its own student, so no two browsers ever share a sign-in or a person's kalem minute
+// one account per device to isolate sessions and rate limits
 const devices = suite === 'api' ? [] : pickDevices(process.env.EBRU_DEVICES, suite);
 
 const kit = await TestKit.open();
-//the api makes admin test accounts only while EBRU_E2E_ADMIN is on; without it the admin tests are skipped, not failed
+// admin account creation requires ebru_e2e_admin on the api; skip admin tests if off
 let withAdmin = true;
 try {
   await kit.makeUser(admin.email, admin.name, true);
@@ -33,7 +32,7 @@ const ready: Account[] = [];
 for (const [i, person] of everyone.entries()) {
   const made = await kit.makeUser(person.email, person.name, person.admin);
   const session = await Session.signIn(kit, person.email);
-  //a picture of their own, so the first-sign-in page does not stand in front of every test
+  // set portrait to bypass first-login onboarding
   const res = await session.call('PATCH', '/v1/platform/auth/account', { name: person.name, prefs: { lang: 'en', portrait: (i % 12) + 1 } });
   if (!res.ok()) throw new Error(`profile for ${person.email}: ${res.status()} ${await res.text()}`);
   await session.useSimulatedKalem();
@@ -46,7 +45,7 @@ writeAccounts(ready);
 await kit.dispose();
 console.log(`${ready.length} test accounts are signed in and answer through the kalem simulator`);
 
-//one project none of the students is in, for every device's "not your project" test (a person may own 20 projects)
+// shared inaccessible project for authz tests
 const outsider = await Session.saved('outsider');
 const outside = await outsider.json<{ project: { $id: string } }>('projects', 'POST', '/projects', {
   name: 'Not yours',

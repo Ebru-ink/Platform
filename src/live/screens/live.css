@@ -1,11 +1,10 @@
-/* The signed-in pages around the board: projects, a new project, the team, the settings, the admins' page. They use
-   the app's own pieces (app.css): ink pages, surfaces on a hairline, bone words, one primary action per screen. */
+/* styles for signed-in pages outside the board */
 
 .lv-shell {
   grid-template-columns: var(--rail) minmax(0, 1fr);
 }
 
-/* Feedback: the thanks take the form's place, in a card as wide and at least as tall, centred inside */
+/* feedback confirmation state */
 
 .feedback-thanks {
   align-content: center;
@@ -28,9 +27,9 @@
   outline: none;
 }
 
-/* Projects */
+/* projects */
 
-/* as many cards per row as fit; the last row's cards grow to share the whole row, all of one height */
+/* auto-wrapping equal-height card grid */
 .project-grid {
   display: flex;
   flex-wrap: wrap;
@@ -183,7 +182,7 @@
   transform: translate(-50%, -50%) rotate(90deg);
 }
 
-/* No project yet */
+/* empty state */
 
 .start {
   display: grid;
@@ -260,9 +259,7 @@
   line-height: 1.5;
 }
 
-/* The person's skills in their settings: a line, and the way to the skills page */
-
-/* what they lead, can do and learn, and under it the way to the skills page */
+/* skills summary in project settings */
 .me-skills-row {
   display: grid;
   gap: 12px;
@@ -274,7 +271,7 @@
   width: 100%;
 }
 
-/* People */
+/* people and admin rows */
 
 .people,
 .rows {
@@ -340,13 +337,12 @@
   width: min(280px, 100%);
 }
 
-/* Inviting */
+/* invite form */
 
 .invite {
   margin-top: 16px;
 }
 
-/* the field takes the whole width of its place, and the button sits beside it (or under it, both as wide as the place, when narrow) */
 .invite-form {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(150px, auto);
@@ -363,7 +359,7 @@
   min-width: 0;
 }
 
-/* Settings */
+/* settings */
 
 .inks {
   display: flex;

@@ -17,11 +17,7 @@ import { TeamPage } from './TeamPage.tsx';
 
 const isView = (p: Page): p is View => (VIEWS as string[]).includes(p);
 
-/**
- * A real project. The board itself is the same one the sample uses; this screen opens the project, keeps it live, keeps
- * the open room in the address (so the back button and a reload keep the place), and adds what a real project needs
- * around it: the team page, the settings page, the person's menu, and Kalem.
- */
+// live project container syncing board state with hash routes and chrome
 export function ProjectScreen({ project, page, user, onSignOut }: { project: string; page: Page; user: User; onSignOut: () => void }) {
   const t = useT();
   const [state, setState] = useState<'loading' | 'open' | 'missing' | 'forbidden' | 'failed'>('loading');
@@ -52,11 +48,11 @@ export function ProjectScreen({ project, page, user, onSignOut }: { project: str
       board.close();
       useApp.getState().openDemo();
     };
-    // t is read once for the message; reopening on a language change is not wanted.
+    // skip t dep so language changes do not reopen the board
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [board, attempt]);
 
-  // The room follows the address; a room opened from inside the board (a link on the dashboard) writes the address.
+  // keep store view and url hash in sync
   useEffect(() => {
     if (isView(page) && useApp.getState().view !== page) useApp.setState({ view: page, open: null });
   }, [page, state]);
@@ -86,7 +82,7 @@ export function ProjectScreen({ project, page, user, onSignOut }: { project: str
     }),
     [page, project, Mine, MineInMore, Invite],
   );
-  // A focus request is for the page that opened with it, once.
+  // clear one-shot focus target after route change
   useEffect(() => {
     focus.current = undefined;
   }, [page]);

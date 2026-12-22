@@ -1,6 +1,6 @@
 import type { en } from './en.ts';
 
-/** العربية: كل مفتاح في en.ts له ترجمة هنا (TypeScript يتحقق من ذلك)، بعربية بسيطة واضحة. */
+// arabic translations (must match all keys in en.ts)
 export const ar: Record<keyof typeof en, string> = {
   'lang.switch': 'English',
   'lang.name': 'العربية',
@@ -142,7 +142,7 @@ export const ar: Record<keyof typeof en, string> = {
   'new.namePlaceholder': 'استبيان طعام الحرم الجامعي',
   'new.course': 'المادة',
   'new.optional': 'اختياري',
-  'new.coursePlaceholder': 'اللغة الإنجليزية التقنية',
+  'new.coursePlaceholder': 'هندسة البرمجيات',
   'new.description': "ما ستصنعونه",
   'new.descriptionPlaceholder': "جملتان أو ثلاث: ما يجب أن يصنعه الفريق ويسلّمه.",
   'kf.label': "اطلب من قلم أن يملأ هذا",
@@ -886,10 +886,10 @@ export const ar: Record<keyof typeof en, string> = {
   'rubric.backToSample': 'عودة إلى المثال',
   'rubric.local': 'PDF أو Word أو نص. يُقرأ في متصفحك ولا يُرفع أبدًا.',
   'rubric.pasted': 'معايير ملصقة',
-  'rubric.placeholder': 'المشكلة وبحث المستخدمين 5\nالنموذج الأولي والاختبار 6\nالإنجليزية التقنية 6',
+  'rubric.placeholder': 'المشكلة وبحث المستخدمين 5\nالنموذج الأولي والاختبار 6\nالعرض والتقديم 6',
   'rubric.textLabel': 'نص المعايير',
   'rubric.read': 'اقرأها',
-  'rubric.ours': '، معايير اختبار منتصف الفصل لدينا',
+  'rubric.ours': '، معايير تجريبية',
   'rubric.summary': 'المعايير: {n}، الدرجات: {marks}',
   'rubric.evidence': '{found} من {n} درجة قابلة للتحقق عليها دليل',
   'rubric.hit': '{name}، {n} درجة',

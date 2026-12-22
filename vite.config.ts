@@ -8,13 +8,13 @@ const root = import.meta.dirname;
 
 export default defineConfig(({ mode }) => {
   const links = linksFor(loadEnv(mode, root, 'VITE_'));
-  // each build is its own Sentry release, so a new error points at the deployment that brought it
+  // timestamp build id for sentry releases
   const build = new Date().toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '.');
   return {
     define: { __EBRU_BUILD__: JSON.stringify(build) },
-    // %LINK_SITE%, %LINK_APP%… in the pages become the addresses in src/links.ts; production pages carry the security policy.
+    // inject resolved link placeholders and csp headers
     plugins: [react(), linksInPages(links), policyInPages(policyFor(links))],
-    // Relative asset URLs, so the built folder can be served from any path or opened from a USB stick.
+    // relative asset paths so dist works from any mount path
     base: './',
     server: { port: 5174 },
     preview: { port: 4173 },

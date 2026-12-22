@@ -1,7 +1,4 @@
-/**
- * Three pinching hands, traced as flat silhouettes. The fingertips are the origin, y points down,
- * and each arm leaves through a cuff whose two corners and edge directions are given.
- */
+// hand silhouette paths (origin at fingertips, y-down) with cuff corners and edge directions
 export interface HandShape {
   path: string;
   cuff: [[number, number], [number, number]];

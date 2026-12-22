@@ -7,20 +7,17 @@ import { dayOf, isOpen } from '../home/week.ts';
 import { useApp, usePeople, useT, VIEWS, type View } from '../store.ts';
 import './palette.css';
 
-/** Opens the palette from anywhere (the header's search, or a key). */
+// custom event to open command palette
 export const PALETTE_EVENT = 'ebru:palette';
 
 export function openPalette() {
   window.dispatchEvent(new Event(PALETTE_EVENT));
 }
 
-/** The key that opens the palette, as this computer writes it. */
+// platform-specific shortcut label
 export const PALETTE_KEY = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K';
 
-/**
- * Everything in one place, from the keyboard: the rooms and pages, a task by its words, a person's report, and the
- * few things people do most (a new task, Kalem, an invitation). cmdk keeps the list filtered and keyboard-led.
- */
+// cmdk command palette for views, tasks, actions, and member reports
 export function Palette() {
   const t = useT();
   const [open, setOpen] = useState(false);

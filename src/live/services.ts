@@ -24,12 +24,9 @@ export interface ProjectInput {
   archived?: boolean;
 }
 
-/** Projects, people, the rubric and invitations: the projects service and team routes. */
+// projects, members, rubric, invites, and admin endpoints
 export class ProjectService {
-  /**
-   * Makes a project in the device's time zone. Some phones report a zone no server knows (a bare offset such as
-   * GMT+05:30); that never stops the person: the project is made in ebru's default zone, and we hear which zone it was.
-   */
+  // create project; retry without timezone if backend rejects an unknown device zone
   async create(input: ProjectInput, idempotencyKey?: string) {
     const make = (body: ProjectInput, key?: string) => gateway.call<{ project: ProjectRow; member: MemberRow }>(FUNCTIONS.projects, 'POST', '/projects', body, idem(key));
     try {
@@ -56,16 +53,13 @@ export class ProjectService {
     return gateway.call<{ left: boolean }>(FUNCTIONS.projects, 'POST', `/projects/${project}/leave`);
   }
 
-  /**
-   * How the person shows up: their name and the picture they chose (0 for their initials), on their account (for the
-   * projects they join later) and on every project of theirs now. The account keeps its other preferences.
-   */
+  // update display name and portrait on account and all project memberships
   async savePerson(input: { name: string; portrait: number }) {
     await api('/auth/account', 'PATCH', { name: input.name, prefs: { portrait: input.portrait } });
     await gateway.call<{ updated: number }>(FUNCTIONS.projects, 'PATCH', '/people/me', input);
   }
 
-  /** Deletes the caller's account for good; `confirm` is their email, typed again. */
+  // permanently delete current account (confirm must match email)
   deleteAccount(confirm: string) {
     return gateway.call<{ deleted: boolean }>(FUNCTIONS.projects, 'POST', '/me/delete', { confirm });
   }
@@ -82,20 +76,17 @@ export class ProjectService {
     return gateway.call<RubricRow>(FUNCTIONS.projects, 'PUT', `/projects/${project}/rubric`, rubric, idem(idempotencyKey));
   }
 
-  /**
-   * Invites a teammate by email, for anyone in the project. The server makes their account if they have none (nobody
-   * can sign up alone), adds them to the project at once, and sends ebru's invitation email in the inviter's language.
-   */
+  // invite teammate by email (creates account if needed and sends invite email)
   invite(project: string, email: string, lang: Lang, name?: string) {
     return gateway.call<Invited>(FUNCTIONS.projects, 'POST', `/projects/${project}/invites`, { email: email.trim(), name: name?.trim() || undefined, lang });
   }
 
-  /** The project's people with their emails, who owns it, and who has not signed in yet. */
+  // project members with email, owner flag, and invite status
   async people(project: string) {
     return (await gateway.call<{ people: TeamPerson[] }>(FUNCTIONS.projects, 'GET', `/projects/${project}/people`)).people;
   }
 
-  /** The team's memberships, for the roles the backend keeps. */
+  // team membership records for role checks
   async memberships(project: string) {
     try {
       return (await teams.listMemberships({ teamId: project })).memberships;
@@ -108,7 +99,7 @@ export class ProjectService {
     return gateway.call<Invited>(FUNCTIONS.projects, 'POST', '/admin/invites', input);
   }
 
-  /** ebru's accounts for the admins, newest first, a page at a time. */
+  // paginated user accounts for admin page
   accounts(after = '', search = '') {
     const q = new URLSearchParams();
     if (after) q.set('after', after);
@@ -116,12 +107,12 @@ export class ProjectService {
     return gateway.call<{ people: Account[]; next: string }>(FUNCTIONS.projects, 'GET', `/admin/people${q.size ? `?${q}` : ''}`);
   }
 
-  /** Switches ebru's own AI on or off for one person. */
+  // toggle hosted ai access for a user
   setAI(user: string, on: boolean) {
     return gateway.call<Account>(FUNCTIONS.projects, 'POST', `/admin/people/${user}/ai`, { on });
   }
 
-  /** The access requests from the website, open ones by default, a page at a time. */
+  // paginated website access requests
   requests(status: AccessRequest['status'] = 'open', after = '') {
     const q = new URLSearchParams({ status });
     if (after) q.set('after', after);
@@ -133,7 +124,7 @@ export class ProjectService {
   }
 }
 
-/** What an invitation answers. emailed is false when the person was added but the email did not go out. */
+// invite response (emailed=false if added without sending mail)
 export interface Invited {
   invited: boolean;
   already?: boolean;
@@ -141,7 +132,6 @@ export interface Invited {
   emailed?: boolean;
 }
 
-/** Someone in a project, as the team page shows them. */
 export interface TeamPerson {
   member: string;
   userId: string;
@@ -150,24 +140,23 @@ export interface TeamPerson {
   ink: InkName;
   email: string;
   owner: boolean;
-  /** False for someone invited who has not signed in yet. */
+  // false until invited user signs in
   joined: boolean;
   you: boolean;
 }
 
-/** An account, as the admins' list shows it. */
 export interface Account {
   id: string;
   name: string;
   email: string;
   admin: boolean;
-  /** Whether ebru's own AI answers for them. */
+  // whether hosted ai is enabled
   ai: boolean;
   signedIn: boolean;
   since: string;
 }
 
-/** Someone asking to try ebru, from the website. */
+// website access request row
 export interface AccessRequest {
   $id: string;
   $createdAt: string;
@@ -199,7 +188,7 @@ export interface TaskInput {
   sortKey?: number;
 }
 
-/** Changes a person confirmed together (Kalem's "Do all"). */
+// batched task and decision mutations
 export interface BatchInput {
   project: string;
   create?: TaskInput[];
@@ -207,7 +196,7 @@ export interface BatchInput {
   decisions?: { body: string }[];
 }
 
-/** Tasks, proof, decisions and moves: the board service, and presigned uploads. */
+// tasks, evidence, uploads, decisions, and move endpoints
 export class BoardService {
   createTask(input: TaskInput) {
     return gateway.call<TaskRow>(FUNCTIONS.board, 'POST', '/tasks', input);
@@ -221,7 +210,7 @@ export class BoardService {
     return gateway.call<TaskRow>(FUNCTIONS.board, 'POST', `/tasks/${id}/deliver`, { version });
   }
 
-  /** A teammate's check of handed-in work: accept it, or send it back with what to change. */
+  // accept or reject delivered task with optional review note
   review(id: string, version: number, accept: boolean, note = '') {
     return gateway.call<TaskRow>(FUNCTIONS.board, 'POST', `/tasks/${id}/review`, { version, accept, note });
   }
@@ -238,7 +227,7 @@ export class BoardService {
     return gateway.call<{ tasks: number; decisions: number }>(FUNCTIONS.board, 'POST', '/tasks/import', { project, tasks, decisions }, idem(idempotencyKey));
   }
 
-  /** Uploads a file privately (only the uploader can see it until the board shares it with the team). */
+  // presigned put upload with progress callback and server completion check
   async upload(file: File, project: string, onProgress?: (p: number) => void): Promise<string> {
     const route = '/projects/' + encodeURIComponent(project) + '/uploads';
     const upload = await api<{ id: string; url: string; contentType: string }>(
@@ -284,12 +273,12 @@ export class BoardService {
     return gateway.call<null>(FUNCTIONS.board, 'DELETE', `/decisions/${id}`);
   }
 
-  /** Several confirmed changes in one request: all are checked before any is written; the written rows come back. */
+  // apply batched creates, edits, and decisions atomically
   batch(input: BatchInput, idempotencyKey?: string) {
     return gateway.call<{ tasks: TaskRow[]; decisions: DecisionRow[] }>(FUNCTIONS.board, 'POST', '/batch', input, idem(idempotencyKey));
   }
 
-  /** Applies a move; the task comes back as it is now. */
+  // apply a suggested move and return updated task
   applyMove(id: string) {
     return gateway.call<{ move: MoveRow; task: TaskRow }>(FUNCTIONS.board, 'POST', `/moves/${id}/apply`);
   }
@@ -317,7 +306,7 @@ export interface CapturedTask {
   matches: string | null;
 }
 
-/** A person's own AI provider, without its key. */
+// user-supplied ai provider config (api key omitted)
 export interface OwnAI {
   baseUrl: string;
   last4: string;
@@ -325,29 +314,26 @@ export interface OwnAI {
   updated: string;
 }
 
-/** A person's AI: whether ebru's own models answer for them, and their own provider if they added one. */
+// user ai availability (hosted status and custom provider)
 export interface MyAI {
   hosted: boolean;
   ready: boolean;
   own: OwnAI | null;
 }
 
-/**
- * One step of Kalem filling a form, as the kalem service reports it: what it read (the board's counts, the files), the
- * field it is writing (and which item of a list), and its check of the draft before it shows it.
- */
+// streaming progress step from /fill
 export type FillStep =
   | { step: 'read'; files: number; tasks?: number; people?: number; criteria?: number }
   | { step: 'write'; field: string; item?: number }
   | { step: 'check' };
 
-/** Kalem: the kalem and brief services. */
+// kalem assistant and daily brief endpoints
 export class KalemService {
   status(project: string) {
     return gateway.call<{ ready: boolean; on: boolean; own: boolean; hosted: boolean; used: number; allowance: number }>(FUNCTIONS.kalem, 'GET', `/status?project=${project}`);
   }
 
-  //read once per tab: it changes only through saveAI and removeAI below, which forget it
+  // cached per tab; invalidated by saveai and removeai
   private mine: Promise<MyAI> | null = null;
 
   myAI(): Promise<MyAI> {
@@ -358,7 +344,7 @@ export class KalemService {
     return this.mine;
   }
 
-  /** Saves the person's own provider; an empty key keeps the saved one (same address only). */
+  // save custom ai provider (empty key keeps existing key for same base url)
   async saveAI(input: { baseUrl: string; key: string; models: OwnAI['models'] }) {
     const own = await gateway.call<OwnAI>(FUNCTIONS.kalem, 'PUT', '/me/ai', input);
     this.mine = null;
@@ -371,7 +357,7 @@ export class KalemService {
     return out;
   }
 
-  /** The models a provider offers the key; listed is false when the provider does not list them. */
+  // fetch available models for a provider (listed=false if unsupported)
   models(baseUrl: string, key: string) {
     return gateway.call<{ models: string[]; listed: boolean }>(FUNCTIONS.kalem, 'POST', '/me/ai/models', { baseUrl, key });
   }
@@ -398,10 +384,7 @@ export class KalemService {
     }>(FUNCTIONS.kalem, 'POST', '/estimate', { project, title, notes, lang });
   }
 
-  /**
-   * Kalem fills a form from a line or the words of files (read on the device); nothing is saved. onStep hears what
-   * Kalem is doing while it works: what it read, the field it is writing, and its last check.
-   */
+  // draft form values from prompt/files with optional ndjson progress stream
   fill<D>(input: { form: 'project' | 'task' | 'rubric'; project?: string; values: Record<string, unknown>; field: string; text: string; files: { name: string; text: string }[]; lang: string }, onStep?: (step: FillStep) => void) {
     return onStep
       ? gateway.follow<{ draft: D }>(FUNCTIONS.kalem, 'POST', '/fill', input, (step) => onStep(step as FillStep))
@@ -428,7 +411,7 @@ export class KalemService {
     return gateway.call<{ brief: BriefRow; fresh: boolean }>(FUNCTIONS.brief, 'POST', '/brief', { project, lang });
   }
 
-  /** Queues today's brief on the worker so the panel stays responsive while it writes. */
+  // enqueue async daily brief generation
   briefAsync(project: string, lang: string) {
     return gateway.call<{ status: 'working'; state: 'queued' | 'working'; id: string; day: string; lang: string }>(
       FUNCTIONS.brief,
@@ -438,7 +421,7 @@ export class KalemService {
     );
   }
 
-  /** Checks whether today's brief run is idle, working, done, or failed. */
+  // poll status of today's daily brief job
   briefStatus(project: string, lang: string) {
     const q = new URLSearchParams({ project, lang });
     return gateway.call<{ status: 'idle' | 'working' | 'done' | 'failed'; error?: string; updatedAt?: string }>(FUNCTIONS.brief, 'GET', `/status?${q}`);

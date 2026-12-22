@@ -16,7 +16,7 @@ function problemText(t: ReturnType<typeof useT>, e: ApiError) {
   return e.key ? t(e.key as Key) : e.message || t('error.generic');
 }
 
-/** Google's "G", as Google's sign-in guidelines draw it. */
+// google brand g icon
 function GoogleG() {
   return (
     <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -28,11 +28,7 @@ function GoogleG() {
   );
 }
 
-/**
- * Signing in, without passwords: ebru's own Google button, or a six-digit code by email. Beside it, the ink: ebru's
- * colours, moving. Someone arriving from an invitation is greeted as invited. While ebru is invite-only it says so
- * once, plainly, with the way to ask for access; visitors can open the sample board instead.
- */
+// passwordless sign-in screen (google oauth or 6-digit email code)
 export function Welcome({ problem, invited, onSignedIn }: { problem?: ApiError; invited?: boolean; onSignedIn: () => Promise<void> }) {
   const t = useT();
   const { lang, setLang } = useApp();
@@ -49,12 +45,12 @@ export function Welcome({ problem, invited, onSignedIn }: { problem?: ApiError; 
     setBusy('google');
     setError('');
     setClosed(false);
-    // Inside ebru's own app the app signs in natively; a browser goes to Google and comes back.
+    // use native shell handoff inside desktop/mobile app, oauth redirect in browser
     if (!shellSignsIn) return auth.google();
     try {
       if (await signInThroughShell(lang)) await onSignedIn();
       else {
-        //the person closed the native sign-in: say so, calmly
+        // user cancelled native sign-in prompt
         setClosed(true);
         setBusy('');
       }

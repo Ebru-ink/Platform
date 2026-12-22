@@ -11,11 +11,7 @@ import { board, projects, type BatchInput, type TaskInput } from './services.ts'
 import { apply, follow, loadRows, type Change, type Rows } from './workspace.ts';
 import { tables } from './client.ts';
 
-/**
- * A real project on the board. It loads the rows, keeps them live through Realtime, and carries out the board's
- * actions. Every action waits for the server: the task being saved shows that it is saving (the store's `saving`), and
- * the board changes only with what the server answered, so nothing appears twice and nothing claims success early.
- */
+// live board backend synced with server state; mutations wait for server confirmation
 export class LiveBoard implements BoardBackend {
   private rows!: Rows;
   private stopFollowing: (() => void) | null = null;
@@ -26,7 +22,7 @@ export class LiveBoard implements BoardBackend {
     private readonly userId: string,
   ) {}
 
-  /** Loads the project and opens it on the board. Throws ApiError when the person cannot see it. */
+  // load project rows, populate store, and start sync
   async open(): Promise<void> {
     this.rows = await loadRows(this.project);
     const me = this.me();
@@ -41,7 +37,6 @@ export class LiveBoard implements BoardBackend {
     });
   }
 
-  /** Stops listening; the board goes back to whatever opens next. */
   close(): void {
     this.stopFollowing?.();
     this.stopFollowing = null;
@@ -67,7 +62,7 @@ export class LiveBoard implements BoardBackend {
     return { team, people, tasks, rubric };
   }
 
-  /** Whatever changed, the board is drawn again from the rows. */
+  // recompute store state from current rows
   private push(owner?: boolean): void {
     const me = this.me();
     const live = useApp.getState().live;
@@ -79,7 +74,6 @@ export class LiveBoard implements BoardBackend {
     this.push();
   }
 
-  /** Others in the project will see these too, through Realtime: these are the rows everybody shares. */
   get decisions() {
     return this.rows.decisions;
   }
@@ -100,7 +94,6 @@ export class LiveBoard implements BoardBackend {
     return this.rows.project;
   }
 
-  // The board's words, in the open language.
   private t(key: Key, vars?: Record<string, string | number>): string {
     return translate(useApp.getState().lang as Lang, key, vars);
   }
@@ -109,10 +102,9 @@ export class LiveBoard implements BoardBackend {
     useApp.getState().say(text, tone);
   }
 
-  /** A refusal in words: Appwrite's own errors by key, the backend's by its own sentence. */
+  // format api/appwrite errors for display and report 5xx to sentry
   explain(e: unknown): string {
     const err = ApiError.from(e);
-    //the person reads why; a fault on our side is also kept for us
     if (err.status >= 500) report(err, 'board');
     const fields = Object.values(err.fields).filter((v) => !/^\d+(\.\d+)?$/.test(v));
     if (err.key) return this.t(err.key as Key);
@@ -128,11 +120,7 @@ export class LiveBoard implements BoardBackend {
     this.push();
   }
 
-  /**
-   * Sends a change of one task and settles on the server's answer. While it is on its way the task shows that it is
-   * saving; nothing moves on the board until the server says yes. A refusal throws, for the caller to explain where
-   * the person is looking; a task someone changed a moment ago is read again first.
-   */
+  // send task mutation, track saving state, and refresh on version conflict
   private async send(id: string, call: (row: TaskRow) => Promise<TaskRow>): Promise<void> {
     const before = this.task(id);
     if (!before) return;
@@ -148,7 +136,7 @@ export class LiveBoard implements BoardBackend {
     }
   }
 
-  /** Reads one task again, after someone else changed it. */
+  // refetch a single task after a concurrent edit
   private async refresh(id: string): Promise<void> {
     try {
       const row = await tables.getRow<TaskRow>({ tableId: 'tasks', rowId: id });
@@ -162,7 +150,7 @@ export class LiveBoard implements BoardBackend {
     return (row: TaskRow) => board.updateTask(id, { ...input, version: row.version });
   }
 
-  /** Runs an action that has no one place to answer (a drag): its refusal becomes a note. */
+  // run background mutation and show errors as toast notes
   private quietly(job: Promise<void>): void {
     job.catch((e) => {
       const err = ApiError.from(e);
@@ -178,7 +166,7 @@ export class LiveBoard implements BoardBackend {
     return this.send(id, this.update(id, { status: 'todo', progress: 0 }));
   }
 
-  /** Takes a task nobody owns: it becomes the caller's. */
+  // claim an unassigned task
   claim(id: string): Promise<void> {
     const me = this.me()?.$id;
     if (!me) return Promise.resolve();
@@ -189,7 +177,7 @@ export class LiveBoard implements BoardBackend {
     this.quietly(this.send(id, this.update(id, { progress: Math.max(0, Math.min(1, value)) })));
   }
 
-  /** Hands the work in. The server checks the proof; its refusal comes back as words for the person. */
+  // submit task for delivery (server validates proof)
   async deliver(id: string): Promise<boolean> {
     await this.send(id, (row) => board.deliver(id, row.version));
     useApp.setState({ fresh: { id, at: Date.now() } });
@@ -207,11 +195,11 @@ export class LiveBoard implements BoardBackend {
     this.history.push({ task: id, owners: t.owners, shares: t.shares });
   }
 
-  /** One task after the other, only the ones this person may give away; the first refusal stops it. */
+  // auto-assign unassigned tasks this user is allowed to steer
   async findOwners(): Promise<number> {
     const { team, tasks, live } = useApp.getState();
     if (!live) return 0;
-    // Tasks this person may not give away stay out of the plan, as if they were for later.
+    // exclude unassigned tasks this user cannot steer by treating them as backlog
     const plannable = tasks.map((t) => (t.assignees.length === 0 && !rightsOf(t, live).steers ? { ...t, status: 'backlog' as const } : t));
     const { ideas } = planOwners(team, plannable);
     let given = 0;
@@ -234,7 +222,7 @@ export class LiveBoard implements BoardBackend {
     return this.send(id, this.update(id, { skills }));
   }
 
-  /** The person's skills; the board shows them once the server kept them (Realtime brings them to the others). */
+  // save current user's skill lists
   async setMySkills(lists: SkillLists): Promise<void> {
     const row = await projects.updateMe(this.project, lists);
     this.rows = { ...this.rows, members: this.rows.members.map((m) => (m.$id === row.$id ? row : m)) };
@@ -258,7 +246,7 @@ export class LiveBoard implements BoardBackend {
     }
   }
 
-  /** Uploads a file as proof, reporting how far it got; the proof appears once the server keeps it. */
+  // upload proof file and attach evidence row
   async addFile(id: string, file: File, onProgress?: (percent: number) => void): Promise<void> {
     const task = useApp.getState().tasks.find((t) => t.id === id);
     if (!task) return;
@@ -291,11 +279,7 @@ export class LiveBoard implements BoardBackend {
     this.quietly(this.send(id, this.update(id, { points })));
   }
 
-  /**
-   * A new task. Nothing is drawn until the server made it: then it appears once, and Realtime's copy of the same row
-   * only replaces it. Without points (0) Kalem estimates it (the effort function); points come only from a change Kalem
-   * prepared and the person confirmed.
-   */
+  // create task; points=0 triggers server effort estimation
   async addTask(title: string, member: string | null, points: number, due?: string, notes?: string): Promise<string> {
     const p = this.rows.project;
     const sized = points > 0 ? { points, pointsBy: 'kalem' as const } : {};
@@ -319,7 +303,7 @@ export class LiveBoard implements BoardBackend {
     this.quietly(this.send(last.task, this.update(last.task, { owners })));
   }
 
-  /** Keeps a freshly fetched brief row in the live workspace cache. */
+  // cache a freshly fetched brief row locally
   keepBrief(row: BriefRow): void {
     this.onChange({ table: 'briefs', row: row as unknown as Change['row'], deleted: false });
   }
@@ -338,14 +322,13 @@ export class LiveBoard implements BoardBackend {
     this.onChange({ table: 'decisions', row: row as unknown as Change['row'], deleted: false });
   }
 
-  /** Kalem's move cards. */
   async applyMove(id: string): Promise<void> {
     const { task } = await board.applyMove(id);
     this.rows = { ...this.rows, moves: this.rows.moves.filter((m) => m.$id !== id), tasks: [...this.rows.tasks.filter((t) => t.$id !== task.$id), task] };
     this.push();
   }
 
-  /** Changes the person confirmed together, written by the server in one request; the board shows them at once. */
+  // apply batched creates, edits, and decisions in one request
   async applyBatch(input: Omit<BatchInput, 'project'>, idempotencyKey?: string): Promise<TaskRow[]> {
     const out = await board.batch({ project: this.project, ...input }, idempotencyKey);
     const ids = new Set(out.tasks.map((t) => t.$id));
@@ -365,7 +348,7 @@ export class LiveBoard implements BoardBackend {
     this.push();
   }
 
-  /** The current version of a task, for an action prepared elsewhere (Kalem's cards). */
+  // current optimistic-lock version for a task
   version(id: string): number | undefined {
     return this.task(id)?.version;
   }

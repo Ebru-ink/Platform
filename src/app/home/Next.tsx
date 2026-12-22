@@ -10,7 +10,7 @@ import { handOver, useApp, usePeople, usePerson, useT, useTeam } from '../store.
 import { Progress } from '../ui.tsx';
 import { dayOf, isOpen, shortTitle, weekOf } from './week.ts';
 
-/** Who does a task, and what everybody would carry if somebody else did. Only people who may give it away can. */
+// assignee picker popover showing projected load per teammate
 function Owner({ task }: { task: Task }) {
   const { tasks, give, say, live, backend, lang } = useApp();
   const t = useT();
@@ -28,7 +28,7 @@ function Owner({ task }: { task: Task }) {
     [open, team, people, tasks, task.id],
   );
 
-  //the list lives above the page, so no card cuts it; it opens on the side with room and closes when the page moves
+  // portal popover positioned in available viewport space; closes on scroll or resize
   useLayoutEffect(() => {
     if (!open) return setPlace(null);
     const at = box.current!.getBoundingClientRect();
@@ -66,7 +66,7 @@ function Owner({ task }: { task: Task }) {
 
   const choose = async (member: string) => {
     setOpen(false);
-    // The sample says what happened itself, with its own undo.
+    // demo mode handles its own feedback toast with undo
     if (!live) return void give(task.id, member);
     const before = forecast(team, tasks).balance;
     try {
@@ -128,10 +128,7 @@ function Owner({ task }: { task: Task }) {
   );
 }
 
-/**
- * One line of work: how far it is (one mark), what it is, the skill it needs, by when, and who. It shows that it is
- * saving while the server has a change.
- */
+// single upcoming task row with status glyph, due date, and inline assignee picker
 export function NextRow({ task, onOpen }: { task: Task; onOpen: (id: string) => void }) {
   const t = useT();
   const lang = useApp((s) => s.lang);

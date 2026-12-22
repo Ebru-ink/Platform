@@ -1,7 +1,4 @@
-/**
- * Kalem's answers on the sample board are written from the state of the board by rules. No language model is
- * involved, so they work without a connection and can be checked line by line.
- */
+// offline rule-based answers for the demo board
 import { contributionReport, evidenceConfidence, proveTask, round1 } from '../../engine/fairproof.ts';
 import { alerts, forecast, lowestHolders } from '../../engine/fairguard.ts';
 import type { Task, Team } from '../../engine/types.ts';
@@ -14,9 +11,9 @@ type T = (key: Key, vars?: Record<string, string | number>) => string;
 
 export interface Answer {
   text: string;
-  /** Somewhere to go and see it. */
+  // optional navigation target
   go?: { view: View; label: string; member?: string };
-  /** Pairs of arms to raise: the people the answer is about. */
+  // member ids referenced by the answer
   about: string[];
 }
 
@@ -29,7 +26,6 @@ export const QUESTIONS = [
   { id: 'fair', ask: 'kp.q.fair' },
 ] as const satisfies readonly { id: string; ask: Key }[];
 
-/** How far a task the rubric still misses is. */
 function why(t: T, task: Task | undefined): string {
   if (!task) return '';
   if (task.status === 'done') return t('rubric.whyDone');
@@ -52,7 +48,7 @@ export function answer(id: string, t: T, lang: Lang, team: Team, people: Person[
         if (!top) return { text: t('kp.a.unknown'), about: [] };
         return { text: t('kp.a.nobody', { name: top.member.first, n: pct(top.load) }), about: [top.member.id], go };
       }
-      //several people can hold the least together: name them all
+      // handle ties for lowest workload
       const least = lowestHolders(f.members.map((m) => ({ id: m.member.id, share: m.load })));
       const calm = f.members.filter((m) => least?.ids.includes(m.member.id)).map((m) => m.member);
       if (calm.length < 2)
@@ -107,7 +103,7 @@ export function answer(id: string, t: T, lang: Lang, team: Team, people: Person[
   }
 }
 
-/** Matches a typed question, in English or Arabic, with the one it is closest to. */
+// maps english/arabic free-text input to a preset question id
 export function understand(text: string): string {
   const q = text.toLowerCase();
   if (/(overload|busy|busiest|too much|drown|burn|tired|stress|ضغط|مضغوط|مشغول|حمل|حِمل|زيادة|كتير|تعبان)/.test(q)) return 'who';

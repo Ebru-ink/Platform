@@ -6,10 +6,7 @@ import type { Person } from '../people.ts';
 
 const INKS = ['blue', 'verm', 'saff', 'pink', 'teal'];
 
-/**
- * Kalem in his window: fetched the first time the panel opens, drifting, talking while `talking` counts down, and
- * lighting the arms of the inks of the people an answer is about.
- */
+// lazily initializes and animates the kalem squid canvas while the panel is open
 export function useSquid(canvas: RefObject<HTMLCanvasElement | null>, open: boolean, people: Person[]) {
   const squid = useRef<Squid | null>(null);
   const talking = useRef(0);
@@ -66,7 +63,7 @@ export function useSquid(canvas: RefObject<HTMLCanvasElement | null>, open: bool
     };
   }, []);
 
-  /** Kalem talks for a while, lighting the arms of these people. */
+  // triggers talking animation and highlights arms for the given member ids
   const speak = (seconds: number, who: string[]) => {
     about.current = who;
     talking.current = seconds;

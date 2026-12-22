@@ -9,10 +9,7 @@ import { ApiError } from '../errors.ts';
 import { projects } from '../services.ts';
 import './people.css';
 
-/**
- * The picture a person chooses for themselves: their initials, or one of ebru's paper portraits. No labels and no
- * question of gender: the person picks the one that is them.
- */
+// avatar radio picker (initials or numbered portraits)
 export function PicturePicker({ name, value, onChange, disabled }: { name: string; value: number; onChange: (n: number) => void; disabled?: boolean }) {
   const t = useT();
   return (
@@ -29,10 +26,7 @@ export function PicturePicker({ name, value, onChange, disabled }: { name: strin
   );
 }
 
-/**
- * The first page after a person's first sign-in: what their team should call them and which picture is theirs. Until
- * they choose, they are their initials, never a picture ebru picked; "Not now" keeps the initials and is not asked again.
- */
+// first-login onboarding form for display name and avatar
 export function Introduce({ user, onDone }: { user: User; onDone: () => Promise<void> }) {
   const t = useT();
   const [name, setName] = useState(user.name);

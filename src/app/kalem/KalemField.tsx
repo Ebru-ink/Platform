@@ -7,12 +7,11 @@ import { explain, useApp, useT } from '../store.ts';
 import { Button } from '../ui.tsx';
 import './kalem-field.css';
 
-/** One change Kalem suggests for the form, as the person reads it. */
+// suggested change for a single form field
 export interface FieldChange {
-  /** The draft's field it comes from: leaving the change out leaves that field as it is. */
+  // field key in draft; omitting keeps current value
   key: string;
   label: string;
-  /** What the field holds now, if anything. */
   was?: string;
   now: string | ReactNode;
 }
@@ -20,22 +19,20 @@ export interface FieldChange {
 interface Props<D> {
   form: 'project' | 'task' | 'rubric';
   project?: string;
-  /** The field the strip sits under, for Kalem to know where the person is. */
+  // target field name for context
   field: string;
-  /** The form as it is now. */
   values: Record<string, unknown>;
-  /** Turns Kalem's draft into the changes to show; an empty list means Kalem found nothing to change. */
+  // maps draft into diffable field changes
   changes: (draft: D) => FieldChange[];
-  /** Puts the chosen part of the draft in place; a promise means it is being saved, and the strip waits for it. */
+  // applies accepted draft fields; awaits if async
   onUse: (draft: D) => void | Promise<void>;
-  /** Using the draft saves it at once (the rubric), instead of filling a form the person saves. */
+  // true when applying immediately saves instead of populating form inputs
   saves?: boolean;
   placeholder?: string;
 }
 
 type Picked = Attachment & { id: number; problem?: string };
 
-/** One line of what Kalem is doing while it fills the form. */
 interface Line {
   id: string;
   text: string;
@@ -44,7 +41,7 @@ interface Line {
 
 let seq = 0;
 
-/** The fields Kalem writes, as the steps name them; a field not here is not shown as a step. */
+// maps streamed field keys to i18n labels
 const FIELDS: Record<string, Key> = {
   title: 'kf.field.title',
   notes: 'kf.field.notes',
@@ -60,12 +57,7 @@ const FIELDS: Record<string, Key> = {
   note: 'kf.field.note',
 };
 
-/**
- * Kalem inside a form: a line under a field where the person writes what they want ("fill this from the brief", "make
- * it clearer") or drops a file, and Kalem fills this field and the ones that belong with it. While it works, the steps
- * it reports show one by one; then each change shows as before and after, the person keeps the ones they want, and the
- * form changes only on "Use". Nothing is saved until the form is, unless the strip says it saves.
- */
+// inline form assistant that drafts field changes from prompt text or attached files
 export function KalemField<D extends { note?: string }>({ form, project, field, values, changes, onUse, saves, placeholder }: Props<D>) {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -82,7 +74,7 @@ export function KalemField<D extends { note?: string }>({ form, project, field, 
   const picker = useRef<HTMLInputElement>(null);
   const uid = useId();
 
-  //the seconds Kalem has been working, so a long draft never looks stuck
+  // track elapsed seconds during generation
   useEffect(() => {
     if (!busy) return;
     setSeconds(0);
@@ -118,7 +110,7 @@ export function KalemField<D extends { note?: string }>({ form, project, field, 
     }
   };
 
-  //each step Kalem reports closes the one before it
+  // mark previous steps done as new steps arrive
   const hear = (step: FillStep) =>
     setLines((all) => {
       const closed = all.map((l) => ({ ...l, done: true }));
@@ -130,7 +122,7 @@ export function KalemField<D extends { note?: string }>({ form, project, field, 
         const key = FIELDS[step.field];
         if (!key) return all;
         const line = { id: `write:${step.field}`, text: t(key, { n: number(step.item ?? 0) }), done: false };
-        //a list grows on its own line: "Tasks · 3" becomes "Tasks · 4"
+        // update list count in place instead of appending a new step
         if (all.at(-1)?.id === line.id) return [...all.slice(0, -1), line];
         return [...closed, line];
       }
@@ -172,7 +164,7 @@ export function KalemField<D extends { note?: string }>({ form, project, field, 
   };
   const use = async () => {
     if (!draft || chosen.length === 0) return;
-    //only what the person kept: every other field of the draft stays as the form has it
+    // null out unchecked fields so callers keep existing values
     const part = { ...draft } as Record<string, unknown>;
     for (const c of shown) if (!kept.has(c.key)) part[c.key] = null;
     const done = onUse(part as D);
@@ -303,7 +295,7 @@ export function KalemField<D extends { note?: string }>({ form, project, field, 
                 const pick = () => {
                   if (!using) toggle(c.key);
                 };
-                //a whole change is one checkbox: its content can be a list, which a label cannot hold
+                // use div[role=checkbox] because change content can contain block lists
                 return (
                   <li key={c.key}>
                     <div

@@ -1,7 +1,7 @@
 import { request } from '@playwright/test';
 import { body, day, expect, join, newProject, test } from '../fixtures.ts';
 
-// a real PNG (1×1), so the file checks the API runs on uploads see a real image
+// 1x1 png so upload validation sees a valid image
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 test.describe('files for proof', () => {
@@ -29,7 +29,7 @@ test.describe('files for proof', () => {
     const proof = await nour.json<{ $id: string; file: string }>('board', 'POST', '/evidence', { task: made.$id, kind: 'screenshot', title: 'Survey chart', note: 'Answers by year', file: upload.id });
     expect(proof.file).toBe(upload.id);
 
-    //a new file is checked first (under a second usually); it opens once it has passed
+    // poll until async upload scan clears the file
     await expect
       .poll(async () => (await nour.call('GET', `${route}/${upload.id}/download`)).status(), { timeout: 30_000, intervals: [500, 1_000, 2_000] })
       .toBeLessThan(400);

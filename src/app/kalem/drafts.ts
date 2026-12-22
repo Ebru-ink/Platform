@@ -1,10 +1,10 @@
 import { formatDay, type Key, type Lang } from '../../i18n/index.ts';
 import type { FieldChange } from './KalemField.tsx';
 
-/** A day as forms and Kalem write it (YYYY-MM-DD). */
+// validates yyyy-mm-dd date strings
 export const isDay = (s: string | null | undefined): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
 
-/** A task's own fields as Kalem filled them (null: it could not tell, or left it). */
+// drafted task fields (null means unchanged)
 export interface TaskDraft {
   title: string | null;
   notes: string | null;
@@ -13,7 +13,6 @@ export interface TaskDraft {
   note?: string;
 }
 
-/** A task as its form holds it now. */
 export interface TaskFields {
   title: string;
   notes: string;
@@ -21,7 +20,7 @@ export interface TaskFields {
   due: string | null;
 }
 
-/** What Kalem would change in a task, before and after; the new-task line and the task sheet show it the same way. */
+// builds field diffs between a task draft and current form values
 export function taskChanges(d: TaskDraft, now: TaskFields, t: (key: Key, vars?: Record<string, string | number>) => string, lang: Lang): FieldChange[] {
   const out: FieldChange[] = [];
   if (d.title && d.title !== now.title) out.push({ key: 'title', label: t('board.taskTitle'), was: now.title || undefined, now: d.title });

@@ -1,9 +1,6 @@
-/**
- * Domain model shared by the product prototype, the presentation and the
- * FairProof / FairGuard engines. Plain data only: no framework types here.
- */
+// shared plain-data domain types for fairproof and fairguard
 
-/** A skill's name from the project's own list, in lower case: "research", "slides", "data analysis". */
+// lowercase skill name
 export type Skill = string;
 
 export interface Member {
@@ -11,17 +8,17 @@ export interface Member {
   name: string;
   first: string;
   role: string;
-  /** What this member can do. A task goes to someone only when they can do every one of its skills. */
+  // skills the member can handle solo
   skills: Skill[];
-  /** The skills they can lead; each one is also in `skills`. */
+  // subset of skills the member can lead
   leads?: Skill[];
-  /** Skills they want to learn, never in `skills`: they can pair on such a task with someone who has it, not take it alone. */
+  // skills the member wants to learn by pairing (disjoint from skills)
   learning?: Skill[];
-  /** Identity colour used for charts and avatars (CSS colour). */
+  // css color for charts and avatars
   color: string;
-  /** Soft tint used for cards and highlights. */
+  // light background tint for cards
   tint: string;
-  /** Public path of the portrait, if one exists. */
+  // optional avatar path
   avatar?: string;
 }
 
@@ -42,20 +39,17 @@ export interface Evidence {
   id: string;
   kind: EvidenceKind;
   title: string;
-  /** Where it came from, e.g. GitHub, Figma, Drive, Upload. */
+  // source platform (e.g. github, figma, drive, upload)
   source: string;
   author: string;
   at: string;
-  /** 0..1 — how well the artifact matches what the task asked for (AI check). */
+  // 0..1 ai relevance score
   relevance: number;
-  /**
-   * What Kalem saw when it read the proof (real projects only): 'reading' until it has, or why it did not read it (Kalem
-   * is off for the project, its author has no AI, or reading failed).
-   */
+  // kalem proof analysis result, pending state, or unread reason
   seen?: EvidenceSeen | 'reading' | { unread: 'kalem_off' | 'ai_off' | 'failed' };
-  /** The stored file, for a real project's upload (opens in a new tab). */
+  // uploaded file id or path
   file?: string;
-  /** The link, for proof that is a link. */
+  // external url for link evidence
   url?: string;
 }
 
@@ -63,12 +57,12 @@ export interface EvidenceSeen {
   summary: string;
   shows: string[];
   missing: string[];
-  /** How Kalem read it: image, file, text, link (only the words about it) or none. */
+  // method used by kalem to inspect the proof
   how: 'image' | 'file' | 'text' | 'link' | 'none';
 }
 
 export interface ProofTogether {
-  /** 0..1, how much of the task the pieces show between them. */
+  // 0..1 combined task coverage
   complete: number;
   summary: string;
   covered: string[];
@@ -78,7 +72,7 @@ export interface ProofTogether {
 
 export interface Assignment {
   member: string;
-  /** Fraction of the task owned by this member (all shares sum to 1). */
+  // ownership fraction (shares sum to 1)
   share: number;
 }
 
@@ -90,19 +84,19 @@ export interface Execution {
 
 export interface DifficultyFactor {
   label: string;
-  /** Contribution in points to the estimate. */
+  // point contribution to total estimate
   value: number;
 }
 
-/** Kalem's estimate of a task in a real project: difficulty apart from effort, the hours it means, and why. */
+// kalem task difficulty and hour estimate
 export interface TaskEstimate {
-  /** 1 routine … 5 very hard. */
+  // 1 (routine) to 5 (very hard)
   difficulty: number;
-  /** Focused hours for one student, low and high. */
+  // estimated focused hours [low, high]
   hours: [number, number];
   confidence: 'low' | 'medium' | 'high';
   why: string;
-  /** How to split it, for 8 points or more. */
+  // suggested split for 8+ point tasks
   split?: string;
 }
 
@@ -112,31 +106,28 @@ export interface Task {
   epic: string;
   skills: Skill[];
   status: TaskStatus;
-  /** AI-estimated effort points (Fibonacci scale), calibrated by the team. */
+  // fibonacci effort points
   points: number;
   difficulty?: DifficultyFactor[];
-  /**
-   * Kalem's estimate (real projects): the estimate, or that Kalem is still estimating, could not (failed), or did not
-   * because Kalem or the AI is off for whoever made the task (off).
-   */
+  // kalem estimate payload or status
   estimate?: TaskEstimate | 'estimating' | 'failed' | 'off';
-  /** Who made the task (real projects): they may give it to someone while nobody owns it. */
+  // creator member id
   createdBy?: string;
-  /** What the teammate who checked the work asked to change, when they sent it back. */
+  // feedback note when sent back from review
   reviewNote?: string;
   assignees: Assignment[];
-  /** ISO date (YYYY-MM-DD). */
+  // iso date (yyyy-mm-dd)
   due: string;
-  /** Work cannot start before this ISO date. */
+  // earliest start date (iso)
   start?: string;
   completedAt?: string;
-  /** 0..1 progress for work in flight. */
+  // 0..1 in-progress completion
   progress?: number;
   evidence: Evidence[];
-  /** Kalem's check of all the proof read as one hand-in, while it still matches the proof (real projects only). */
+  // combined kalem check across all task evidence
   together?: ProofTogether;
   execution: Execution;
-  /** In-flight work FairGuard may split but never move. */
+  // prevents full reassignment (fairguard may still split)
   locked?: boolean;
   dependsOn?: string[];
   description?: string;
@@ -147,8 +138,8 @@ export interface Team {
   name: string;
   project: string;
   members: Member[];
-  /** ISO date treated as "today" by the demo. */
+  // reference iso date for overdue checks
   today: string;
-  /** Final project deadline (ISO date). */
+  // project deadline (iso date)
   deadline: string;
 }

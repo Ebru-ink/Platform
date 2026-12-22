@@ -38,10 +38,7 @@ html {
   -webkit-text-size-adjust: 100%;
 }
 
-/* Every scrollbar in ebru on a mouse: thin and round, drawn in the ink of the surface it scrolls (its text colour), on
-   no track, faint at rest and clearer while the pointer is over that scroller. Touch screens keep their own bars (a
-   forced colour turns Android's fading overlay bar into a permanent one). Surfaces that need another tone set
-   scrollbar-color themselves. */
+/* thin scrollbars on pointer devices; leave touch devices native */
 @media (hover: hover) and (pointer: fine) {
   html {
     scrollbar-color: rgb(244 236 224 / 20%) var(--ink);
@@ -56,7 +53,7 @@ html {
     scrollbar-color: color-mix(in srgb, currentColor 40%, transparent) transparent;
   }
 
-  /* Browsers without scrollbar-color (older Safari) get the same look through the WebKit parts. */
+  /* webkit fallback for browsers without scrollbar-color */
   @supports not (scrollbar-color: auto) {
     ::-webkit-scrollbar {
       width: 10px;
@@ -80,7 +77,7 @@ html {
   }
 }
 
-/* Inside the Android app, hide scrollbars completely while keeping touch scrolling. */
+/* hide scrollbars inside the android shell */
 :where(html[data-shell='android']),
 :where(html[data-shell='android']) * {
   scrollbar-width: none;
@@ -145,11 +142,10 @@ a {
   text-decoration: none;
 }
 
-/* short user text keeps its own direction for its letters but sits where the page's lines start, so an English name in an
-   Arabic page is not thrown to the other side; paragraphs, lists and fields read in their own direction */
+/* align short inline bidi text with parent flow while keeping its own direction */
 :is(h1, h2, h3, h4, b, strong, span, small, em, q, s)[dir='auto'],
 :is(h1, h2, h3, h4, b, strong, span, small, em, q, s)[dir='ltr'] {
-  /* chromium knows only the prefixed name */
+  /* chromium only supports the prefixed value */
   text-align: -webkit-match-parent;
   text-align: match-parent;
 }

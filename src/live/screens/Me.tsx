@@ -3,7 +3,7 @@ import { Avatar, Menu } from '../../app/ui.tsx';
 import type { User } from '../auth.ts';
 import { monitoring } from '../monitor.ts';
 
-/** The person's own entries: who they are, their settings, the admins' page for admins, feedback, and the way out. */
+// account menu entries (settings, admin, feedback, sign out)
 export function MeEntries({ user, onSignOut, close }: { user: User; onSignOut: () => void; close: () => void }) {
   const t = useT();
   const name = user.name || user.email;
@@ -42,10 +42,7 @@ export function MeEntries({ user, onSignOut, close }: { user: User; onSignOut: (
   );
 }
 
-/**
- * The person, at the foot of the rail on every signed-in screen: their drop, and a short menu with their settings, the
- * admins' page for admins, and the way out. The language is chosen in the settings, not here.
- */
+// user menu button anchored at the bottom of the rail
 export function Me({ user, onSignOut }: { user: User; onSignOut: () => void }) {
   const t = useT();
   const name = user.name || user.email;

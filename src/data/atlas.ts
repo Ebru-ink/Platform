@@ -1,9 +1,4 @@
-/**
- * Demo workspace used everywhere in the prototype and the presentation.
- * Team Atlas is fictional: five students building a campus-services app.
- * Every score shown on screen is computed from this data by the engines —
- * nothing in the UI is hard-coded.
- */
+// sample workspace data (team atlas); all ui scores are computed by the engines
 import type { Evidence, EvidenceKind, Member, Task, Team } from '../engine/types.ts';
 
 export const members: Member[] = [
@@ -84,7 +79,7 @@ function ev(kind: EvidenceKind, title: string, source: string, author: string, a
 }
 
 export const tasks: Task[] = [
-  // ───────────── Delivered work (FairProof) ─────────────
+  // delivered work (fairproof)
   {
     id: 'ATL-02',
     title: 'API architecture & database schema',
@@ -479,7 +474,7 @@ export const tasks: Task[] = [
     execution: { reviewedBy: 'omar' },
   },
 
-  // ───────────── Work in flight (FairGuard) ─────────────
+  // active work (fairguard)
   {
     id: 'ATL-27',
     title: 'Payment API',
@@ -702,7 +697,7 @@ export const tasks: Task[] = [
     execution: {},
   },
 
-  // ───────────── Backlog ─────────────
+  // backlog
   {
     id: 'ATL-44',
     title: 'Arabic localisation',

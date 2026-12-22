@@ -1,4 +1,4 @@
-/** Calendar helpers working in whole UTC days so results never drift with time zones. */
+// utc whole-day calendar helpers to avoid timezone drift
 
 const DAY_MS = 86_400_000;
 
@@ -15,7 +15,7 @@ export function weekday(day: number): number {
   return new Date(day * DAY_MS).getUTCDay();
 }
 
-/** Working days between two ISO dates, inclusive. */
+// inclusive working days between two iso dates
 export function workingDays(fromIso: string, toIsoDate: string, weekend: number[]): number[] {
   const from = toDay(fromIso);
   const to = toDay(toIsoDate);
@@ -35,13 +35,13 @@ export function weekdayName(iso: string, style: 'long' | 'short' = 'long'): stri
   return style === 'long' ? WEEKDAY_LONG[d] : WEEKDAY_SHORT[d];
 }
 
-/** "Thu 10 Dec" */
+// format as "thu 10 dec"
 export function shortDate(iso: string): string {
   const [, m, d] = iso.split('-').map(Number);
   return `${weekdayName(iso, 'short')} ${d} ${MONTH_SHORT[m - 1]}`;
 }
 
-/** "10 Dec" */
+// format as "10 dec"
 export function dayMonth(iso: string): string {
   const [, m, d] = iso.split('-').map(Number);
   return `${d} ${MONTH_SHORT[m - 1]}`;

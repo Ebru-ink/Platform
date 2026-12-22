@@ -1,5 +1,4 @@
-/* Who has proven what: one bar per person on one scale, a piece per task. What a piece is reads in one line above the
-   bars, never on them. */
+/* per-member contribution bars */
 
 .pf-card {
   padding: clamp(16px, 2.2vw, 26px);
@@ -104,7 +103,7 @@
   height: 30px;
 }
 
-/* a piece: the proven part in the person's ink, the rest striped in it */
+/* solid fill for verified portion, striped fill for unverified remainder */
 .pf-piece {
   position: relative;
   min-width: 6px;

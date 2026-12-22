@@ -1,4 +1,4 @@
-/** English: the source of every string. Arabic (ar.ts) must have the same keys. */
+// source english strings (ar.ts must implement all keys)
 export const en = {
   'lang.switch': 'العربية',
   'lang.name': 'English',
@@ -140,7 +140,7 @@ export const en = {
   'new.namePlaceholder': 'Campus food survey',
   'new.course': 'Course',
   'new.optional': 'optional',
-  'new.coursePlaceholder': 'Technical English',
+  'new.coursePlaceholder': 'Software Engineering',
   'new.description': "What you will make",
   'new.descriptionPlaceholder': "Two or three sentences: what the team must make and hand in.",
   'kf.label': "Ask Kalem to fill this",
@@ -884,10 +884,10 @@ export const en = {
   'rubric.backToSample': 'back to the sample',
   'rubric.local': 'PDF, Word or text. It is read in this browser and never uploaded.',
   'rubric.pasted': 'Pasted rubric',
-  'rubric.placeholder': 'Problem and user research 5\nPrototype and testing 6\nTechnical English 6',
+  'rubric.placeholder': 'Problem and user research 5\nPrototype and testing 6\nPresentation and delivery 6',
   'rubric.textLabel': 'Rubric text',
   'rubric.read': 'Read it',
-  'rubric.ours': ', our own midterm',
+  'rubric.ours': ', sample rubric',
   'rubric.summary': '{n} criteria, {marks} marks',
   'rubric.evidence': '{found} of {n} checkable marks have evidence',
   'rubric.hit': '{name}, {n} marks',

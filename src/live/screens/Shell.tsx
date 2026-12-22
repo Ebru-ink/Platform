@@ -7,10 +7,7 @@ import { Me } from './Me.tsx';
 
 type Place = 'projects' | 'settings' | 'admin';
 
-/**
- * The frame of every signed-in screen outside a project: the same ink rail as the board, with a drop for each place,
- * and the person at its foot. The page beside it is centred and as wide as its content needs.
- */
+// outer layout shell with navigation rail for non-project screens
 export function Shell({ user, place, onSignOut, children }: { user: User; place: Place; onSignOut: () => void; children: ReactNode }) {
   const t = useT();
   const admin = user.labels?.includes('admin');

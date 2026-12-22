@@ -1,12 +1,4 @@
-/**
- * Copies the files listed in shared.json from the sibling repositories that keep their originals.
- * Keep the four repositories side by side in one folder, then run, from this one:
- *
- *   npm run sync              shows what differs
- *   npm run sync -- --write   copies the originals over the copies here
- *
- * Change a shared file in the repository that owns it, never in a copy.
- */
+// sync files listed in shared.json from sibling repos (pass --write to overwrite)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 

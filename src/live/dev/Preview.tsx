@@ -19,16 +19,13 @@ import { Shell } from '../screens/Shell.tsx';
 import { SkillsPage } from '../screens/SkillsPage.tsx';
 import { ProjectSettings } from '../screens/ProjectSettings.tsx';
 
-/**
- * Development only (never in a production build): the signed-in screens drawn with made-up data, so their design can
- * be checked without an account. Open #/dev/<case>: see the cases at the end.
- */
+// dev-only preview screens with mock data (#/dev/<case>), excluded from prod
 const user = { $id: 'dev', name: 'ebru test 1', email: 'ebru-1@example.com', labels: ['admin'], prefs: {} } as unknown as User;
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 const row = (id: string, name: string, course: string, deadline: string, archived = false) =>
   ({ $id: id, name, course, deadline, archived, timezone: 'Africa/Cairo', starts: day(-10), language: 'en', kalem: true, createdBy: 'dev' }) as unknown as ProjectRow;
-const ROWS = [row('a1', 'Campus food survey', 'Technical English', day(5)), row('b2', 'Smart parking prototype', 'Intro to Engineering', day(19)), row('c3', 'Physics lab report', 'Physics I', day(-3), true)];
+const ROWS = [row('a1', 'Campus food survey', 'Software Engineering', day(5)), row('b2', 'Smart parking prototype', 'Intro to Engineering', day(19)), row('c3', 'Physics lab report', 'Physics I', day(-3), true)];
 
 const nothing = () => undefined;
 const NONE: Task[] = [];
@@ -37,7 +34,7 @@ const backend: BoardBackend = {
   start: later, putBack: later, claim: later, progress: nothing, deliver: async () => true, reopen: later, give: later, findOwners: async () => 0, editTask: later, removeTask: later,
   addFile: later, addLink: later, removeEvidence: later, review: later, setPoints: nothing, addTask: async () => '', approve: later, undoLast: nothing, setRubric: later,
   addDecision: later, explain: (e) => String(e), fileUrl: () => '#',
-  // Skills change the drawn board, so their design can be checked as they would look after the server said yes.
+  // update store locally so skill edits preview without a server
   setTaskSkills: async (id, skills) => useApp.getState().syncLive({ tasks: useApp.getState().tasks.map((t) => (t.id === id ? { ...t, skills } : t)) }),
   setMySkills: async (lists) => {
     const s = useApp.getState();
@@ -46,11 +43,11 @@ const backend: BoardBackend = {
 };
 
 const info = (team: Team, me: string): LiveInfo => ({
-  project: 'dev', name: team.name, course: 'Technical English', me, userId: 'dev', owner: true, kalemOn: true, archived: false, language: 'en',
+  project: 'dev', name: team.name, course: 'Software Engineering', me, userId: 'dev', owner: true, kalemOn: true, archived: false, language: 'en',
   starts: day(-10), deadline: team.deadline, description: 'A campus app for students: events, the map and bookings, made by five people in a term.', timezone: 'Africa/Cairo',
 });
 
-/** A task handed in with three pieces of proof: one Kalem is still reading, two it read, and its check of them together. */
+// mock evidence in mixed read and reading states
 const HANDED: Evidence[] = [
   { id: 'p1', kind: 'doc', title: 'Usability report, round 2.pdf', source: 'Upload', author: 'laila', at: day(-1), relevance: 0.8, seen: { summary: 'A 6 page report of 5 sessions with the booking flow, with what each person struggled with.', shows: ['5 sessions, each written up', 'The three biggest problems, ranked'], missing: ['The task list people were given'], how: 'file' } },
   { id: 'p2', kind: 'design', title: 'Heatmap, booking screen.png', source: 'Upload', author: 'laila', at: day(-1), relevance: 0.6, seen: { summary: 'A click heatmap of the booking screen; most clicks land on the date picker.', shows: ['Where people clicked'], missing: [], how: 'image' } },
@@ -60,7 +57,7 @@ const TOGETHER = { complete: 0.8, summary: 'The report and the heatmap show the 
 const withProof = (status: Task['status'], evidence: Evidence[]) =>
   sample.map((t) => (t.id === 'ATL-33' ? { ...t, status, evidence, together: evidence.length > 1 ? TOGETHER : undefined, ...(status === 'done' ? { completedAt: day(0) } : {}) } : t));
 
-/** The sample after every move ebru suggests, each task with someone on it: nothing left to decide. */
+// sample tasks after applying all suggested moves
 const settled = (() => {
   let list = sample.map((t) => (t.assignees.length ? t : { ...t, assignees: [{ member: 'karim', share: 1 }] }));
   for (let i = 0; i < 20; i++) {
@@ -71,10 +68,10 @@ const settled = (() => {
   return list;
 })();
 
-/** One person's project: a few of the sample's tasks, all theirs. */
+// single-member project sample
 const SOLO = sample.slice(0, 4).map((t) => ({ ...t, status: t.status === 'done' ? ('todo' as const) : t.status, assignees: [{ member: 'm1', share: 1 }] }));
 
-/** A real-looking project: the sample team's tasks, or none, drawn as a signed-in member sees them. */
+// live board wrapper backed by mock data
 function LiveCase({ tasks, start = 'home', me, open, solo = false }: { tasks: Task[]; start?: Page; me?: string; open?: string; solo?: boolean }) {
   useEffect(() => {
     const alone = solo || tasks.length === 0;

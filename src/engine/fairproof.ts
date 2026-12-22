@@ -1,23 +1,8 @@
-/**
- * FairProof — evidence-based contribution.
- *
- * verified effort (task) = effort points × evidence confidence × execution factor
- * Verified Contribution Score (member) = Σ verified effort × the member's share of each task
- *
- * One good piece of proof is enough to count: a piece proves as much as Kalem judges it shows of the task (its
- * relevance), up to what its kind can show at all, and several pieces add up without ever passing 1:
- *
- * strength (piece) = min(cap of its kind, relevance)
- * evidence confidence (task) = 1 − Π (1 − strength)
- *
- * Every number carries its reasons so the UI can always answer "why this score?".
- */
+// fairproof: evidence-based contribution scoring.
+// verified = points * confidence * execution; confidence = 1 - prod(1 - min(cap, relevance)).
 import type { EvidenceKind, Member, Task, Team } from './types.ts';
 
-/**
- * The most each kind of proof can show on its own. Kalem reads files and images; it never opens links, so a bare link
- * or a commit is taken at its word only so far.
- */
+// max confidence cap per evidence kind (links are never fetched)
 export const EVIDENCE_CAP: Record<EvidenceKind, number> = {
   pull: 0.9,
   design: 1,
@@ -30,7 +15,7 @@ export const EVIDENCE_CAP: Record<EvidenceKind, number> = {
   link: 0.6,
 };
 
-/** How much one piece of proof shows of its task, 0..1. */
+// clamped evidence strength (0..1)
 export function evidenceStrength(e: { kind: EvidenceKind; relevance: number }): number {
   return Math.max(0, Math.min(EVIDENCE_CAP[e.kind], e.relevance));
 }
@@ -47,7 +32,7 @@ export const EVIDENCE_LABEL: Record<EvidenceKind, string> = {
   link: 'Link',
 };
 
-/** Below this, handed-in work is treated as "the proof does not show it yet" and earns nothing yet. */
+// minimum confidence required before completed work counts
 export const PENDING_THRESHOLD = 0.3;
 
 export function evidenceConfidence(task: Task): number {
@@ -73,7 +58,7 @@ export interface TaskProof {
   task: Task;
   confidence: number;
   execution: number;
-  /** points × confidence × execution, before splitting between assignees */
+  // total verified points before assignee split
   verified: number;
   pending: boolean;
 }
@@ -102,14 +87,14 @@ export interface MemberContribution {
   member: Member;
   tasksClosed: number;
   claimed: number;
-  /** Verified Contribution Score in verified effort points. */
+  // verified contribution score in points
   vcs: number;
-  /** Share of the team's verified work (0..1). */
+  // share of team verified points (0..1)
   share: number;
-  /** Share of the team's claimed (unverified) points. */
+  // share of team claimed points (0..1)
   claimedShare: number;
   fairShare: number;
-  /** Points-weighted evidence confidence of this member's closed work. */
+  // points-weighted confidence across closed tasks
   confidence: number;
   pendingTasks: number;
   lines: ContributionLine[];
@@ -167,7 +152,7 @@ export function contributionReport(team: Team, tasks: Task[]): ContributionRepor
   return { members: byMember, totalVerified, totalClaimed, tasksClosed: proofs.length };
 }
 
-/** Human-readable reasons behind a member's score, strongest first. */
+// top human-readable reasons behind a member score
 export function explainContribution(c: MemberContribution): string[] {
   const reasons: string[] = [];
   const top = c.lines.filter((l) => !l.pending).slice(0, 2);

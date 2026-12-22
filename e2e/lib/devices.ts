@@ -1,7 +1,6 @@
 import { TEST_DOMAIN } from './env.ts';
 
-//the computers and phones the app is checked on; each one runs the ui tests as its own student. caps are browserstack's
-//own capability names; a phone draws at its real size, a computer gets a common laptop window
+// browserstack device targets; each runs ui tests under its own test account
 export interface Device {
   key: string;
   label: string;
@@ -9,7 +8,7 @@ export interface Device {
   kind: 'desktop' | 'android';
   caps: Record<string, string>;
   viewport?: { width: number; height: number };
-  //a playwright device whose size, touch and user agent a desktop engine takes on
+  // optional playwright device descriptor to emulate
   emulate?: string;
 }
 
@@ -28,10 +27,9 @@ export const DEVICES: Device[] = [
   { key: 'galaxy-tab-s9', label: 'Samsung Galaxy Tab S9, Chrome', person: 'Dina Lotfy', kind: 'android', caps: { browser: 'chrome', deviceName: 'Samsung Galaxy Tab S9', osVersion: '13.0', realMobile: 'true' } },
 ];
 
-//the pilot checks the tests themselves on one computer and one phone
+// quick smoke subset: one desktop, one phone
 export const PILOT = ['win-chrome', 'galaxy-s24'];
 
-/** The devices a run uses: the ones named, or the pilot's two, or all of them. */
 export function pickDevices(named: string | undefined, suite: string): Device[] {
   const keys = (named ?? '').split(/[\s,]+/).filter(Boolean);
   const chosen = keys.length ? keys : suite === 'pilot' ? PILOT : DEVICES.map((d) => d.key);
@@ -46,5 +44,4 @@ export function deviceByKey(key: string): Device {
   return device;
 }
 
-/** The student a device signs in as. */
 export const deviceAccount = (d: Device) => ({ key: `ui-${d.key}`, email: `e2e-ui-${d.key}@${TEST_DOMAIN}`, name: d.person });

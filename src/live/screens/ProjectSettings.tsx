@@ -36,11 +36,7 @@ function useSaver() {
   return { busy, note, fields, run };
 }
 
-/**
- * The project's settings, as a page: the project itself (its owners change it; everybody else reads it), Kalem, the
- * person's own place in this project (their name, what they do, how much they can take on, their ink), and leaving or
- * archiving, each confirmed first.
- */
+// project settings, member profile, and archive/leave controls
 export function ProjectSettings({ project }: { project: string }) {
   const t = useT();
   const { live } = useApp();
@@ -68,7 +64,7 @@ function ProjectForm({ project }: { project: string }) {
   const archive = useSaver();
   const owner = live!.owner;
   const locked = !owner || live!.archived;
-  //kalem fills the project's own fields here; tasks and rubric live on their own pages
+  // only apply core project fields here; tasks and rubric have dedicated pages
   const changes = (d: ProjectDraft): FieldChange[] => projectChanges(d, form, t, lang);
   const use = (d: ProjectDraft) => setForm((f) => withDraft(f, d));
   return (
@@ -158,7 +154,7 @@ function ProjectForm({ project }: { project: string }) {
   );
 }
 
-/** The person's own place in this project: what the team sees of them, and what ebru plans with. */
+// current user's display name, skills link, and ink color for this project
 function MeForm({ project }: { project: string }) {
   const t = useT();
   const { live, lang } = useApp();

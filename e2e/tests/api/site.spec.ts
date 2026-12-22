@@ -21,7 +21,7 @@ test.describe('the public website and the app’s page', () => {
     const html = await page.text();
     const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] ?? '';
     for (const origin of ['https://api.ebru.ink', 'https://api.rapidfile.cc', 'https://cdn.rapidfile.cc']) expect(csp).toContain(origin);
-    //the page names its files relative to itself (./assets/…)
+    // assets use relative paths (./assets/...)
     const script = /src="\.?(\/assets\/[^"]+\.js)"/.exec(html)?.[1];
     expect(script, 'the page names its script').toBeTruthy();
     const asset = await app.get(script!);

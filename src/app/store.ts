@@ -1,11 +1,4 @@
-/**
- * Everything the board knows. All numbers on screen come from the engines and this state, so a change made anywhere
- * (a drop pulled into the picture, a proof removed, a move approved) is visible everywhere at once.
- *
- * Two kinds of workspace use the same screens: the sample team (everything runs in this browser) and a real project.
- * A real project attaches a BoardBackend: every action then goes through it (the change shows at once, the server
- * confirms it, and a refusal puts the board back as it was).
- */
+// central zustand store for demo and live workspaces (live actions delegate to boardbackend)
 import { useCallback } from 'react';
 import { create } from 'zustand';
 import { tasks as seed, team as atlas } from '../data/atlas.ts';
@@ -27,12 +20,12 @@ export interface Note {
   undo?: () => void;
 }
 
-/** What a real project adds to the board: who is looking, and what only the server knows. */
+// metadata for a live backend-backed project
 export interface LiveInfo {
   project: string;
   name: string;
   course: string;
-  /** The signed-in person's member ID in this project. */
+  // current user's member id
   me: string;
   userId: string;
   owner: boolean;
@@ -45,24 +38,20 @@ export interface LiveInfo {
   timezone: string;
 }
 
-/** A person's skills as the server keeps them: everything they can do (leads included), what they lead, what they learn. */
+// member skill buckets (skills includes leads)
 export interface SkillLists {
   skills: string[];
   leads: string[];
   learning: string[];
 }
 
-/** What can be changed of a task's words and date. */
 export interface TaskEdit {
   title?: string;
   notes?: string;
   due?: string;
 }
 
-/**
- * The actions of a real project. Each waits for the server and changes the board only with its answer; the ones that
- * return a promise reject with the server's reason, for the screen to show where the person is looking.
- */
+// backend adapter interface for live project mutations
 export interface BoardBackend {
   start(id: string): Promise<void>;
   putBack(id: string): Promise<void>;
@@ -71,12 +60,10 @@ export interface BoardBackend {
   deliver(id: string): Promise<boolean>;
   reopen(id: string): Promise<void>;
   give(id: string, member: string | null): Promise<void>;
-  /** Gives every task nobody has, that this person may give, to somebody with the skills and the room; how many. */
+  // auto-assigns unassigned tasks and returns count assigned
   findOwners(): Promise<number>;
   editTask(id: string, edit: TaskEdit): Promise<void>;
-  /** The skills a task needs, in the team's words. */
   setTaskSkills(id: string, skills: string[]): Promise<void>;
-  /** The signed-in person's skills: what they lead, can do, and want to learn. */
   setMySkills(lists: SkillLists): Promise<void>;
   removeTask(id: string): Promise<void>;
   addFile(id: string, file: File, onProgress?: (percent: number) => void): Promise<void>;
@@ -90,7 +77,7 @@ export interface BoardBackend {
   setRubric(name: string, criteria: Criterion[], sample?: boolean): Promise<void>;
   addDecision(text: string): Promise<void>;
   explain(e: unknown): string;
-  /** Where an uploaded piece of proof opens (the team may read it). */
+  // resolves download/preview url for an evidence file id
   fileUrl(id: string): string;
 }
 
@@ -99,31 +86,31 @@ interface State {
   team: Team;
   people: Person[];
   tasks: Task[];
-  /** Task whose sheet is open. */
+  // active task sheet id
   open: string | null;
-  /** The part of the open task to show first: handing it in, or checking it. */
+  // section to focus when opening the task sheet
   openPart: 'hand' | 'check' | null;
   kalem: boolean;
-  /** The tab Kalem's panel opens on, when something asked for one (the empty board's "paste your notes"). */
+  // requested initial tab when opening kalem
   kalemTab: 'ask' | 'today' | 'meeting' | 'log' | null;
-  /** A question a page asked Kalem for the person ("Ask Kalem" on a page); the panel sends it once. */
+  // queued contextual prompt for kalem to send once
   kalemAsk: { text: string; at: number } | null;
-  /** The board opens with its new-task composer ready (from the first steps). */
+  // opens board with new-task composer active
   composing: boolean;
-  /** Person the proof and report views talk about. */
+  // selected member id for proof/report views
   member: string;
   rubric: { name: string; criteria: Criterion[]; sample: boolean };
-  /** Moves a person has said yes to, with the tasks as they were before. */
+  // applied rebalance suggestions with prior task snapshots for undo
   approved: { suggestion: Suggestion; before: Task[] }[];
   note: Note | null;
-  /** Raised by the tour so the interface shows a guiding hand. */
+  // true while guided tour is running
   touring: boolean;
-  /** A task that has just become proof, for the picture to celebrate. */
+  // recently proven task id for animation highlight
   fresh: { id: string; at: number } | null;
   lang: Lang;
   live: LiveInfo | null;
   backend: BoardBackend | null;
-  /** Tasks whose change is on its way to the server: they show that they are saving. */
+  // task ids with in-flight saves
   saving: Record<string, true>;
 }
 
@@ -131,40 +118,30 @@ interface Actions {
   go: (view: View) => void;
   openTask: (id: string | null) => void;
   setKalem: (on: boolean) => void;
-  /** Opens Kalem on its questions and asks this one. */
   askKalem: (question: string) => void;
   setMember: (id: string) => void;
   setSaving: (id: string, on: boolean) => void;
   start: (id: string) => Promise<void>;
   putBack: (id: string) => Promise<void>;
-  /** Takes a task nobody owns. */
   claim: (id: string) => Promise<void>;
   progress: (id: string, value: number) => void;
-  /** Hands the work in; rejects with the reason when the proof is missing. */
   deliver: (id: string) => Promise<boolean>;
   reopen: (id: string) => Promise<void>;
-  /** Hands a task to one person (or to nobody); can be undone from the note in the sample. */
   give: (id: string, member: string | null) => Promise<void>;
-  /** Finds somebody for every open task that belongs to nobody; resolves with how many got somebody. */
   findOwners: () => Promise<number>;
   editTask: (id: string, edit: TaskEdit) => Promise<void>;
   setTaskSkills: (id: string, skills: string[]) => Promise<void>;
-  /** Someone's skills: the signed-in person in a real project, the person the rooms talk about in the sample. */
   setMySkills: (lists: SkillLists) => Promise<void>;
   removeTask: (id: string) => Promise<void>;
   addEvidence:(id: string, e: Omit<Evidence, 'id' | 'author' | 'at'> & { author?: string }) => void;
-  /** A file as proof: uploaded in a real project (with its progress), read by its name in the sample. */
   addFile: (id: string, file: File, onProgress?: (percent: number) => void) => Promise<void>;
-  /** A link as proof. */
   addLink: (id: string, url: string) => Promise<void>;
   removeEvidence: (id: string, evidenceId: string) => Promise<void>;
   review: (id: string, by: string | null) => void;
   accept: (id: string, on: boolean) => void;
-  /** A teammate's check of handed-in work: accept it, or send it back with what to change. */
   check: (id: string, accept: boolean, note?: string) => Promise<void>;
   setPoints: (id: string, points: number) => void;
   addTask: (title: string, member: string | null, points: number, due?: string, notes?: string) => Promise<string>;
-  /** A move a person said yes to; in a real project it resolves once the server made it. */
   approve: (s: Suggestion) => Promise<void>;
   undoLast: () => void;
   setRubric: (name: string, criteria: Criterion[], sample?: boolean) => Promise<void>;
@@ -174,11 +151,8 @@ interface Actions {
   setTouring: (on: boolean) => void;
   reset: () => void;
   setLang: (lang: Lang) => void;
-  /** Opens a real project: its team, people, tasks and rubric, and the backend its actions go through. */
   openLive: (live: LiveInfo, team: Team, people: Person[], tasks: Task[], rubric: State['rubric'], backend: BoardBackend) => void;
-  /** Refreshes a real project after the server or Realtime changed it. */
   syncLive: (patch: Partial<Pick<State, 'team' | 'people' | 'tasks' | 'rubric' | 'live'>>) => void;
-  /** Back to the sample team. */
   openDemo: () => void;
 }
 
@@ -214,11 +188,10 @@ export const nextPoints = (p: number, up: boolean) => {
 
 const patch = (tasks: Task[], id: string, f: (t: Task) => Task) => tasks.map((t) => (t.id === id ? f(t) : t));
 
-/** The tasks as they would be if one of them went to somebody else. */
+// returns tasks with one task reassigned
 export const handOver = (tasks: Task[], id: string, member: string) => patch(tasks, id, (t) => ({ ...t, assignees: [{ member, share: 1 }] }));
 
-// The sample board (and the presentations' copies of it) is written in English, so the store starts in English and
-// leaves the page's direction alone. The real app picks the person's language as it starts (src/live/main.tsx).
+// default to english for demo board; live app sets user language on boot
 export const useApp = create<State & Actions>((set, get) => ({
   ...demo(),
   lang: 'en',
@@ -246,7 +219,7 @@ export const useApp = create<State & Actions>((set, get) => ({
   claim: async (id) => {
     const b = get().backend;
     if (b) return b.claim(id);
-    // The sample has nobody signed in: the person the rooms talk about takes it.
+    // demo mode claims as the currently selected member
     const { member, team, lang } = get();
     set({ tasks: handOver(get().tasks, id, member) });
     get().say(translate(lang, 'demo.taken', { name: team.members.find((m) => m.id === member)?.first ?? '' }), 'good');
@@ -440,37 +413,32 @@ export const useApp = create<State & Actions>((set, get) => ({
     set({ ...demo(), view: get().view === 'home' ? 'home' : get().view, live, team, people, tasks, rubric, backend, member: people[0]?.id ?? '' }),
   syncLive: (p) => {
     const next: Partial<State> = { ...p };
-    // The person the report shows may have left.
+    // reset selected member if removed
     if (p.people && !p.people.some((x) => x.id === get().member)) next.member = p.people[0]?.id ?? '';
-    // The open sheet may belong to a task that was removed.
+    // close sheet if open task was deleted
     if (p.tasks && get().open && !p.tasks.some((t) => t.id === get().open)) next.open = null;
     set(next);
   },
   openDemo: () => set({ ...demo(), view: get().view }),
 }));
 
-/** The open workspace's calendar and members. */
 export const useTeam = () => useApp((s) => s.team);
 
-/** The open workspace's people, as the interface draws them. */
 export const usePeople = () => useApp((s) => s.people);
 
-/** Finds a person of the open workspace. */
 export function usePerson(): (id: string | undefined) => Person | undefined {
   const people = usePeople();
   return useCallback((id: string | undefined) => personIn(people, id), [people]);
 }
 
-/** The words of the interface in the open language. */
 export function useT(): (key: Key, vars?: Record<string, string | number>) => string {
   const lang = useApp((s) => s.lang);
   return useCallback((key: Key, vars?: Record<string, string | number>) => translate(lang, key, vars), [lang]);
 }
 
-/** Open moves for the tasks as they are now. */
 export const planFor = (team: Team, tasks: Task[]) => planRebalance(team, tasks);
 
-/** What a file or link proves, from its name alone. The reason is always shown with the number. */
+// heuristic evidence classification from filename or url (used in demo mode)
 export function classify(name: string, task: Task, lang: Lang = 'en'): { kind: EvidenceKind; title: string; source: string; relevance: number; why: string } {
   const low = name.toLowerCase();
   let kind: EvidenceKind = 'file';
@@ -494,7 +462,7 @@ export function classify(name: string, task: Task, lang: Lang = 'en'): { kind: E
   };
 }
 
-/** A failure in words for the person: the backend's when the board is live, translated ApiError otherwise. */
+// formats errors via live backend or translated apierror
 export function explain(e: unknown): string {
   const { backend, lang } = useApp.getState();
   if (backend) return backend.explain(e);

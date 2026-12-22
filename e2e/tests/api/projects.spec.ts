@@ -6,7 +6,7 @@ test.describe('projects and their teams', () => {
   test('a project is made, changed, archived and opened again by its owner', async ({ as }) => {
     const nour = await as('nour');
     const { project, member } = await newProject(nour);
-    expect(project).toMatchObject({ course: 'Technical English II', language: 'en', kalem: true, archived: false });
+    expect(project).toMatchObject({ course: 'Software Engineering', language: 'en', kalem: true, archived: false });
     expect(member.userId).toBeTruthy();
 
     const changed = await nour.json<{ name: string; deadline: string; description: string }>('projects', 'PATCH', `/projects/${project.$id}`, {
@@ -24,7 +24,7 @@ test.describe('projects and their teams', () => {
     const laila = await as('laila');
     const { project } = await newProject(laila, { timezone: 'Asia/Kolkata' });
     expect((project as { timezone?: string }).timezone).toBe('Asia/Kolkata');
-    //zones phones and laptops report, old spellings included; each one must be taken as it is
+    // accept common and legacy iana/offset timezones
     for (const timezone of ['Asia/Riyadh', 'Asia/Calcutta', 'Europe/London', 'America/Los_Angeles', 'America/Sao_Paulo', 'Asia/Tokyo', 'Australia/Sydney', 'Pacific/Auckland', 'UTC', 'Etc/UTC', 'Etc/GMT-3', 'GMT']) {
       const res = await laila.action('projects', 'PATCH', `/projects/${project.$id}`, { timezone });
       expect(res.status(), `${timezone}: ${(await res.text()).slice(0, 160)}`).toBe(200);

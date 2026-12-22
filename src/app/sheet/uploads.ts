@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import { explain, useApp } from '../store.ts';
 
-/** What the evidence bucket takes (Backend schema/ebru.json): Appwrite scans every file up to 20 MB for viruses. */
+// matches backend bucket limits (20 mb max)
 export const MAX_PROOF_BYTES = 20 * 1024 * 1024;
 export const PROOF_EXTENSIONS = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'svg', 'txt', 'md', 'csv', 'docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods', 'zip', 'mp4', 'mov', 'mp3', 'm4a', 'fig', 'sketch', 'ipynb', 'json'];
 
-/** How many files go up at once: enough to fill a slow line, few enough that each still shows progress. */
+// max concurrent file uploads
 const AT_ONCE = 3;
 
 export type UploadState = 'waiting' | 'sending' | 'failed';
@@ -16,9 +16,9 @@ export interface Upload {
   name: string;
   percent: number;
   state: UploadState;
-  /** Why it failed: words from the server, or why the file was refused before sending. */
+  // server or client validation error message
   problem?: string;
-  /** Whether trying again can help (a file that is too big never will). */
+  // false for permanent validation failures (size, extension)
   retry: boolean;
 }
 
@@ -34,10 +34,7 @@ const files = new Map<number, File>();
 
 const extension = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
 
-/**
- * Proof files on their way up, for every task. They live outside the task panel, so closing it or opening another task
- * never stops an upload; each file shows its own progress and, on failure, the server's words and a way to try again.
- */
+// global upload queue persisted across task sheet switches
 export const useUploads = create<Uploads>((set, get) => {
   const patch = (id: number, change: Partial<Upload>) => set((s) => ({ list: s.list.map((u) => (u.id === id ? { ...u, ...change } : u)) }));
 

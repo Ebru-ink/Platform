@@ -1,10 +1,9 @@
 import type { Page } from '../app/chrome.ts';
 import { VIEWS } from '../app/store.ts';
 
-/** A page inside a project: one of the board's rooms, the team, or the project's settings. */
 export type ProjectPage = Page;
 
-/** Where the person is. Routes live in the hash, so the site serves one page for all of them. */
+// hash-based app routes
 export type Route =
   | { name: 'projects' }
   | { name: 'new' }
@@ -37,13 +36,13 @@ export function hashOf(route: Route): string {
   }
 }
 
-/** Opens a route as a new step in the history, so the back button returns. */
+// push a new hash route onto history
 export function goTo(route: Route) {
   const hash = hashOf(route);
   if (location.hash !== hash) location.hash = hash;
 }
 
-/** Changes the route without a new step in the history (a room inside the same project). */
+// replace current hash route without pushing history
 export function replaceRoute(route: Route) {
   const hash = hashOf(route);
   if (location.hash === hash) return;

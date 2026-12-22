@@ -1,30 +1,27 @@
-/**
- * The ebru flower: rings of five people's ink, pulled inward by five strokes and given one turn.
- * One lobe per member. Used as the symbol, the favicon and the picture the team paints together.
- */
+// five-lobe ebru flower geometry
 export interface PetalShape {
   count: number;
   depth: number;
   width: number;
-  /** Radius at which the strokes reach full depth. */
+  // radius where inward strokes reach full depth
   outer: number;
   phase: number;
-  /** Final turn of the stylus: angle at the centre and how far it reaches. */
+  // center twist angle and falloff reach
   swirl: number;
   reach: number;
-  /** Irregularity of the hand. */
+  // organic edge wobble
   wobble: number;
 }
 
 export const FLOWER: PetalShape = { count: 5, depth: 0.37, width: 0.06, outer: 0.66, phase: Math.PI / 2, swirl: 1.75, reach: 0.45, wobble: 0.03 };
 
-/** Radius of a ring of size `r` in direction `theta`, after the strokes. */
+// ring radius at angle theta after inward pulls
 export function petalRadius(r: number, theta: number, f: PetalShape): number {
   const k = (Math.PI * 2) / f.count;
   const turn = (theta + f.phase) / k + 0.5;
   const a = (turn - Math.floor(turn) - 0.5) * k;
   const s = Math.abs(Math.sin(a));
-  // rho + pull(rho) = r, solved by bisection (the left side only grows with rho).
+  // solve rho + pull(rho) = r via bisection
   let lo = 0;
   let hi = r;
   for (let i = 0; i < 26; i += 1) {
@@ -37,11 +34,11 @@ export function petalRadius(r: number, theta: number, f: PetalShape): number {
   return (lo + hi) / 2;
 }
 
-/** Closed SVG path for one ring. `size` scales ink units to path units; y points down. */
+// closed svg path for one ring (y-down)
 export function petalPath(r: number, f: PetalShape = FLOWER, size = 50, cx = 50, cy = 50, steps = 240): string {
   let d = '';
   for (let i = 0; i < steps; i += 1) {
-    // Start on a cusp so every cusp is sampled exactly.
+    // start on a cusp so all cusps are sampled exactly
     const theta = (i / steps) * Math.PI * 2 - f.phase;
     const rho = petalRadius(r, theta, f);
     const turned = theta + f.swirl * Math.exp(-((rho / f.reach) ** 2));
@@ -54,7 +51,7 @@ export function petalPath(r: number, f: PetalShape = FLOWER, size = 50, cx = 50,
   return `${d}Z`;
 }
 
-/** Rings from the outside in: radius and colour. Bone rings are the pauses between hands. */
+// outer-to-inner ring radii and fill colors
 export const FLOWER_RINGS: { r: number; color: string }[] = [
   { r: 0.95, color: '#2a3df0' },
   { r: 0.855, color: '#f4ece0' },

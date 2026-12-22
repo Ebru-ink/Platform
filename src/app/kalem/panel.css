@@ -172,7 +172,7 @@
     margin-top: 10px;
   }
 
-  /* The answer needs the room; the other questions wait in one row. */
+  /* collapse question chips to a horizontal row once an answer is shown */
   .kp[data-said='true'] .kp-asks {
     flex: none;
     flex-wrap: nowrap;

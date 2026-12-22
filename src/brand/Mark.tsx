@@ -10,7 +10,6 @@ export function Wordmark({ className, title = 'ebru' }: { className?: string; ti
   );
 }
 
-/** The five-lobed ink flower. */
 export function Flower({ className }: { className?: string }) {
   const rings = useMemo(() => FLOWER_RINGS.map((ring) => ({ ...ring, d: petalPath(ring.r, FLOWER, 50, 50, 50) })), []);
   return (

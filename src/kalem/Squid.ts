@@ -13,19 +13,14 @@ import { ARMS, armRadius, EYE_AT, finGeometry, funnelGeometry, headGeometry, man
 import { ARM_INKS } from './inks.ts';
 import { CUP_FRAG, CUP_VERT, EYE_FRAG, EYE_VERT, LINE_FRAG, PLUME_FRAG, PLUME_VERT, SKIN_FRAG, SKIN_VERT } from './skin.ts';
 
-/**
- * Kalem is a squid. The word is Turkish for pen and the root of calamari, the animal that carries a
- * pen and ink. Five pairs of arms, one pair for each teammate, and a coat of everybody's colour.
- *
- * Positions are CSS pixels on a stage; the body is real geometry in perspective above it.
- */
+// 3d squid mascot (kalem): stage coords in css px, body rendered in perspective
 const JOINTS = 40;
 const RADIAL = 14;
 const FOV = 24;
-/** Pixels per body unit at scale 1. */
+// css px per body unit at scale 1
 const UNIT = 104;
 const PLUMES = 56;
-/** Size of the marbled paper on the mantle, pixels. */
+// mantle texture size in px
 const PAINT = 1024;
 const CUPS_PER_ARM = 15;
 
@@ -83,7 +78,7 @@ const color = (hex: string) => {
   return new Color().setRGB(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, NoColorSpace);
 };
 
-/** The picture its coat repeats: bands of everybody's ink, then rings, then a comb drawn toward the tip. */
+// marbled ink state baked onto the mantle
 function coat(): InkState {
   const r = rng(14);
   const order = [C.verm, C.blue, C.saff, C.teal, C.pink, C.bone];
@@ -102,7 +97,7 @@ function coat(): InkState {
   return inkState({ palette: ON_WATER, drops, warp: [0.1, 1.2, 0, 0], comb: [0.24, 0.125, 0, 0.1], vein: [0.012, 1.1, 2.6], grain: 0, pool: 0 });
 }
 
-/** Printed once, off the screen, and shared by every Kalem on the page. */
+// bake and share mantle texture across instances
 async function coatTexture(): Promise<Texture> {
   let map: Texture;
   try {
@@ -129,7 +124,7 @@ async function coatTexture(): Promise<Texture> {
 }
 
 export class Squid {
-  /** Centre of the head on the stage, CSS pixels; z is toward the viewer. */
+  // head position in stage css px (+z toward camera)
   x = 0;
   y = 0;
   z = 0;
@@ -140,7 +135,7 @@ export class Squid {
   ty = 0;
   tz = 0;
   scale: number;
-  /** Rest attitude: turn around its own axis, nod, and lean on screen. */
+  // base orientation (euler radians)
   yaw = -0.98;
   pitch = 0.1;
   roll = -0.62;
@@ -150,17 +145,17 @@ export class Squid {
   voice = 0;
   urge = 1;
   mood: Mood = 'calm';
-  /** Width of the contour, pixels at scale 1. */
+  // outline width in px at scale 1
   line = 2.1;
-  /** Emphasis per pair of arms, 0..1. */
+  // highlight weight per arm pair (0..1)
   readonly lit = [0, 0, 0, 0, 0];
   blush = 0;
 
   readonly arms: Arm[];
   readonly canvas: HTMLCanvasElement;
-  /** Built in small steps while the page is idle; nothing is drawn before it is complete. */
+  // true once incremental geometry/shader setup finishes
   awake = false;
-  /** Somebody is already looking: no more breaks between the steps. */
+  // skip idle yields when immediately visible
   urgent = false;
   private renderer: WebGLRenderer | null = null;
   private scene = new Scene();
@@ -211,14 +206,14 @@ export class Squid {
     });
   }
 
-  /** One small step after another, each with a breath before it, so the page never stops for it. */
+  // incremental setup yielding between steps to avoid main-thread stalls
   private async wake() {
     const coming = coatTexture();
     await this.breath();
     if (this.disposed) return;
     const renderer = new WebGLRenderer({ canvas: this.canvas, alpha: true, antialias: !softwareDrawing(), premultipliedAlpha: true, powerPreference: 'high-performance' });
     this.renderer = renderer;
-    // Asking for compiler messages would make the page wait for the compiler.
+    // disable sync shader error checks to allow async compilation
     renderer.debug.checkShaderErrors = false;
     renderer.setPixelRatio(1);
     renderer.setClearColor(0x000000, 0);
@@ -236,7 +231,7 @@ export class Squid {
     if (this.disposed) return;
     await this.breath();
     if (this.disposed) return;
-    // Everything travels to the graphics card with one very small picture.
+    // 2x2 warmup render to upload buffers and textures
     renderer.setSize(2, 2, false);
     renderer.render(this.scene, this.camera);
     this.awake = true;
@@ -274,7 +269,7 @@ export class Squid {
     return new ShaderMaterial({ vertexShader: SKIN_VERT, fragmentShader: SKIN_FRAG, uniforms: this.shared, defines: { ...defines, PART: String(part) }, side });
   }
 
-  /** The same shape a little larger and inside out: what sticks out is the drawn contour. */
+  // inverted-hull outline material extruded along normals
   private contour(defines: Record<string, string>, unit: { value: unknown }) {
     return new ShaderMaterial({ vertexShader: SKIN_VERT, fragmentShader: LINE_FRAG, uniforms: { ...this.shared, uUnit: unit }, defines: { ...defines, LINE: '' }, side: BackSide });
   }
@@ -299,7 +294,7 @@ export class Squid {
   }
 
   private buildFace() {
-    // Head and funnel share one program.
+    // head and funnel share part=1 shader
     this.part(headGeometry(), 1, DoubleSide);
     const funnel = this.part(funnelGeometry(), 1, DoubleSide);
     funnel.position.set(0, -0.06, -0.33);
@@ -343,7 +338,7 @@ export class Squid {
         }
       }
     });
-    // The shape itself is made on the graphics card, from the joints.
+    // vertex positions are skinned on gpu from bone texture
     g.setAttribute('position', new BufferAttribute(new Float32Array(count * 3), 3));
     g.setAttribute('aRest', new BufferAttribute(rest, 3));
     g.setAttribute('aSkin', new BufferAttribute(skinUv, 2));
@@ -372,7 +367,7 @@ export class Squid {
       for (let k = 0; k < CUPS_PER_ARM; k += 1) {
         const u = 0.06 + 0.86 * (k / CUPS_PER_ARM) ** 0.92;
         const f = u * (JOINTS - 1);
-        // Two rows on the inner side
+        // two rows along inner arm face
         for (const row of [-1, 1]) {
           at.set([i, f, Math.min(JOINTS - 1.001, f + (row > 0 ? 0.36 : 0)), Math.PI + row * 0.48], n * 4);
           girth[n] = armRadius(plan, u);
@@ -424,7 +419,7 @@ export class Squid {
     return UNIT * this.scale;
   }
 
-  // ── gestures ────────────────────────────────────────────────────────────
+  // gestures
 
   reachTo(pair: number, side: -1 | 1, x: number, y: number, z = 0, bend: number = side) {
     const a = this.arm(pair, side);
@@ -451,7 +446,7 @@ export class Squid {
     a.wagGoal = on ? 1 : 0;
   }
 
-  /** Open every arm for a moment. */
+  // splay all arms outward
   bow(on: boolean) {
     for (const a of this.arms) a.liftGoal = on ? 0.42 : 0;
   }
@@ -501,7 +496,7 @@ export class Squid {
     return Math.abs(px) < 0.75 && py > -0.9 && py < 2.8;
   }
 
-  // ── simulation ──────────────────────────────────────────────────────────
+  // simulation
 
   private world(v: Vector3, x: number, y: number, z: number): Vector3 {
     return v
@@ -558,7 +553,7 @@ export class Squid {
         h = Math.min(2.6, Math.max(0.02, h - f / (g || -1)));
       }
       half = h;
-      // The arc bulges to one side of the chord, mostly in the plane of the screen.
+      // circular arc normal bulging mainly in screen plane
       const n = v1.set(-chord.y * a.bend, chord.x * a.bend, 0.35);
       n.addScaledVector(chord, -n.dot(chord)).normalize();
       bx = n.x;
@@ -637,7 +632,7 @@ export class Squid {
     this.y += this.vy * dt;
     this.z += this.vz * dt;
 
-    // The eye follows what it looks at; the body hardly turns, so it keeps its best side.
+    // subtle body turn toward gaze target; eyes carry most tracking
     const lx = clamp((this.lookX - this.x) / (900 * sc), -1, 1);
     const ly = clamp((this.lookY - this.y) / (700 * sc), -1, 1);
     const goalYaw = this.yaw + lx * 0.05 + Math.sin(t * 0.37) * 0.025;
@@ -656,11 +651,11 @@ export class Squid {
     q2.setFromEuler(e1.set(0, A.yaw, 0));
     this.quat.multiply(q1).multiply(q2);
 
-    // Breathing, and the beat of its voice
+    // breathing and voice pulse
     const breathe = Math.sin(t * 1.5) * 0.028;
     this.squeezeV += (60 * (breathe + this.voice * 0.05 * Math.sin(t * 15) - this.squeeze) - 8 * this.squeezeV) * dt;
     this.squeeze += this.squeezeV * dt;
-    // The tip of the mantle lags behind the head.
+    // secondary lag bend on mantle tip
     v1.set(-this.vx, this.vy, -this.vz).multiplyScalar(1 / (760 * sc)).applyQuaternion(q1.copy(this.quat).invert());
     const gx = clamp(v1.x - A.vr * 0.04, -0.7, 0.7) + Math.sin(t * 0.8) * 0.05;
     const gz = clamp(v1.z, -0.7, 0.7) + Math.cos(t * 0.66) * 0.05;
@@ -669,7 +664,7 @@ export class Squid {
     this.bend.x += this.bendV.x * dt;
     this.bend.y += this.bendV.y * dt;
 
-    // Eyes
+    // eye tracking
     const ease = 1 - Math.exp(-dt * 7);
     this.gazeNow.x += (this.lookX - this.gazeNow.x) * ease;
     this.gazeNow.y += (this.lookY - this.gazeNow.y) * ease;
@@ -678,7 +673,7 @@ export class Squid {
       const eye = this.world(v2, side * EYE_AT.x, EYE_AT.y, EYE_AT.z);
       v1.set(this.gazeNow.x - this.stageW / 2 - eye.x, this.stageH / 2 - this.gazeNow.y - eye.y, 620 * sc).normalize().applyQuaternion(q1);
       const out = v3.set(side, -0.04, 0.16).normalize();
-      // The eye only turns so far in its socket.
+      // clamp gaze cone inside eye socket
       const c = v1.dot(out);
       const limit = Math.cos(0.62);
       if (c < limit) {
@@ -693,7 +688,7 @@ export class Squid {
     for (let i = 0; i < 5; i += 1) this.litNow[i] += (this.lit[i] - this.litNow[i]) * (1 - Math.exp(-dt * 6));
     this.blushNow += (this.blush - this.blushNow) * (1 - Math.exp(-dt * 3));
 
-    // On a stressed syllable one arm opens.
+    // gesture arm on voice peaks
     this.talkIn -= dt;
     if (this.voice > 0.34 && this.voice > this.lastVoice + 0.02 && this.talkIn <= 0) {
       const pair = [0, 2, 4, 1][this.talk % 4];
@@ -757,11 +752,11 @@ export class Squid {
     this.plumes = this.plumes.filter((p) => p.age < p.life);
   }
 
-  // ── drawing ─────────────────────────────────────────────────────────────
+  // drawing
 
   private tangents = new Float32Array(JOINTS * 3);
 
-  /** Sends the joints of every arm, and the two directions across each, to the graphics card. */
+  // upload arm joint positions and parallel-transport frames to bone data texture
   private poseArms() {
     const B = this.bones.image.data as Float32Array;
     this.arms.forEach((a, i) => {
@@ -778,7 +773,7 @@ export class Squid {
         T[j * 3 + 1] = dy / d;
         T[j * 3 + 2] = dz / d;
       }
-      // The outer side of the arm, carried along without twisting
+      // parallel-transport outward normal along arm
       v1.set(Math.sin(plan.phi), 0.3, Math.cos(plan.phi)).applyQuaternion(this.quat);
       let nx = v1.x;
       let ny = v1.y;
@@ -835,7 +830,7 @@ export class Squid {
     seed.needsUpdate = tone.needsUpdate = core.needsUpdate = life.needsUpdate = true;
   }
 
-  /** Draw the part of the stage the canvas covers. Sizes in CSS pixels. */
+  // render stage sub-rect (css px) at given dpr
   render(left: number, top: number, w: number, h: number, ratio: number) {
     const { renderer } = this;
     if (this.disposed || !this.awake || !renderer) return;

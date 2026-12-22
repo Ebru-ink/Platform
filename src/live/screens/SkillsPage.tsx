@@ -8,14 +8,10 @@ import './skills.css';
 
 type Choice = Level | null;
 
-/** The levels a person picks from, from none to the most. */
+// skill level options ordered from none to lead
 const CHOICES: readonly Choice[] = [null, 'learning', 'can', 'lead'];
 
-/**
- * The team's skills, as a page: the person's own levels (a form: lead, can do, learning, or not theirs), and the team's
- * coverage, where open work would wait on one person or on nobody. ebru's planner reads the same levels: a task goes
- * only to someone who can do it, and someone learning a skill may share such a task with a teammate who has it.
- */
+// team skills page: personal skill editor and coverage matrix
 export function SkillsPage() {
   const t = useT();
   const { live } = useApp();
@@ -39,7 +35,7 @@ function MySkills() {
   const team = useTeam();
   const me = team.members.find((m) => m.id === live?.me);
   const language = live?.language === 'ar' ? 'ar' : 'en';
-  // The rows keep the order they had when the page opened, so nothing jumps while the person picks.
+  // lock initial skill row order so editing does not reshuffle rows
   const [rows, setRows] = useState<string[]>(() => teamSkills(team.members, tasks));
   const [levels, setLevels] = useState<Record<string, Choice>>(() => Object.fromEntries(rows.map((s) => [s, me ? levelOf(me, s) : null])));
   const [saved, setSaved] = useState(levels);
@@ -173,7 +169,7 @@ function MySkills() {
   );
 }
 
-/** Who covers each skill: a column per person, and where open work waits on one person or on nobody. */
+// team-wide skill coverage matrix
 function TeamSkills() {
   const t = useT();
   const { tasks, lang } = useApp();

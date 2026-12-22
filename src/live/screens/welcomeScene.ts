@@ -5,10 +5,7 @@ import { rng } from '../../ink/random.ts';
 import { Stir } from '../../ink/stir.ts';
 import type { InkFrame, InkScene } from '../../ink/useInk.ts';
 
-/**
- * The bath beside the sign-in form: ebru's five inks, combed and turning slowly, stirred by the pointer. Large drops of
- * every colour, so the panel reads as "group work, in full colour" before a word is read.
- */
+// interactive ink canvas scene for the sign-in hero panel
 export class WelcomeScene implements InkScene {
   private still = reducedMotion();
   private state: InkState;

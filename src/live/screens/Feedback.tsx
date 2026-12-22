@@ -5,22 +5,19 @@ import { monitoring, sendFeedback, SHOT_LIMIT } from '../monitor.ts';
 
 type State = 'writing' | 'sending' | 'sent' | 'failed';
 
-/**
- * Feedback, on its own page: a message, an optional screenshot the person picks, and Send. It goes to Sentry with the
- * masked replay of the last moments; thanks are shown only once Sentry has accepted it.
- */
+// feedback form submitting text and optional screenshot to sentry
 export function Feedback() {
   const t = useT();
   const [message, setMessage] = useState('');
   const [shot, setShot] = useState<File | undefined>();
   const [shotProblem, setShotProblem] = useState('');
   const [state, setState] = useState<State>('writing');
-  //a new key empties the file field after the screenshot is removed
+  // bump key to reset file input when clearing screenshot
   const [field, setField] = useState(0);
   const sending = state === 'sending';
   const form = useRef<HTMLFormElement>(null);
   const thanks = useRef<HTMLHeadingElement>(null);
-  //the thanks card is at least as tall as the form it replaces
+  // preserve form height on the confirmation card to avoid layout jump
   const [formHeight, setFormHeight] = useState(0);
 
   useEffect(() => {

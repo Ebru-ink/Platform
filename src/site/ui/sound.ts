@@ -1,4 +1,4 @@
-/** Tiny synthesised water sounds. No files, no network; created on the first user gesture. */
+// lazy-initialized web audio drop sfx player
 let ctx: AudioContext | null = null;
 let out: GainNode | null = null;
 const KEY = 'ebru.sound';
@@ -16,14 +16,14 @@ const listeners = new Set<(on: boolean) => void>();
 
 export const soundOn = () => enabled;
 
-/** Inside a slide the presentation decides, and nothing is remembered. */
+// toggle audio; pass remember=false to skip localstorage
 export function setSound(on: boolean, remember = true) {
   enabled = on;
   if (remember) {
     try {
       localStorage.setItem(KEY, on ? 'on' : 'off');
     } catch {
-      // Private mode: the choice simply lasts for this visit.
+      // ignore storage errors in private mode
     }
   }
   listeners.forEach((fn) => fn(on));
@@ -56,10 +56,10 @@ function drop(i: number): Promise<AudioBuffer> {
   return bank[i]!;
 }
 
-/** A drop landing on water. `size` 0..1 lowers the pitch, `gain` scales loudness. */
+// play drop sfx; size (0..1) picks pitch variant, gain scales volume
 export function plop(size = 0.5, gain = 1) {
   if (!ready() || !ctx || !out) return;
-  // Many drops at once are one sound.
+  // throttle overlapping sounds
   if (ctx.currentTime - last < 0.08) return;
   last = ctx.currentTime;
   const i = Math.max(0, Math.min(5, Math.round(size * 5)));
@@ -79,7 +79,7 @@ export function plop(size = 0.5, gain = 1) {
     });
 }
 
-/** Ink settling: three drops, one after another. */
+// staggered three-drop settle cue
 export function settle() {
   [0.8, 0.5, 0.25].forEach((s, i) => window.setTimeout(() => plop(s, 0.6), i * 150));
 }

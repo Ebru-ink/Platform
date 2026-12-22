@@ -9,11 +9,10 @@ export interface Drop {
   x: number;
   y: number;
   r: number;
-  /** Palette index. */
+  // palette index
   c: number;
 }
 
-/** Comb stroke: amplitude, spacing between teeth, angle, phase. */
 export type Comb = [amp: number, spacing: number, angle: number, phase: number];
 
 export interface Vortex {
@@ -31,28 +30,28 @@ export interface Stroke {
 }
 
 export interface InkState {
-  /** Oldest first: each new drop pushes the ones before it aside. */
+  // oldest first; newer drops displace earlier ones
   drops: Drop[];
-  /** Eight colours; 0 is the water, 7 the vein drawn around every drop. */
+  // 8 colors: 0 = background/water, 7 = drop outline vein
   palette: RGB[];
   comb: Comb;
   comb2: Comb;
   vortices: Vortex[];
   strokes: Stroke[];
   strokeRadius: number;
-  /** Radial pulls that turn rings into a flower: count, depth, width, phase. */
+  // radial petal pulls: count, depth, width, phase
   petal: [number, number, number, number];
-  /** A negative `inner` limits the strokes to that radius, for a flower among other things. */
+  // negative inner clamps pull falloff outside abs(inner)
   petalAt: [x: number, y: number, inner: number, outer: number];
-  /** Rings of sound through the ink: centre, amplitude, wavenumber. */
+  // radial ripple: x, y, amp, wavenumber
   ripple: [x: number, y: number, amp: number, k: number];
   rippleMod: [phase: number, reach: number];
-  /** Slow current: amplitude, frequency, offset x, offset y. */
+  // noise warp: amp, freq, offset x, offset y
   warp: [number, number, number, number];
   shift: [number, number];
-  /** Height of the view in ink units. */
+  // view height in ink units
   scale: number;
-  /** Vein: width relative to its drop, then pixel limits. */
+  // vein width relative to drop radius, clamped in px
   vein: [rel: number, min: number, max: number];
   veinOpacity: number;
   pool: number;
@@ -61,22 +60,22 @@ export interface InkState {
 }
 
 export interface InkPick {
-  /** Index into `drops`, -1 for bare water. */
+  // index in drops, -1 for background
   index: number;
   color: number;
-  /** Where a new drop has to fall to end up at this pixel once the strokes are applied. */
+  // pre-stroke drop coords that map to this pixel
   x: number;
   y: number;
 }
 
 export interface View {
-  /** Device pixels, origin bottom-left. */
+  // device px, bottom-left origin
   x: number;
   y: number;
   w: number;
   h: number;
   state: InkState;
-  /** The part of it that counts as the view, when the ink goes on around it. */
+  // logical sub-rect when ink bleeds outside the view
   rect?: Rect;
 }
 
@@ -113,14 +112,11 @@ export function inkState(init: Partial<InkState> & Pick<InkState, 'palette'>): I
 
 const VIEW_UNIFORMS = [...INK_UNIFORMS, 'uRect', 'uView'] as const;
 
-/**
- * Ink on a canvas. The program is built in the background: until it is ready every call simply
- * does nothing and says so, and nobody has to wait.
- */
+// webgl2 marbling renderer with async shader compilation
 export class Marble {
   readonly canvas: HTMLCanvasElement;
   lost = false;
-  /** The shader could not be built here. */
+  // true if shader compilation or link failed
   broken = false;
   private gl: WebGL2RenderingContext;
   private build!: Build;
@@ -159,7 +155,7 @@ export class Marble {
     this.start();
   };
 
-  /** Gives the graphics memory back. Everything is built again by `rouse`. */
+  // release gpu context; call rouse() to restore
   sleep() {
     if (this.lost || this.asleep) return;
     this.loser ??= this.gl.getExtension('WEBGL_lose_context');
@@ -170,7 +166,7 @@ export class Marble {
 
   rouse() {
     if (!this.asleep) return;
-    // The browser has to finish taking the context away before it can give it back.
+    // wait for webglcontextlost before restoring
     if (!this.lost) {
       window.setTimeout(() => this.rouse(), 60);
       return;
@@ -189,7 +185,7 @@ export class Marble {
     gl.clearColor(0, 0, 0, 0);
   }
 
-  /** Moves on with whatever the driver has finished. True once the ink can be drawn. */
+  // poll async build/bake status; returns true when ready to draw
   prepare(): boolean {
     if (this.lost || this.broken) return false;
     if (this.loc) return true;
@@ -202,14 +198,14 @@ export class Marble {
     }
     const { gl } = this;
     this.loc = locate(gl, this.build.program, VIEW_UNIFORMS);
-    // One pixel of nothing, so the first real picture finds everything in place.
+    // 1x1 warmup draw so first real frame doesn't stall
     gl.useProgram(this.build.program);
     gl.viewport(0, 0, 1, 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
   }
 
-  /** Match the drawing buffer to the element; returns true when it changed. */
+  // resize backing buffer; returns true if dimensions changed
   resize(width: number, height: number): boolean {
     const w = Math.max(1, Math.round(width));
     const h = Math.max(1, Math.round(height));
@@ -223,7 +219,7 @@ export class Marble {
     return this.drawViews([{ x: 0, y: 0, w: this.canvas.width, h: this.canvas.height, state, rect }], time);
   }
 
-  /** Returns false while there is nothing to draw with yet. */
+  // returns false until shaders and noise field are ready
   drawViews(views: View[], time = 0): boolean {
     if (!this.prepare()) return false;
     const { gl } = this;
@@ -247,7 +243,7 @@ export class Marble {
     return true;
   }
 
-  /** The drop under a device pixel (origin bottom-left), or null while that cannot be known yet. */
+  // hit-test drop at device px (bottom-left origin), or null if field copy isn't ready
   pick(state: InkState, x: number, y: number): InkPick | null {
     const field = fieldCopy();
     if (!field) {
@@ -260,7 +256,7 @@ export class Marble {
   dispose() {
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
     this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
-    // A canvas that stays on the page may be used again; only a removed one gives its context back.
+    // only force context loss if canvas was detached from dom
     const { gl, canvas } = this;
     window.setTimeout(() => {
       if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();

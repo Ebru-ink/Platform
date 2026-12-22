@@ -8,7 +8,7 @@ import type { Person } from '../people.ts';
 const W = 384;
 const H = 480;
 
-/** Five small papers from five baths, fine enough for a narrow ring. */
+// generate marbled ink parameters for a teammate ring
 function paper(p: Person, i: number): InkState {
   const r = rng(310 + i * 17);
   const drops = Array.from({ length: 92 }, (_, k) => ({ x: (r() - 0.5) * 0.9, y: (r() - 0.5) * 1.1, r: 0.02 + r() * 0.055, c: 1 + (k % 6) }));
@@ -24,16 +24,13 @@ function paper(p: Person, i: number): InkState {
   });
 }
 
-/** The paper of one teammate, printed once and kept. */
+// render and cache ring texture for one member
 function printPaper(people: Person[], id: string): Promise<string> {
   const i = people.findIndex((p) => p.id === id);
   return inkTexture(`ring-${id}-${people[i].ink}`, W, H, () => paper(people[i], i));
 }
 
-/**
- * Every teammate's paper by their id. Missing until it has dried, and on machines that cannot
- * paint: the plain colour says the same.
- */
+// async map of member id to marbled texture url (falls back to solid fill if unavailable)
 export function usePapers(people: Person[], wanted = true): Record<string, string> {
   const [papers, set] = useState<Record<string, string>>({});
   useEffect(() => {

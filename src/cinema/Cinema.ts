@@ -4,10 +4,10 @@ import { Build, Field, INK_UNIFORMS, InkUpload, locate, type Locations, triangle
 import { CINEMA_FRAG, MAX_BALLS, MAX_WAVES, VERT } from './lit.ts';
 
 export interface Shot {
-  /** Camera position: the bath is the plane z = 0, one unit is the height of a top-down frame. */
+  // camera position (bath plane is z = 0, 1 unit = top-down frame height)
   eye: [number, number, number];
   at: [number, number, number];
-  /** Focal length in screen heights; 1.2 is a normal lens. */
+  // focal length in screen heights (1.2 is standard)
   lens: number;
   roll: number;
 }
@@ -17,7 +17,7 @@ export interface Ball {
   y: number;
   z: number;
   r: number;
-  /** Palette indices from the outside in. */
+  // outer-to-inner palette indices
   ink: [number, number, number];
   spin: number;
 }
@@ -31,7 +31,7 @@ export interface Wave {
 
 export interface Plate {
   canvas: HTMLCanvasElement;
-  /** Changes whenever the canvas was drawn again. */
+  // bumped on redraw to trigger texture upload
   version: number;
   x: number;
   y: number;
@@ -65,17 +65,17 @@ export interface Frame {
   balls?: Ball[];
   waves?: Wave[];
   plate?: Plate | null;
-  /** Everything moves slowly: every second frame is enough, and the machine stays cool. */
+  // throttle to half frame rate for slow motion
   calm?: boolean;
 }
 
-/** Straight down on the bath, so that one unit fills the height of the screen. */
+// top-down camera framing 1 unit vertically
 export const topShot = (x = 0, y = 0, scale = 1, lens = 1.2, roll = 0): Shot => ({ eye: [x, y, lens * scale], at: [x, y, 0], lens, roll });
 
 export class Cinema {
   readonly canvas: HTMLCanvasElement;
   lost = false;
-  /** The shader could not be built here. */
+  // true if shader compilation failed
   broken = false;
   private gl: WebGL2RenderingContext;
   private build!: Build;
@@ -119,7 +119,7 @@ export class Cinema {
     gl.clearColor(0, 0, 0, 0);
   }
 
-  /** Moves on with whatever the driver has finished. True once there is something to film with. */
+  // finish async shader setup; returns true once ready to draw
   prepare(): boolean {
     if (this.lost || this.broken) return false;
     if (this.loc) return true;
@@ -140,7 +140,7 @@ export class Cinema {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0]));
     this.textVersion = -1;
     gl.disable(gl.BLEND);
-    // One pixel of nothing, so the first real picture finds everything in place.
+    // warmup 1x1 draw to prime pipeline state
     gl.viewport(0, 0, 1, 1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return true;
@@ -173,7 +173,7 @@ export class Cinema {
     if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
   }
 
-  /** Returns false while there is nothing to draw with yet. The picture goes on around `rect`, when there is one. */
+  // renders one frame into rect; returns false until shaders are ready
   draw({ state, shot, look, balls = [], waves = [], plate }: Frame, time: number, rect: Rect = { x: 0, y: 0, w: this.canvas.width, h: this.canvas.height }): boolean {
     if (!this.prepare()) return false;
     const { gl, canvas } = this;
@@ -229,7 +229,7 @@ export class Cinema {
   dispose() {
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
     this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
-    // A canvas that stays on the page may be used again; only a removed one gives its context back.
+    // only release webgl context if the canvas was detached from the dom
     const { gl, canvas } = this;
     window.setTimeout(() => {
       if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -245,7 +245,7 @@ const norm = (a: V): V => {
   return [a[0] / d, a[1] / d, a[2] / d];
 };
 
-/** Keyframed values: [time, value] pairs, eased between. */
+// smoothstep interpolation over [time, value] keyframes
 export type Keys = [number, number][];
 export function at(keys: Keys, t: number, ease: (u: number) => number = (u) => u * u * (3 - 2 * u)): number {
   if (t <= keys[0][0]) return keys[0][1];
@@ -257,7 +257,7 @@ export function at(keys: Keys, t: number, ease: (u: number) => number = (u) => u
   return keys[keys.length - 1][1];
 }
 
-/** The same through a smooth curve (Catmull–Rom in time), for cameras that must not stop at every key. */
+// catmull-rom spline interpolation over keyframes
 export function glide(keys: Keys, t: number): number {
   const n = keys.length;
   if (t <= keys[0][0]) return keys[0][1];
@@ -276,7 +276,7 @@ export function glide(keys: Keys, t: number): number {
 
 let plates = 0;
 
-/** Draws words once, white on black, ready to be printed on the water. */
+// creates a white-on-black mask canvas for text overlay
 export function makePlate(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void, init: Omit<Plate, 'canvas' | 'version'>): Plate {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -301,7 +301,7 @@ export function redrawPlate(plate: Plate, draw: (c: CanvasRenderingContext2D) =>
   plate.version = plates;
 }
 
-/** Where a point of the scene appears on a frame of the given size; null behind the camera. */
+// projects a 3d point to screen coords, or null if behind camera
 export function project(shot: Shot, p: V, width: number, height: number): { x: number; y: number; k: number } | null {
   const f = norm(sub(shot.at, shot.eye));
   const up: V = Math.abs(f[2]) > 0.9995 ? [0, 1, 0] : [0, 0, 1];

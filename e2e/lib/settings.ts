@@ -1,9 +1,7 @@
 import type { PlaywrightTestConfig } from '@playwright/test';
 
-//what the api and ui runs share; each writes its report under results/<name>. no traces: they keep every request's
-//headers, sign-in cookies and the run's key among them; a failure keeps its screenshot and page snapshot instead.
-//a press or a page load that waits longer than its limit fails with what it waited for, well before browserstack
-//closes a session it sees idle for 90 seconds (which would hide the reason)
+// shared playwright config; traces off so cookies/keys aren't saved
+// action/nav timeouts stay under browserstack's 90s idle cutoff
 export function shared(name: string): PlaywrightTestConfig {
   return {
     timeout: 120_000,

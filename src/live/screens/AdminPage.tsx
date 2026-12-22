@@ -11,10 +11,7 @@ function message(t: ReturnType<typeof useT>, e: unknown) {
   return err.key ? t(err.key as Key) : err.message;
 }
 
-/**
- * ebru's admins run ebru from here: the access requests from the website, everybody's access to ebru's own AI (to stay
- * within the budget), and an invitation to anyone. Every list loads more on request.
- */
+// admin dashboard for access requests, per-user ai toggles, and invites
 export function AdminPage({ user }: { user: User }) {
   const t = useT();
   const admin = user.labels?.includes('admin');

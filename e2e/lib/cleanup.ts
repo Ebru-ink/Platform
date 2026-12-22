@@ -1,6 +1,5 @@
-//cleans up after a run: every test account deletes itself through the app, which takes the projects only it is in with
-//their tasks, proof and files; members go before owners, so each project ends with one person and goes with them.
-//an account the app could not delete is removed by the test door, and the run says so. no test account is left.
+// delete all test accounts via the app (multiple passes so members leave before sole owners)
+// falls back to the e2e api delete endpoint for any leftovers
 import { existsSync } from 'node:fs';
 import { Session, TestKit, problemCode, readAccounts, statePath } from './api.ts';
 
@@ -8,7 +7,7 @@ const kit = await TestKit.open();
 const saved = new Map(readAccounts().map((a) => [a.email, a.key]));
 const sessions = new Map<string, Session>();
 
-//a saved session if prepare made one, else one emailed code; kept across rounds, since a second code takes a minute
+// reuse saved session or sign in once; cached across passes to avoid otp cooldown
 async function sessionOf(email: string): Promise<Session> {
   const open = sessions.get(email);
   if (open) return open;
@@ -36,7 +35,7 @@ for (let round = 0; round < 4 && left.length > 0; round++) {
   for (const user of left) {
     try {
       const session = await sessionOf(user.email);
-      //someone with many projects takes a while: every project they were alone in goes with its rows and files
+      // accounts with many solo projects take longer to cascade-delete
       const res = await session.action('projects', 'POST', '/me/delete', { confirm: user.email }, undefined, 120_000);
       if (res.ok()) {
         report.push({ email: user.email, how: 'deleted by the app' });
@@ -45,7 +44,7 @@ for (let round = 0; round < 4 && left.length > 0; round++) {
         continue;
       }
       const code = await problemCode(res);
-      //the last owner of a shared project waits until the others are gone
+      // retry next pass once other members are removed
       if (code !== 'last_owner') console.log(`${user.email}: ${res.status()} ${code}`);
       waiting.push(user);
     } catch (e) {

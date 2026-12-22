@@ -1,4 +1,4 @@
-/* Verified visuals inside Kalem answers, briefs and contribution logs: calm, high-contrast, RTL-safe */
+/* metric bar cards for kalem visuals (rtl-safe) */
 .kv-list {
   display: grid;
   gap: 10px;

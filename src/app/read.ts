@@ -1,11 +1,11 @@
-/** A file whose text cannot be read, with the words for why (an i18n key). */
+// error carrying an i18n key for unreadable file types or empty docs
 export class UnreadableFile extends Error {
   constructor(readonly key: 'rubric.wrongKind' | 'rubric.emptyWord') {
     super(key);
   }
 }
 
-/** Reads the text of a PDF, Word or plain text file inside the browser (a rubric, or a file for Kalem). Nothing is uploaded. */
+// extracts plain text client-side from pdf, docx, or text files
 export async function readText(file: File): Promise<string> {
   const name = file.name.toLowerCase();
   if (name.endsWith('.pdf') || file.type === 'application/pdf') return readPdf(await file.arrayBuffer());
@@ -28,7 +28,7 @@ async function readPdf(data: ArrayBuffer): Promise<string> {
   const pages: string[] = [];
   for (let n = 1; n <= Math.min(doc.numPages, 40); n += 1) {
     const content = await (await doc.getPage(n)).getTextContent();
-    // Words on the same baseline belong to one line, read from left to right.
+    // group text items sharing a baseline into lines
     const rows = new Map<number, Word[]>();
     for (const item of content.items) {
       if (!('str' in item) || !item.str.trim()) continue;
@@ -40,7 +40,7 @@ async function readPdf(data: ArrayBuffer): Promise<string> {
       .sort((p, q) => q[0] - p[0])
       .map(([, words]) => {
         words.sort((p, q) => p.x - q.x);
-        // A wide gap is the border between two columns of a table.
+        // treat wide horizontal gaps as tab-separated columns
         return words.map((w, i) => (i === 0 ? '' : w.x - words[i - 1].end > 9 ? '\t' : ' ') + w.s).join('');
       });
     pages.push(lines.join('\n'));
@@ -57,7 +57,7 @@ async function readDocx(bytes: Uint8Array): Promise<string> {
   const doc = new DOMParser().parseFromString(strFromU8(xml), 'application/xml');
   const text = (el: Element) => [...el.getElementsByTagName('w:t')].map((t) => t.textContent ?? '').join('');
   const out: string[] = [];
-  // A table row is one line, so a criterion and its marks stay together.
+  // keep table rows on one tab-separated line
   for (const row of doc.getElementsByTagName('w:tr')) out.push([...row.getElementsByTagName('w:tc')].map(text).join('\t'));
   for (const p of doc.getElementsByTagName('w:p')) {
     let up: Element | null = p.parentElement;

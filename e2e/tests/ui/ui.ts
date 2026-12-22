@@ -11,14 +11,14 @@ export { APP_URL, expect, statePath };
 const device = process.env.EBRU_DEVICE ? deviceByKey(process.env.EBRU_DEVICE) : null;
 const playwrightVersion = (createRequire(import.meta.url)('@playwright/test/package.json') as { version: string }).version;
 
-//the student this device signs in as (prepare made one per device); nour when the ui tests run on their own
+// per-device test account, defaulting to nour for local runs
 export const ME = device ? deviceAccount(device).key : 'nour';
 
-//whether this device runs Safari's engine (every desktop browser connects through chromium's door, so the device says)
+// detect webkit from device caps since playwright connects via cdp
 export const safariEngine = device?.caps.browser === 'playwright-webkit';
 export const myFirstName = () => account(ME).name.split(' ')[0];
 
-//playwright connects straight to browserstack: no sdk, nothing downloaded or run on the ci machine
+// direct browserstack cdp endpoint without sdk
 function endpoint(d: Device, name: string): string {
   const caps = {
     ...d.caps,
@@ -34,7 +34,7 @@ function endpoint(d: Device, name: string): string {
   return `wss://cdp.browserstack.com/playwright?caps=${encodeURIComponent(JSON.stringify(caps))}`;
 }
 
-//a failed connection names its address, which carries the access key; the error keeps only what went wrong
+// strip browserstack cdp url and access key from connection errors
 async function quietly<T>(work: Promise<T>): Promise<T> {
   try {
     return await work;
@@ -67,8 +67,7 @@ interface Remote {
 }
 
 export const test = base.extend<object, { remote: Remote }>({
-  //one browserstack session for the device's run: a computer's browser, or a real phone's chrome. starting a phone can
-  //take minutes, so the wait has its own clock, not a test's
+  // worker-scoped browserstack session; real phones need a longer startup timeout
   remote: [
     async ({ playwright }, use) => {
       if (!device) {
@@ -97,7 +96,7 @@ export const test = base.extend<object, { remote: Remote }>({
   ],
 
   page: async ({ remote, playwright, storageState }, use, testInfo) => {
-    //what the api turned down while the test ran, printed when it fails, so a refusal the page did not show is seen
+    // log >=400 api responses on test failure
     const refused: string[] = [];
     const listen = (page: Page) =>
       page.on('response', async (res) => {
@@ -120,8 +119,7 @@ export const test = base.extend<object, { remote: Remote }>({
       return;
     }
     if (remote.phone) {
-      //a phone's chrome keeps one profile, so each test starts it clean: no cookies or stored data from the test before,
-      //then this test's sign-in
+      // android chrome shares one profile, so wipe cookies/storage before each test
       const { context } = remote.phone;
       const page = await context.newPage();
       await context.clearCookies();
@@ -138,7 +136,7 @@ export const test = base.extend<object, { remote: Remote }>({
       await page.close().catch(() => {});
       return;
     }
-    //on its own, the suite drives a local chromium
+    // fallback to local chromium when ebru_device is unset
     const browser = await playwright.chromium.launch();
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-GB', storageState });
     await use(await context.newPage());
@@ -146,11 +144,7 @@ export const test = base.extend<object, { remote: Remote }>({
   },
 });
 
-/**
- * Presses a control. On a real phone chrome's address bar slides away while the page scrolls, which moves the page
- * under a pointer aimed a moment earlier, so there the control is brought into view, checked visible and enabled, and
- * given its own click.
- */
+// click helper; dispatches click on android to avoid address-bar scroll shift
 export async function press(target: Locator) {
   if (device?.kind !== 'android') {
     await target.click();
@@ -162,40 +156,34 @@ export async function press(target: Locator) {
   await target.dispatchEvent('click');
 }
 
-/**
- * A control's name as a screen reader says it. The app wraps every word it fills into a label (a task's title, a
- * person's name) in the invisible marks that keep that word's own direction beside Arabic or English; nobody hears
- * them, so the match skips them.
- */
+// match accessible name ignoring unicode bidi isolate marks (u+2066..u+2069)
 export function said(name: string): RegExp {
   const marks = '[\\u2066-\\u2069]*';
   return new RegExp(`^${marks}${[...name].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(marks)}${marks}$`);
 }
 
-/** Errors the page throws while a test runs; a test ends by checking there were none. */
 export function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   return errors;
 }
 
-/** The page fits its screen: nothing sticks out sideways (2 px of rounding allowed). */
+// assert no horizontal overflow (2px rounding tolerance)
 export async function fitsTheScreen(page: Page, where: string) {
   const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(extra, `${where} is wider than the screen`).toBeLessThanOrEqual(2);
 }
 
-/** Whether this browser draws the phone layout (the rail becomes a bar at the bottom). */
+// mobile layout breakpoint (<760px)
 export async function isPhone(page: Page) {
   return (await page.evaluate(() => window.innerWidth)) < 760;
 }
 
-/** Opens a project room by its address, as a link or a reload would. */
 export async function openRoom(page: Page, project: string, room = '') {
   await page.goto(`${APP_URL}/#/p/${project}${room ? '/' + room : ''}`);
 }
 
-/** Waits until a screen has loaded: the round loader is drawn while it loads and gone once it has what it needs. */
+// wait for main view to mount and loading spinner to clear
 export async function loaded(page: Page) {
   await expect(page.locator('main#main')).toBeVisible();
   await expect(page.locator('div.progress[role="progressbar"]')).toHaveCount(0, { timeout: 30_000 });

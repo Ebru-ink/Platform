@@ -19,7 +19,7 @@ test.describe('signing in', () => {
     await page.getByLabel('The code').fill(code);
     await press(page.getByRole('button', { name: 'Sign in', exact: true }));
 
-    //the first sign-in asks who they are: no picture is chosen for anyone
+    // onboarding starts with initials selected by default
     await expect(page.getByRole('heading', { name: 'How should your team know you?' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('radio', { name: 'My initials' })).toHaveAttribute('aria-checked', 'true');
     await fitsTheScreen(page, 'the first-sign-in page');

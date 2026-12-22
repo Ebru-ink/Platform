@@ -1,9 +1,6 @@
 import { useApp, useT } from '../store.ts';
 
-/**
- * Kalem where the person already looks: a page's own question, one press away. It opens Kalem beside the page and asks
- * it there, so the answer and its sources sit next to what it is about. Only in a real project with Kalem on.
- */
+// opens kalem beside the page with a preset question (live projects only)
 export function KalemAsk({ question, label }: { question: string; label?: string }) {
   const t = useT();
   const on = useApp((s) => Boolean(s.live?.kalemOn));

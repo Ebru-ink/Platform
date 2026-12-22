@@ -1,7 +1,4 @@
-/**
- * Work that can be done before it is needed: preparing canvases, building shapes. One piece at a
- * time, only while the page has nothing better to do, so nothing stutters when a section arrives.
- */
+// idle task queue for background canvas and mesh setup
 type Job = () => void;
 
 const jobs: Job[] = [];
@@ -19,7 +16,7 @@ function next() {
     return;
   }
   job();
-  // A breath between two pieces, so they never add up to one long task.
+  // yield between jobs to avoid long tasks
   setTimeout(() => idle(next), 60);
 }
 
@@ -31,7 +28,7 @@ function start() {
   else window.addEventListener('load', go, { once: true });
 }
 
-/** Queues a piece of work, in front of the others when it is `soon`; returns a function that takes it back. */
+// enqueue an idle job (front if soon=true); returns cancel fn
 export function whenIdle(job: Job, soon = false): () => void {
   if (soon) jobs.unshift(job);
   else jobs.push(job);
@@ -42,5 +39,5 @@ export function whenIdle(job: Job, soon = false): () => void {
   };
 }
 
-/** Lets the browser breathe between the steps of one long job. */
+// yield to the event loop between async build steps
 export const breath = () => new Promise<void>((done) => idle(() => done(), 160));

@@ -3,7 +3,7 @@ import { inkState, type InkState, type View } from '../../ink/Marble.ts';
 import { rng } from '../../ink/random.ts';
 import { leaveSheet, roomFor, takeSheet } from '../../ink/sheet.ts';
 
-/** A long bath of one person's ink, combed across, wide enough for the longest bar. */
+// create combed marble state for a member bar
 export function barInk(member: string, seed: number): InkState {
   const r = rng(40 + seed);
   const drops = Array.from({ length: 60 }, (_, i) => ({
@@ -27,24 +27,21 @@ export function barInk(member: string, seed: number): InkState {
 export interface BarTarget {
   member: string;
   canvas: HTMLCanvasElement;
-  /** Filled part of the canvas width, 0..1. */
+  // fill ratio 0..1
   fill: number;
   state: InkState;
 }
 
 export interface LensTarget {
   canvas: HTMLCanvasElement;
-  /** Index into the bars. */
+  // bar index
   bar: number;
-  /** Position along the bar, in bar heights from its centre. */
+  // horizontal offset in bar heights from center
   x: number;
   y: number;
 }
 
-/**
- * Draws every bar (and the lens) with one WebGL context: a sheet of views that is copied
- * into small 2D canvases, where each gets its rounded end and its liquid front.
- */
+// renders all bars and magnifier in one webgl pass, then clips into 2d canvases
 export class ProofInk {
   private marble = takeSheet();
   private ctx = new Map<HTMLCanvasElement, CanvasRenderingContext2D>();
@@ -73,7 +70,7 @@ export class ProofInk {
       b.state.warp[2] = Math.sin(time * 0.1 + i) * 0.16;
       b.state.warp[3] = Math.cos(time * 0.08 + i * 2) * 0.16;
       const filled = Math.ceil(Math.min(1, b.fill + 0.03) * w);
-      // Same centre whatever the fill, so the pattern never slides while the bar grows.
+      // keep texture center fixed while fill width changes
       b.state.shift = [(filled - w) / 2 / h, 0];
       b.state.scale = 1;
       views.push({ x: 0, y, w: filled, h, state: b.state });
@@ -101,7 +98,7 @@ export class ProofInk {
       c.save();
       c.beginPath();
       c.moveTo(r, 0);
-      // The front: a still meniscus at rest, a wave while ink is moving.
+      // curved leading edge that waves during motion
       const swing = motion[i] * h * 0.34;
       const bulge = Math.min(h * 0.12, edge * 0.2) + swing * 0.4;
       const x = Math.max(r + 2, edge - bulge);
@@ -114,7 +111,7 @@ export class ProofInk {
       c.arcTo(0, 0, r, 0, r);
       c.closePath();
       c.clip();
-      // WebGL rows start at the bottom of the sheet.
+      // webgl y origin is bottom-left
       c.drawImage(this.marble.canvas, 0, top, w, h, 0, 0, w, h);
       c.restore();
     });

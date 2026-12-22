@@ -1,5 +1,4 @@
-/* ebru, the app: dark like the website. Ink pages, slightly lighter surfaces, bone words, and ebru's inks as accents.
-   Every screen is made of the pieces below (ui.tsx). */
+/* dark app theme tokens and shared ui primitives */
 
 :root {
   --bg: #08080d;
@@ -22,9 +21,9 @@
   --h-l: 46px;
   --h-s: 40px;
   --rail: 92px;
-  /* the side margin of every room, the same on both sides */
+  /* shared horizontal padding across views */
   --gutter: clamp(16px, 2.4vw, 32px);
-  /* one scale for everything that stacks: bars and docked panels, then menus, then toasts, then confirmations */
+  /* z-index scale */
   --layer-top: 12;
   --layer-rail: 20;
   --layer-sheet: 45;
@@ -83,7 +82,7 @@ body {
   color: var(--accent, var(--fg-2));
 }
 
-/* The page and the rooms */
+/* app shell and layout */
 
 .app {
   position: relative;
@@ -104,7 +103,7 @@ body {
   transition: margin 0.35s var(--ease-out);
 }
 
-/* The task panel sits beside the board, never on top of it. */
+/* dock task sheet beside main stage on wide screens */
 @media (min-width: 1180px) {
   .app[data-sheet] .stage {
     margin-inline-end: var(--sheet);
@@ -136,7 +135,7 @@ body {
   line-height: 1.02;
 }
 
-/* Arabic letters join, so they are never tracked, and its taller letters need room between lines. */
+/* disable letter-spacing for joined arabic script and add line-height */
 html[lang='ar'] body * {
   letter-spacing: normal !important;
 }
@@ -145,7 +144,7 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   line-height: 1.32;
 }
 
-/* Rail: a palette of drops, Kalem, and the person */
+/* navigation rail */
 
 .rail {
   position: relative;
@@ -221,7 +220,7 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   }
 }
 
-/* the page you are on: its tab lit, its drop ringed, nothing grows into the words under it */
+/* active nav item */
 .rail-drop[aria-current='page'] {
   background: var(--surface-2);
 }
@@ -302,14 +301,14 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   justify-items: center;
 }
 
-/* "More" and its sheet belong to the phone's bar only (see the end of this file) */
+/* mobile-only overflow trigger and sheet */
 .rail .rail-more,
 .more-sheet,
 .more-scrim {
   display: none;
 }
 
-/* The project's header */
+/* top header */
 
 .top {
   position: relative;
@@ -436,7 +435,7 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   stroke-linejoin: round;
 }
 
-/* Buttons: one primary per screen, bone on ink. A busy button keeps its size and swaps its words for a turning circle. */
+/* buttons */
 
 .btn {
   position: relative;
@@ -468,7 +467,7 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   font-size: 14.5px;
 }
 
-/* a square button holding only an icon: the same height and corner as a small button beside it */
+/* square icon button matching small button height */
 .icon-btn {
   display: grid;
   place-items: center;
@@ -552,7 +551,7 @@ html[lang='ar'] :is(h1, h2, h3, .room-title) {
   opacity: 0.45;
 }
 
-/* a button at work: its words make way for a turning circle in the same place, so it keeps its size */
+/* busy state: keep width and swap label for spinner */
 button[aria-busy='true'],
 .btn[aria-busy='true']:disabled {
   position: relative;
@@ -560,7 +559,7 @@ button[aria-busy='true'],
   opacity: 1;
 }
 
-/* the words turn transparent but stay, so a screen reader still says what the button is while it works */
+/* hide label visually while keeping size and screen-reader text */
 button[aria-busy='true'] > * {
   opacity: 0;
 }
@@ -620,7 +619,7 @@ a.btn[aria-disabled='true'] {
   color: var(--bad);
 }
 
-/* Fields */
+/* form fields */
 
 input,
 select,
@@ -734,7 +733,7 @@ textarea {
   border-color: var(--bad);
 }
 
-/* Toggles and switches */
+/* toggles and switches */
 
 .toggles {
   display: flex;
@@ -742,13 +741,13 @@ textarea {
   gap: 6px;
 }
 
-/* a choice inside a form: equal parts as wide as the fields around it, wrapping into even rows on a phone */
+/* full-width grid toggle group inside forms */
 .field .toggles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
 }
 
-/* short choices (a size): always one row */
+/* equal-width single-row toggle group */
 .toggles-even {
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
@@ -760,7 +759,7 @@ textarea {
   padding-inline: 6px;
 }
 
-/* a legend sits outside the fieldset's grid, so it keeps the label's gap itself */
+/* legends sit outside fieldset grid gap */
 .field > legend.field-label {
   margin-bottom: 7px;
 }
@@ -895,7 +894,7 @@ textarea {
   cursor: progress;
 }
 
-/* Loading */
+/* loading indicators */
 
 .progress {
   --loading-tile: 64px;
@@ -944,7 +943,7 @@ textarea {
   display: grid;
 }
 
-/* People's drops */
+/* avatars */
 
 .ava {
   display: inline-grid;
@@ -966,7 +965,7 @@ textarea {
   box-shadow: 0 0 0 2px var(--bg);
 }
 
-/* Small labels with a meaning */
+/* badges */
 
 .badge {
   display: inline-flex;
@@ -1020,7 +1019,7 @@ textarea {
   }
 }
 
-/* Where a task stands, as one mark (Glyph.tsx): a ring to do, filling as it goes, full when handed in, a check once accepted */
+/* task status glyph */
 
 .glyph {
   flex: none;
@@ -1068,7 +1067,7 @@ textarea {
   stroke: var(--bad);
 }
 
-/* Menus */
+/* dropdown menus */
 
 .menu-box {
   position: relative;
@@ -1120,7 +1119,7 @@ textarea {
   inset-inline-end: auto;
 }
 
-/* a bar or panel that holds an open menu rises above the docked Kalem panel and the task sheet, so the menu is never drawn behind them */
+/* raise container above docked panels when a child menu is open */
 :is(.rail, .top, .sheet):has(.menu) {
   z-index: var(--layer-menu);
 }
@@ -1179,7 +1178,7 @@ textarea {
   color: var(--fg-3);
 }
 
-/* the phone's "More" sheet: rooms with their ink, then the person's own entries; every line a comfortable press */
+/* mobile overflow sheet items */
 .more-sheet > a,
 .more-sheet > button {
   display: flex;
@@ -1212,7 +1211,7 @@ textarea {
   background: radial-gradient(circle, var(--fg-2) 2px, transparent 2.5px) 0 0 / 7px 4px repeat-x;
 }
 
-/* A short confirmation: the only kind of box that comes on top */
+/* confirmation modal */
 
 .confirm {
   position: fixed;
@@ -1267,8 +1266,7 @@ textarea {
   margin-top: 22px;
 }
 
-/* Action rows: every button fills the width it has, and two or more in a row share it equally. A label never wraps:
-   a button is never narrower than its words, so when the row cannot hold them all the buttons stack, one per line. */
+/* shared action rows: equal-width buttons that wrap to stack before clipping labels */
 .confirm-act,
 .notice-act,
 .empty-act,
@@ -1338,7 +1336,7 @@ textarea {
   margin-top: 16px;
 }
 
-/* a line of words sharing an action row takes the whole row */
+/* non-button children span the full row */
 .confirm-act > :not(.btn),
 .notice-act > :not(.btn),
 .empty-act > :not(.btn),
@@ -1351,9 +1349,9 @@ textarea {
   grid-column: 1 / -1;
 }
 
-/* Answers where the person is looking */
+/* inline alerts and notices */
 
-/* a calm card with a small sign for its tone: an i (plain), a check (good), an exclamation mark (warn, bad) */
+/* status banner with tone icon */
 .inline-note,
 .sheet-note {
   --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8v.01'/%3E%3C/svg%3E");
@@ -1417,7 +1415,7 @@ textarea {
   color: var(--fg-2);
 }
 
-/* a whole page that only says what went wrong and what to do, centred */
+/* centered full-page error/notice */
 .notice-page {
   display: grid;
   place-items: center;
@@ -1436,7 +1434,7 @@ textarea {
   box-shadow: 0 0 0 1px var(--rule);
 }
 
-/* a file field drawn as ebru's own button; the native input stays reachable by keyboard and screen readers */
+/* styled file picker wrapping an accessible native input */
 .file-pick-row {
   display: grid;
   grid-auto-flow: column;
@@ -1497,7 +1495,7 @@ textarea {
   margin-top: 6px;
 }
 
-/* a failed list: what went wrong, and the retry under it, as wide as the words */
+/* inline error notice above lists */
 .notice-inline {
   max-width: none;
   margin-bottom: 18px;
@@ -1508,7 +1506,7 @@ textarea {
   width: 100%;
 }
 
-/* An empty place: what goes here, and how to start */
+/* empty states */
 
 .empty-state {
   display: grid;
@@ -1521,7 +1519,7 @@ textarea {
   box-shadow: inset 0 0 0 1px var(--rule);
 }
 
-/* the room's drop, in a tile beside the words */
+/* drop icon tile */
 .empty-drop {
   display: grid;
   place-items: center;
@@ -1579,7 +1577,7 @@ textarea {
   }
 }
 
-/* Pages: centred, as wide as their content needs */
+/* page containers and headers */
 
 .page {
   position: relative;
@@ -1593,7 +1591,7 @@ textarea {
   max-width: 880px;
 }
 
-/* a room of the project fills the stage like the board does, with the same margins */
+/* full-width view pages use stage gutter */
 .stage .page:not(.page-narrow) {
   max-width: none;
   padding-inline: var(--gutter);
@@ -1619,7 +1617,7 @@ textarea {
   gap: 18px;
 }
 
-/* a lone action beside a page's title: as wide as the page once the title takes the whole row */
+/* full-width header action on narrow screens */
 @media (max-width: 700px) {
   .page-head-row > .btn,
   .page-head-row > .kalem-ask {
@@ -1669,7 +1667,7 @@ textarea {
   padding: clamp(20px, 2.6vw, 28px);
 }
 
-/* Kalem on a page: its eye, and the question it will answer beside the page */
+/* inline kalem prompt button */
 .kalem-ask {
   display: inline-flex;
   align-items: center;
@@ -1740,7 +1738,7 @@ textarea {
   white-space: nowrap;
 }
 
-/* A row of figures above a page's main card: what to know at a glance, each with its name */
+/* summary stat cards */
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
@@ -1782,7 +1780,7 @@ textarea {
   color: var(--fg-3);
 }
 
-/* two to a row on a phone, so the numbers are read together */
+/* two-column stat grid on mobile */
 @media (max-width: 560px) {
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1882,7 +1880,7 @@ textarea {
   margin-top: 16px;
 }
 
-/* The toast: only for things done away from where the person looks */
+/* toast notifications */
 
 .toast {
   position: fixed;
@@ -1957,7 +1955,7 @@ textarea {
   opacity: 0;
 }
 
-/* Phones: the rail becomes a bar along the bottom; every page scrolls as one */
+/* mobile layout: bottom nav bar and document scrolling */
 
 @media (max-width: 860px) {
   body {
@@ -1992,7 +1990,7 @@ textarea {
     --bar: 78px;
   }
 
-  /* the bar: equal places, each with its mark above its word on one shared line; the places are ordered here, not in the markup */
+  /* bottom tab bar with css-ordered slots */
   .rail {
     position: fixed;
     z-index: var(--layer-bar);
@@ -2093,7 +2091,7 @@ textarea {
     height: 26px;
   }
 
-  /* Kalem: the large mark in the middle, standing a little above the bar */
+  /* raised center kalem button */
   .rail-eye {
     margin: 0;
   }
@@ -2146,7 +2144,7 @@ textarea {
     box-shadow: none;
   }
 
-  /* the whole place is the button, label included */
+  /* stretch click target across full tab cell */
   .rail-me .menu-button::before {
     content: '';
     position: absolute;
@@ -2186,7 +2184,7 @@ textarea {
     padding: 12px 16px;
   }
 
-  /* the search, the team and the settings share the first line; the buttons share the line under it, as wide as the screen */
+  /* wrap action buttons onto a full-width second row */
   .top-end {
     flex-wrap: wrap;
     width: 100%;
@@ -2224,7 +2222,7 @@ textarea {
   }
 }
 
-/* words for screen readers only */
+/* screen-reader-only utility */
 .sr-only {
   position: absolute;
   width: 1px;

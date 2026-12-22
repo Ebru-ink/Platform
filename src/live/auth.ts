@@ -8,7 +8,7 @@ export interface User {
   name: string;
   email: string;
   labels: string[];
-  /** portrait: the picture they chose (1–12) or 0 for their initials; missing until they were asked. */
+  // portrait: 1-12 for avatar, 0 for initials, undefined until chosen
   prefs: { lang?: Lang; portrait?: number };
 }
 
@@ -42,12 +42,12 @@ export class AuthService {
     await api('/auth/logout', 'POST', undefined, false);
   }
 
-  /** Keeps the language on the account; the account keeps its other preferences (it merges what it is sent). */
+  // persist language on account prefs (merged server-side)
   async setLanguage(lang: Lang): Promise<void> {
     try {
       await api('/auth/account', 'PATCH', { prefs: { lang } });
     } catch {
-      // The language still changes on this device.
+      // keep local language change even if account sync fails
     }
   }
 }

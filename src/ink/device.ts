@@ -1,7 +1,4 @@
-/**
- * Phones, tablets and small computers. They get the same pictures, but fewer of them at once:
- * nothing is prepared before it is needed, and what has left the screen gives its memory back.
- */
+// detect low-power or touch devices to skip prewarming and release offscreen contexts
 interface Hints {
   deviceMemory?: number;
   connection?: { saveData?: boolean };

@@ -1,3 +1,3 @@
-// Self-hosted so the site and the deck look the same offline on any projector laptop.
+// self-hosted variable fonts for offline consistency
 import '@fontsource-variable/stack-sans-headline/index.css';
 import '@fontsource-variable/stack-sans-text/index.css';

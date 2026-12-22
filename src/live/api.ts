@@ -3,7 +3,7 @@ import { ApiError } from './errors.ts';
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-/** One step a long action reports while it works, as the API sends it ({"step": "write", "field": "notes"}). */
+// progress payload emitted by streaming ndjson actions
 export type Step = Record<string, unknown>;
 
 interface Problem {
@@ -12,7 +12,7 @@ interface Problem {
 
 let refreshing: Promise<Response> | undefined;
 
-/** Turns an answer into its data, or into the problem it carries. */
+// unwrap response body or throw api error
 function settle<T>(status: number, data: unknown): T {
   if (status >= 400) {
     const problem = (data as Problem | null)?.error;
@@ -25,11 +25,7 @@ function settle<T>(status: number, data: unknown): T {
 
 const CUT = () => new ApiError(502, 'answer_cut', 'The connection dropped before the answer came. Please try again.');
 
-/**
- * Reads an action that reports its steps: one JSON line per step while it works, then a line with the answer and its
- * status. A connection that ends before that line ends the wait with answer_cut, so nobody waits for an answer that
- * cannot come.
- */
+// read ndjson stream of progress lines followed by final status/body line
 async function followed<T>(res: Response, onStep: (step: Step) => void): Promise<T> {
   const reader = res.body!.getReader();
   const decoder = new TextDecoder();
@@ -83,10 +79,7 @@ function refresh() {
   return refreshing;
 }
 
-/**
- * Calls the API. With onStep, the action may report its steps while it works and onStep hears each one; an action
- * that reports none answers as usual.
- */
+// fetch wrapper with cookie refresh and optional ndjson progress streaming
 export async function api<T>(path: string, method: Method = 'GET', body?: unknown, session = true, headers?: Record<string, string>, onStep?: (step: Step) => void): Promise<T> {
   const asked = onStep ? { ...headers, Accept: 'application/x-ndjson, application/json' } : headers;
   try {

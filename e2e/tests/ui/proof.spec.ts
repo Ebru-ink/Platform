@@ -19,7 +19,7 @@ test.describe('proof', () => {
     await press(page.getByRole('button', { name: 'Hand in', exact: true }));
     const sheet = page.getByRole('complementary', { name: title });
     await expect(sheet).toHaveAttribute('data-on', 'true');
-    //with no proof yet, the panel opens its link field at once instead of an "Add a link" button
+    // empty proof list auto-opens the link input
     const link = sheet.getByRole('textbox', { name: 'A link that shows the work' });
     await expect(link).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Add a link' })).toHaveCount(0);
@@ -29,13 +29,13 @@ test.describe('proof', () => {
     await fitsTheScreen(page, 'the task panel with its proof');
 
     await press(sheet.getByRole('button', { name: 'Hand it in' }));
-    //with rubric parts not shown yet, ebru asks first; the person hands it in anyway
+    // confirm dialog if rubric coverage warning appears
     const ask = page.getByRole('alertdialog');
     const waiting = page.getByText('Waiting for a check').first();
     await expect(ask.or(waiting).first()).toBeVisible({ timeout: 20_000 });
     if (await ask.isVisible()) await press(ask.getByRole('button', { name: 'Hand it in anyway' }));
     await expect(waiting).toBeVisible({ timeout: 20_000 });
-    //the server keeps it as handed in: done by its owner, not yet accepted by a teammate
+    // verify server state is done and unaccepted
     await expect
       .poll(async () => {
         const row = await body<{ status: string; accepted: boolean }>(await me.call('GET', `/v1/platform/rows/tasks/${task.$id}`));

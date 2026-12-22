@@ -8,10 +8,7 @@ export const INK_UNIFORMS = [
 
 export type Locations<K extends string> = Record<K, WebGLUniformLocation | null>;
 
-/**
- * A program that the driver builds in the background. Asking anything about it before it is ready
- * would make the whole page wait for the compiler, so nobody asks.
- */
+// async shader program wrapper using khr_parallel_shader_compile when available
 export class Build {
   readonly program: WebGLProgram;
   private gl: WebGL2RenderingContext;
@@ -35,7 +32,7 @@ export class Build {
     gl.linkProgram(this.program);
   }
 
-  /** True once the program can be used without waiting. Throws when it could not be built. */
+  // poll link status without stalling; throws on compile/link error
   get ready(): boolean {
     if (this.done) return true;
     const { gl, program, parallel, shaders } = this;
@@ -56,7 +53,7 @@ export function locate<K extends string>(gl: WebGL2RenderingContext, program: We
   return loc;
 }
 
-/** Fullscreen triangle on attribute 0. */
+// bind fullscreen triangle to attrib 0
 export function triangle(gl: WebGL2RenderingContext) {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -64,14 +61,14 @@ export function triangle(gl: WebGL2RenderingContext) {
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 }
 
-/** Side of the copy of the current that scripts can read. */
+// resolution of cpu-side noise field copy
 export const CPU_FIELD = 256;
 let cpuField: Float32Array | null = null;
 let cpuAsked = false;
-/** The current as numbers (two per texel), once somebody has asked for it. */
+// cached rg float noise field for cpu picking
 export const fieldCopy = () => cpuField;
 
-/** The slow current, baked into texture unit 0 of one context. Expects the fullscreen triangle to be bound. */
+// bakes flow noise into texture unit 0 (expects fullscreen triangle bound)
 export class Field {
   private gl: WebGL2RenderingContext;
   private build: Build;
@@ -117,14 +114,14 @@ export class Field {
     return true;
   }
 
-  /** Copies the current to the processor in the background; the same copy serves every context. */
+  // async pbo readback of noise field into shared cpu buffer
   askCopy() {
     const { gl } = this;
     if (cpuField || !this.baked) return;
     if (!this.reading) {
       if (cpuAsked) return;
       cpuAsked = true;
-      // A small print on another unit, so the picture keeps its own.
+      // bake downscaled copy on unit 2 without disturbing unit 0
       gl.activeTexture(gl.TEXTURE2);
       const fbo = this.bake(CPU_FIELD);
       const buf = gl.createBuffer()!;
@@ -158,7 +155,7 @@ export class Field {
   }
 }
 
-/** Scratch arrays for sending an ink state to a program. */
+// reusable typed-array scratch buffers for ink uniform uploads
 export class InkUpload {
   private drops = new Float32Array(MAX_DROPS * 4);
   private own = new Float32Array(MAX_DROPS);
@@ -169,7 +166,7 @@ export class InkUpload {
   send(gl: WebGL2RenderingContext, loc: Locations<(typeof INK_UNIFORMS)[number]>, state: InkState, time: number) {
     const n = Math.min(MAX_DROPS, state.drops.length);
     const from = state.drops.length - n;
-    // The tag is one number: the ink (three bits) and how many older drops lie on the same spot.
+    // pack color (low 3 bits) and concentric stack count (>> 3) into w
     let older = 0;
     let area = 0;
     for (let i = 0; i < n; i += 1) {
@@ -188,7 +185,7 @@ export class InkUpload {
     this.vort.fill(0);
     state.vortices.slice(0, 4).forEach((v, i) => this.vort.set([v.x, v.y, v.r, v.a], i * 4));
     const strokes = state.strokes.slice(-MAX_STROKES);
-    // Newest first, so the latest movement is undone first.
+    // reverse order so shader undoes newest strokes first
     strokes.forEach((s, i) => this.stroke.set([s.x, s.y, s.dx, s.dy], (strokes.length - 1 - i) * 4));
     gl.uniform1f(loc.uTime, time);
     gl.uniform1i(loc.uN, n);

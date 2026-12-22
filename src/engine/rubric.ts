@@ -1,7 +1,4 @@
-/**
- * Rubric check: reads the criteria out of a brief, and finds the work on the board that answers
- * each of them. Only proven work counts; marks that people award on the day are never estimated.
- */
+// parses rubric criteria and matches proven board tasks against them (live criteria are skipped)
 import { evidenceConfidence, proveTask } from './fairproof.ts';
 import type { Task } from './types.ts';
 
@@ -10,23 +7,23 @@ export interface Criterion {
   name: string;
   marks: number;
   asks: string;
-  /** People award these marks on the day, so nothing is estimated. */
+  // graded live during presentation, never auto-estimated
   live: boolean;
-  /** Words that connect this criterion to work on the board. */
+  // keywords used to match board tasks
   words: string[];
-  /** A first task, for when the board has nothing at all. */
+  // suggested starter task when no matching work exists
   start: string;
 }
 
 export interface Check {
   criterion: Criterion;
-  /** Share of the marks that has evidence behind it, 0..1. */
+  // fraction of criterion covered by proven work (0..1)
   cover: number;
   found: { id: string; title: string; proven: number }[];
   missing: { id: string; title: string; why: string }[];
 }
 
-/** What a rubric calls something, what a board calls the same thing, and a first task for it. */
+// maps rubric patterns to board keywords and a starter task
 const FAMILY: [RegExp, string[], string][] = [
   [/existing|competitor|state of the art|literature|background/i, ['comparison', 'competitor', 'existing', 'literature', 'benchmark'], 'Compare three existing products'],
   [/problem|user|interview|needs?\b/i, ['interview', 'user research', 'usability', 'persona'], 'Interview five users'],
@@ -49,16 +46,16 @@ export function makeCriterion(name: string, marks: number, asks = '', index = 0)
   return { id: `c${index}`, name, marks, asks, live: LIVE.test(name), words: family?.[1] ?? own, start: family?.[2] ?? `Start: ${name}` };
 }
 
-/** The rubric of this course's midterm: names and marks as the brief gives them. */
+// default sample rubric criteria and marks
 export const SAMPLE_RUBRIC = {
-  name: 'Midterm rubric',
+  name: 'Sample rubric',
   sample: true,
   criteria: [
     makeCriterion('Problem and user research', 5, 'A clear problem, real users, and interviews or observations behind it.', 0),
     makeCriterion('Research on existing solutions', 3, 'What already exists, and the gap it leaves.', 1),
     makeCriterion('Innovation and feasibility', 5, 'A new idea that could really be built, with materials and cost.', 2),
     makeCriterion('Prototype and testing', 6, 'A working prototype, a test method, results and user feedback.', 3),
-    makeCriterion('Technical English', 6, 'Clear, accurate technical English from every member.', 4),
+    makeCriterion('Spoken delivery and language', 6, 'Clear, accurate communication and delivery from every member.', 4),
     makeCriterion('Presentation and teamwork', 4, 'Everybody speaks, and the work was really shared.', 5),
     makeCriterion('APA 7 and academic integrity', 1, 'Sources in APA 7, and an honest note on how AI was used.', 6),
   ],
@@ -69,7 +66,7 @@ const mentions = (task: Task, words: string[]) => {
   return words.filter((w) => new RegExp(`\\b${w}`).test(text)).length;
 };
 
-/** Reads every criterion against the board: proven work counts, open work is what is missing. */
+// evaluates each criterion against planned board tasks
 export function checkRubric(criteria: Criterion[], tasks: Task[]): Check[] {
   return criteria.map((criterion) => {
     if (criterion.live) return { criterion, cover: 0, found: [], missing: [] };
@@ -110,7 +107,7 @@ const clean = (s: string) =>
 
 const sound = (name: string, marks: number) => name.length >= 4 && name.length <= 70 && /[a-z]{3}/i.test(name) && marks >= 1 && marks <= 60 && !/^(total|sum|page|slide|week|day|step)\b/i.test(name);
 
-/** A header or a footer that comes back on every page is not part of the brief. */
+// strips repeated page headers and footers
 function withoutRunners(lines: string[]): string[] {
   const key = (l: string) => l.replace(/[^a-z]+/gi, ' ').trim().toLowerCase();
   const seen = new Map<string, number>();
@@ -120,7 +117,7 @@ function withoutRunners(lines: string[]): string[] {
 
 const marksOf = (rows: Row[]) => rows.reduce((s, r) => s + r.marks, 0);
 
-/** Rows of a real table: a name first, its marks last, and whatever is asked for in between. */
+// extracts criteria from tab-delimited table rows
 function tableRows(lines: string[]): Row[] {
   const heads = lines.map((l, i) => ({ l, i })).filter(({ l }) => /criteri|assess|rubric/i.test(l) && /marks?\b|points?\b|weight|score/i.test(l));
   let best: Row[] = [];
@@ -130,7 +127,7 @@ function tableRows(lines: string[]): Row[] {
     let adds = false;
     for (let i = at + 1; i < lines.length && rows.length < 12; i += 1) {
       if (/^total\b/i.test(lines[i])) {
-        // Rows that add up to the sum the table states are certain.
+        // prefer tables whose rows sum to the stated total
         adds = rows.length > 1 && Number(/(\d{1,3})\D*$/.exec(lines[i])?.[1]) === marksOf(rows);
         break;
       }
@@ -141,7 +138,7 @@ function tableRows(lines: string[]): Row[] {
       const last = /^(\d{1,2})(?:\s*(?:marks?|points?|pts|%))?$/i.exec(cells[cells.length - 1] ?? '');
       const row = rows[rows.length - 1];
       if (cells.length >= 2 && last && sound(clean(cells[0]), Number(last[1]))) rows.push({ name: clean(cells[0]), marks: Number(last[1]), asks: cells.slice(1, -1).join(' ') });
-      // The rest of a cell that needed a second line
+      // append wrapped description lines
       else if (row?.asks && cells.length > 0 && !last && lines[i].length < 130) row.asks += ` ${cells.join(' ')}`;
     }
     if ((adds && !sure) || (adds === sure && rows.length > best.length)) {
@@ -152,7 +149,7 @@ function tableRows(lines: string[]): Row[] {
   return best;
 }
 
-/** Plain lines: "Prototype and testing 6", "6 marks Prototype", or a name with its marks below it. */
+// fallback parser for plain text lines with inline or next-line marks
 function looseRows(lines: string[]): Row[] {
   const out: Row[] = [];
   for (let i = 0; i < lines.length && out.length < 12; i += 1) {
@@ -166,7 +163,7 @@ function looseRows(lines: string[]): Row[] {
   return out;
 }
 
-/** Finds the criteria in the text of a rubric, or of a whole brief that has one inside. */
+// parses criteria from raw rubric or brief text
 export function parseRubric(text: string): Criterion[] {
   const lines = text
     .replace(/\r/g, '\n')

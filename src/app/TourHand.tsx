@@ -4,7 +4,7 @@ import { Hand } from '../site/ui/Hand.tsx';
 import { useT } from './store.ts';
 import { onHand, stopTour, type HandState } from './tour.ts';
 
-/** The hand that shows the way. */
+// animated pointer and caption for the guided tour
 export function TourHand() {
   const t = useT();
   const [s, set] = useState<HandState>({ on: false, x: 0, y: 0, down: false, away: false, say: '' });

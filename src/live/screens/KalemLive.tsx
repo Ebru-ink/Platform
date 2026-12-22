@@ -21,7 +21,7 @@ type AIState = 'checking' | 'on' | 'off' | 'unset';
 
 const POINTS = [1, 2, 3, 5, 8, 13] as const;
 
-//a touch screen: Enter writes a new line there, and the arrow sends
+// on touch devices, enter inserts a newline instead of submitting
 const isCoarsePointer = () => typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches);
 
 function safeIdemKey(prefix: string, answerId: string, ids: string[]): string {
@@ -32,18 +32,18 @@ function safeIdemKey(prefix: string, answerId: string, ids: string[]): string {
   return `${prefix}-${answerId.slice(0, 32)}-${(hash >>> 0).toString(36)}`.replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 128);
 }
 
-/** Whether Kalem can answer this person at all: their own provider, or ebru's models switched on for them. */
+// check whether kalem ai is available (user key or hosted)
 function useAI(open: boolean): AIState {
   const [state, setState] = useState<AIState>('checking');
   useEffect(() => {
     if (!open) return;
     let gone = false;
-    //kept in memory by the service, so opening the panel again costs nothing
+    // cached by kalem service per tab
     kalem
       .myAI()
       .then((ai) => !gone && setState(ai.own ? 'on' : !ai.ready ? 'unset' : ai.hosted ? 'on' : 'off'))
       .catch(() => {
-        //an answer the app could not read: Kalem says what is wrong when the person asks
+        // fall back to enabled and let ask() surface any real error
         if (!gone) setState('on');
       });
     return () => {
@@ -53,16 +53,12 @@ function useAI(open: boolean): AIState {
   return state;
 }
 
-/** The panel's two widths: beside the page, or wide for long answers. Kept per device. */
+// localstorage key for wide panel preference
 const WIDE_KEY = 'ebru.kalem.wide';
 const DRAFT_PREFIX = 'ebru.kalem.draft:';
 const ANSWERED_STORAGE = 'ebru.kalem.answered';
 
-/**
- * Kalem in a real project, docked beside the board. Every answer is a run the person watches: the steps Kalem takes
- * (what it opened, searched, checked), then the answer, each fact linked to the task, person or proof it came from,
- * verified visuals, then the changes it prepared, which the person confirms with one press.
- */
+// docked kalem assistant panel for live projects
 export function KalemLive() {
   const { kalem: open, setKalem, live, kalemTab } = useApp();
   const t = useT();
@@ -84,7 +80,7 @@ export function KalemLive() {
       useApp.setState({ kalemTab: null });
     }
   }, [kalemTab]);
-  //the page makes room for the panel at the width it has
+  // sync wide-panel attribute so layout adjusts margin
   useEffect(() => {
     document.documentElement.toggleAttribute('data-kalem-wide', wide);
     localStorage.setItem(WIDE_KEY, wide ? '1' : '0');
@@ -166,13 +162,13 @@ export function KalemLive() {
   );
 }
 
-/** A chat the person chose (none: a new one), and when, so choosing the same one again still opens it. */
+// selected chat with timestamp so re-selecting the same chat still triggers reload
 interface Picked {
   id: string | null;
   at: number;
 }
 
-/** Kalem cannot answer here yet: why, said before anyone types, and the way to change it. */
+// empty state when kalem or ai is disabled
 function Off({ title, line, act, href }: { title: string; line: string; act?: string; href?: string }) {
   return (
     <div className="kl-off">
@@ -196,13 +192,12 @@ function failText(t: ReturnType<typeof useT>, code: string, fallback: string) {
   return own ? t(own as Key) : fallback || t('error.generic');
 }
 
-/** Any error, in the words Kalem uses. */
 const failOf = (t: ReturnType<typeof useT>, e: unknown) => {
   const err = ApiError.from(e);
   return failText(t, err.code, err.message);
 };
 
-/** The person's chats in this project, newest first, a page at a time. */
+// paginated list of user chats for this project
 function Chats({ project, userId, current, onPick }: { project: string; userId: string; current: string | null; onPick: (id: string | null) => void }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -259,7 +254,7 @@ function Chats({ project, userId, current, onPick }: { project: string; userId: 
   );
 }
 
-/** A file read for one question, or why it could not be read. */
+// client-side attachment state while reading or ready
 interface Attached extends Attachment {
   id: number;
   reading: boolean;
@@ -294,7 +289,7 @@ function writeDraft(project: string, text: string, files: Attached[]) {
     if (!text && !kept.length) sessionStorage.removeItem(DRAFT_PREFIX + project);
     else sessionStorage.setItem(DRAFT_PREFIX + project, JSON.stringify({ text, files: kept }));
   } catch {
-    //sessionStorage may be full or unavailable in private browsing
+    // ignore sessionstorage quota or private-mode errors
   }
 }
 
@@ -326,7 +321,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
     [],
   );
 
-  //draft stays in sessionStorage per project so 401 or a reload never wipes unsent text or files
+  // persist draft per project in sessionstorage across reloads/401s
   useEffect(() => {
     writeDraft(project, text, files);
   }, [project, text, files]);
@@ -339,7 +334,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
     [onChat],
   );
 
-  //a chat chosen in the list, or a new one
+  // load history when a chat is picked, or reset for a new chat
   useEffect(() => {
     if (!picked.at) return;
     generation.current++;
@@ -371,7 +366,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
     return () => {
       gone = true;
     };
-    // t changes with the language only; the chat is what matters here
+    // skip t dep so language switch does not reload chat history
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked, project, userId, enter]);
 
@@ -379,7 +374,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
     end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }, [list]);
 
-  //the box grows with what is typed, up to a third of the panel
+  // auto-grow textarea up to 260px
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -398,7 +393,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
         .then((raw) => {
           const words = raw.replace(/\s+\n/g, '\n').trim();
           setFiles((all) => {
-            //the files share one limit: each takes what is left of it
+            // enforce shared char budget across attached files
             const used = all.filter((x) => x.id !== id).reduce((n, x) => n + x.text.length, 0);
             const left = Math.max(0, ASK_LIMITS.text - used);
             const kept = words.slice(0, left);
@@ -476,14 +471,14 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
     }
   };
 
-  // A page asked a question for the person: it starts its own chat, once, without touching their typed draft.
+  // handle programmatic prompt requests in a fresh chat without clearing user draft
   const handled = useRef(0);
   useEffect(() => {
     if (!asked || asked.at === handled.current || busy || sending.current || loading || reading) return;
     handled.current = asked.at;
     useApp.setState({ kalemAsk: null });
     void ask(asked.text, { fresh: true, keepDraft: true });
-    // ask is a fresh closure each render; the question is what matters here
+    // ignore fresh ask closure; only react to new prompt requests
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked, busy, loading, reading]);
 
@@ -564,7 +559,7 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
           aria-label={t('kalem.ask')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            //never while a keyboard is still composing a word (keyCode 229 covers Safari, which ends the composition first)
+            // ignore enter during ime composition (keycode 229 handles safari)
             if (!touch && e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
               e.preventDefault();
               void ask(text);
@@ -603,12 +598,12 @@ function Ask({ project, userId, picked, onChat }: { project: string; userId: str
   );
 }
 
-/** One question and its run: the steps, the answer with its sources, verified visuals, the changes to confirm, the proposed moves. */
+// renders one question, its tool steps, answer text, visuals, and actions
 function RunView({ run, busy, onRetry }: { run: Run; busy: boolean; onRetry: (question: string) => void }) {
   const t = useT();
   const working = run.status === 'working';
   const [showSteps, setShowSteps] = useState(true);
-  // Once the answer is in, the steps fold away; they stay one press away.
+  // collapse tool steps once the run finishes
   useEffect(() => {
     if (run.status === 'done') setShowSteps(false);
   }, [run.status]);
@@ -684,7 +679,7 @@ function RunView({ run, busy, onRetry }: { run: Run; busy: boolean; onRetry: (qu
   );
 }
 
-/** One line that says what a prepared change will do. */
+// format action title and subtitle for display
 function describe(t: ReturnType<typeof useT>, lang: 'en' | 'ar', a: KalemAction, points?: number): { what: string; detail: string } {
   const bits = (xs: (string | false | undefined)[]) => xs.filter(Boolean).join(' · ');
   const pts = points ?? a.points;
@@ -712,10 +707,7 @@ interface CarryOutResult {
   error?: unknown;
 }
 
-/**
- * Carries out prepared changes with deterministic Idempotency-Keys, separating board writes from rubric writes so
- * partial failure never retries already-succeeded actions.
- */
+// execute confirmed actions with idempotency keys, splitting board and rubric writes
 async function carryOut(answerId: string, actions: KalemAction[], pointOverrides: Record<string, number>): Promise<CarryOutResult> {
   const s = useApp.getState();
   const live = s.live!;
@@ -807,7 +799,7 @@ const KIND_ICON: Record<KalemAction['kind'], string> = {
   record_decision: 'M5 10.5 8.5 14 15 6.5',
 };
 
-/** Persisted answered map so reloads before server mark settles never re-offer completed actions. */
+// restore confirmed/skipped actions from sessionstorage to prevent duplicate prompts on reload
 function loadAnswered(): Map<string, 'done' | 'skipped'> {
   const map = new Map<string, 'done' | 'skipped'>();
   try {
@@ -817,7 +809,7 @@ function loadAnswered(): Map<string, 'done' | 'skipped'> {
       if (v === 'done' || v === 'skipped') map.set(k, v);
     }
   } catch {
-    //ignore storage errors
+    // ignore storage errors
   }
   return map;
 }
@@ -830,11 +822,11 @@ function persistAnswered() {
     const entries = [...answered.entries()].slice(-200);
     sessionStorage.setItem(ANSWERED_STORAGE, JSON.stringify(Object.fromEntries(entries)));
   } catch {
-    //ignore storage errors
+    // ignore storage errors
   }
 }
 
-/** The changes Kalem prepared: each confirmed (or skipped) with one press, with interactive point controls on tasks. */
+// confirmable action list with optional point overrides
 function Actions({ run }: { run: Run }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -1049,7 +1041,7 @@ function StepView({ step, refs }: { step: Step; refs: Record<string, RefInfo> })
   );
 }
 
-/** A source: the task, person, proof, decision or criterion a fact came from. It opens where it lives on the board. */
+// clickable citation chip that navigates to its target
 function Chip({ refName, info, fallback }: { refName: string; info?: RefInfo; fallback?: string }) {
   const { openTask, setMember, go } = useApp();
   const title = info?.title ?? fallback ?? refName;
@@ -1089,7 +1081,7 @@ function kindOf(ref: string): RefInfo['kind'] {
   return ({ T: 'task', P: 'person', E: 'evidence', D: 'decision', C: 'criterion', M: 'move', A: 'action' } as const)[ref[0] as 'T'] ?? 'task';
 }
 
-/** The moves Kalem proposed to the team. People decide: each is applied by the board function, or dismissed. */
+// list of proposed board moves that can be applied or dismissed
 function Moves({ ids, refs }: { ids: string[]; refs: Record<string, RefInfo> }) {
   const t = useT();
   const [done, setDone] = useState<Record<string, 'applied' | 'dismissed' | 'busy'>>({});
@@ -1100,7 +1092,7 @@ function Moves({ ids, refs }: { ids: string[]; refs: Record<string, RefInfo> }) 
     setProblem('');
     try {
       const live = useApp.getState().backend as LiveBoard | null;
-      //through the live board, so the task shows its new owner at once
+      // go through liveboard when available so local state updates immediately
       if (apply) await (live ? live.applyMove(id) : board.applyMove(id));
       else await (live ? live.dismissMove(id) : board.dismissMove(id));
       setDone((d) => ({ ...d, [id]: apply ? 'applied' : 'dismissed' }));
@@ -1254,7 +1246,7 @@ function Today({ project }: { project: string }) {
     [project, lang, loadLatest],
   );
 
-  //hydrate existing brief and resume in-progress brief after page reload
+  // load latest brief and resume polling if generation is in progress
   useEffect(() => {
     closedRef.current = false;
     void loadLatest().catch(() => undefined);

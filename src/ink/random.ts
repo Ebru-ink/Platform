@@ -1,4 +1,4 @@
-/** Seeded generator (mulberry32): compositions must look the same on every visit. */
+// mulberry32 seeded prng
 export function rng(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -14,5 +14,5 @@ export const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const smooth = (t: number) => t * t * (3 - 2 * t);
 export const easeOut = (t: number, p = 3) => 1 - (1 - t) ** p;
-/** Progress of `v` through the range, clamped to 0..1. */
+// normalized clamped progress of v in [from, to]
 export const span = (v: number, from: number, to: number) => clamp((v - from) / (to - from));

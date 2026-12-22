@@ -1,5 +1,4 @@
-/* The task, beside the board: a panel that takes its own column on wide screens (the board makes room), and the whole
-   screen on phones. It never darkens or covers the board. */
+/* side task sheet panel */
 
 .sheet {
   position: fixed;
@@ -129,7 +128,7 @@
   margin-top: 4px;
 }
 
-/* a note sent back to the owner: the calm card of app.css (.inline-note), with its own margin */
+/* review feedback note */
 .sheet-note {
   margin-top: 0;
 }
@@ -144,7 +143,7 @@
   line-height: 1.5;
 }
 
-/* Who, when, how big */
+/* metadata facts */
 
 .facts {
   display: grid;
@@ -379,7 +378,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Where the task is: four steps, the one it is on, and the next thing to do */
+/* workflow progress stepper */
 
 .sheet-next {
   display: grid;
@@ -403,7 +402,7 @@
   text-align: center;
 }
 
-/* the line between two steps runs from the middle of one dot to the middle of the next */
+/* connector line between steps */
 .flow li + li::before {
   content: '';
   position: absolute;
@@ -486,7 +485,7 @@
   font-weight: 650;
 }
 
-/* The work: every piece of proof, Kalem's check of all of them, and the one thing to do with it */
+/* evidence and delivery section */
 
 .work {
   position: relative;
@@ -549,7 +548,7 @@
   background: rgb(60 200 180 / 12%);
 }
 
-/* with nothing added yet, the card is one place to drop or choose files: the icon beside the words */
+/* empty state file dropzone */
 .work-drop {
   display: flex;
   align-items: center;
@@ -612,7 +611,7 @@
   gap: 8px;
 }
 
-/* the field takes its own row; the buttons under it share the next one, a lone one across all of it */
+/* url input row with wrapping action buttons */
 .work-link {
   display: flex;
   flex-wrap: wrap;
@@ -641,7 +640,7 @@
   border-color: var(--focus);
 }
 
-/* Pieces: one row each, on one list with the files still going up */
+/* evidence and upload rows */
 
 .pieces {
   display: grid;
@@ -843,7 +842,7 @@
   color: var(--bad);
 }
 
-/* Kalem's check of all of it */
+/* combined coverage summary */
 
 .together {
   display: grid;
@@ -931,7 +930,7 @@
   color: var(--fg);
 }
 
-/* The one thing to do with it */
+/* primary delivery/review actions */
 
 .work-go {
   display: grid;
@@ -958,7 +957,7 @@
   gap: 12px;
 }
 
-/* How it counts */
+/* score breakdown */
 
 .counts {
   padding: 14px 16px;

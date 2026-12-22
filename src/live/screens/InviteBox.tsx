@@ -6,10 +6,7 @@ import { MAX_MEMBERS } from '../config.ts';
 import { ApiError } from '../errors.ts';
 import { projects } from '../services.ts';
 
-/**
- * Inviting a teammate by email, wherever it is offered (the team page, a fresh project's first steps). The button waits
- * for the server, and the answer appears right under it: sent, already in, or added without the email going out.
- */
+// inline email invite form used on team and onboarding screens
 export function InviteBox({ project, full, autoFocus, compact, onInvited }: { project: string; full?: boolean; autoFocus?: boolean; compact?: boolean; onInvited?: () => void }) {
   const t = useT();
   const lang = useApp((s) => s.lang);

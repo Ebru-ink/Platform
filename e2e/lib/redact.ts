@@ -1,6 +1,4 @@
-//keeps secrets out of what a run prints and keeps: the pipeline's own keys, sign-in tokens and cookie or authorization
-//headers are replaced wherever they appear. with no argument it filters its input to its output (run.sh pipes every
-//step through it); with a folder it rewrites the text files of that folder in place (the results before upload)
+// scrub secrets, jwts, and auth headers from stdin or in-place across a results dir
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';

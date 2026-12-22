@@ -22,8 +22,7 @@ jobs:
           grep -q 'https://api.rapidfile.cc' dist/index.html
           grep -q 'https://cdn.rapidfile.cc' dist/index.html
 
-  # end-to-end tests on production with test accounts, started through the api with the input suite
-  # (pilot, full, api or ui); a push gives no suite, so this job ends at once
+  # e2e run against prod with test accounts; skipped on push unless suite input is set
   e2e:
     image: node:24-bookworm@sha256:9a870218441ce75f25e49dff2ab2a8eefd47004b77da810b4b51986adf4cffcc
     timeout: 240

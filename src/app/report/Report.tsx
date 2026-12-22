@@ -12,14 +12,14 @@ import { KalemAsk } from '../kalem/KalemAsk.tsx';
 import { Button } from '../ui.tsx';
 import './report.css';
 
-/** Where a piece of finished work stands, in the open language. */
+// i18n status key for a report task row
 function stateKey(task: Task): Key {
   if (task.status !== 'done') return 'report.notHanded';
   if (task.execution.accepted) return 'report.accepted';
   return task.execution.reviewedBy ? 'report.reviewed' : 'report.waiting';
 }
 
-/** One person's share as a print: every proven task is a drop of their ink. */
+// generates marble header artwork weighted by verified task areas
 function print(id: string, hex: string, areas: number[]): Promise<string> {
   return inkTexture(`report-${id}-${hex}-${areas.map((a) => a.toFixed(1)).join('-')}`, 900, 360, () => {
     const total = areas.reduce((s, a) => s + a, 0) || 1;
@@ -35,7 +35,7 @@ function print(id: string, hex: string, areas: number[]): Promise<string> {
   });
 }
 
-/** What a teacher can keep: one page for one person, with the reasons on it. */
+// printable per-member contribution report
 export function Report() {
   const { tasks, member, setMember, openTask, live, lang } = useApp();
   const t = useT();

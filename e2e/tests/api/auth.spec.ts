@@ -56,7 +56,7 @@ test.describe('signing in with Google', () => {
     expect(cookie).toMatch(/;\s*Secure/i);
     expect(cookie).toMatch(/;\s*HttpOnly/i);
 
-    //the native apps' start answers only a request with no browser origin
+    // native oauth flow must reject requests with a browser origin
     const fromPage = await web.get('/v1/platform/auth/google?client=native&challenge=' + 'a'.repeat(43) + '&redirect=ebru://auth-callback', { headers: { Origin: APP_URL } });
     expect(fromPage.status()).toBe(403);
     await web.dispose();

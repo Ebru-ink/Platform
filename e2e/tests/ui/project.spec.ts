@@ -11,14 +11,13 @@ test.describe('a project', () => {
     await page.goto(APP_URL + '/#/new');
     await expect(page.getByRole('heading', { name: 'A new project' })).toBeVisible();
     await fitsTheScreen(page, 'the new project page');
-    //the zone the device reports, which the project is made in (some phones report a bare offset)
+    // capture device timezone (some phones return bare offsets)
     const reported = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
     console.log(`device time zone: ${reported}`);
 
     const kalem = page.locator('.kf');
     await kalem.getByRole('textbox', { name: 'Ask Kalem to fill this' }).fill(`Campus bike-share study ${tag()} due ${day(20)}`);
     await press(kalem.getByRole('button', { name: 'Fill', exact: true }));
-    //kalem says what it does while it writes, then shows each change before and after
     const draft = page.locator('.kf-draft');
     await expect(draft.getByRole('heading', { name: "Kalem's draft" })).toBeVisible({ timeout: 45_000 });
     await expect(draft.getByRole('checkbox').first()).toHaveAttribute('aria-checked', 'true');
@@ -32,8 +31,7 @@ test.describe('a project', () => {
     await expect(page).toHaveURL(/#\/p\/[A-Za-z0-9._-]+$/, { timeout: 30_000 });
     await expect(page.locator('.home')).toBeVisible();
 
-    //the project keeps the device's zone by name: a whole-hour offset gets that offset's name (+00:00 is UTC), and any
-    //other offset leaves the server's default
+    // verify saved timezone matches device zone (whole-hour offsets map to utc/etc/gmt, fractional falls back)
     const me = await Session.saved(ME);
     const id = new URL(page.url()).hash.split('/').pop();
     const { timezone } = await body<{ timezone: string }>(await me.call('GET', `/v1/platform/rows/projects/${id}`));
@@ -63,7 +61,7 @@ test.describe('a project', () => {
       await fitsTheScreen(page, `the ${room || 'overview'} room`);
     }
     expect(errors).toEqual([]);
-    //the overview fills the screen down to its bottom on a computer
+    // overview fills viewport height on desktop
     if (!(await isPhone(page))) {
       await openRoom(page, project.$id);
       await loaded(page);

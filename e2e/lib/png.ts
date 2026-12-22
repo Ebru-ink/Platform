@@ -12,11 +12,11 @@ function chunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([head, data, sum]);
 }
 
-/** A real PNG of random colours. Noise does not compress, so the file is about width × height × 3 bytes. */
+// generate incompressible random-noise rgb png (~w*h*3 bytes)
 export function noisyPng(width: number, height: number): Buffer {
   const row = width * 3 + 1;
   const pixels = Buffer.alloc(row * height);
-  //each row starts with its filter byte (0, none), then red, green and blue for every pixel
+  // prepend filter byte 0 to each rgb scanline
   for (let y = 0; y < height; y++) randomBytes(width * 3).copy(pixels, y * row + 1);
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);

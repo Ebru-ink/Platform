@@ -14,11 +14,7 @@ interface Step {
   body: ReactNode;
 }
 
-/**
- * A real project with nothing on it yet: a short checklist instead of empty rings, in the order that makes ebru useful
- * soonest. Each step is done right here (the invitation itself sits in the first one) or one press away, and nothing
- * waits for the team: tasks can go on the board before anyone joins. A step is ticked as soon as the board shows it.
- */
+// onboarding checklist shown for new projects with no tasks yet
 export function FirstSteps() {
   const t = useT();
   const { tasks, rubric, live, go } = useApp();
@@ -92,7 +88,7 @@ export function FirstSteps() {
       ),
     },
   ];
-  // Making the project was the first step: it is already done.
+  // count project creation as step 1 (already completed)
   const done = steps.filter((s) => s.done).length + 1;
   const total = steps.length + 1;
 

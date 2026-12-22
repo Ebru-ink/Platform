@@ -20,16 +20,13 @@ import { goTo, readRoute, type Route } from './routes.ts';
 import { shellReady } from './shell.ts';
 import './screens/live.css';
 
-/** Development only: the screens with made-up data (#/dev/<case>); the import disappears from production builds. */
+// dev-only preview routes (#/dev/<case>), stripped from prod builds
 const Preview = import.meta.env.DEV ? lazy(() => import('./dev/Preview.tsx')) : null;
 const devCase = () => (Preview ? /^#\/dev\/([\w-]+)/.exec(location.hash)?.[1] : undefined);
 
 type Session = { state: 'loading' } | { state: 'out'; problem?: ApiError; invited?: boolean } | { state: 'in'; user: User };
 
-/**
- * The real app: sign-in, the person's projects, a project on the board, the settings, the admins' page. A board inside
- * a slide (embedded) is the presentation's sample and needs no account.
- */
+// top-level router and auth gate (embedded mode renders the sample board)
 export function Root() {
   const t = useT();
   const [route, setRoute] = useState<Route>(readRoute);
@@ -37,18 +34,16 @@ export function Root() {
   const lang = useApp((s) => s.lang);
   const setLang = useApp((s) => s.setLang);
 
-  // The sample board is written in English, so it is always shown left to right; the person's choice stays saved.
+  // embedded sample board stays ltr english without overwriting saved lang
   const sample = embedded;
   useEffect(() => {
     applyLang(sample ? 'en' : lang, !sample);
   }, [lang, sample]);
 
-  // Inside ebru's own app, the app's splash gives way as soon as this page draws its first frame (its own loader
-  // included): from then on the page shows how its loading goes, so a slow sign-in check never reads as ebru being
-  // slow to open.
+  // dismiss native shell splash after first render
   useEffect(() => shellReady(), []);
 
-  //sentry knows who and where by ID only, so an issue points at the right person and project
+  // tag sentry events with user id, lang, and active project only
   const userId = session.state === 'in' ? session.user.$id : null;
   useEffect(() => identify(userId, lang), [userId, lang]);
   useEffect(() => inProject(route.name === 'project' ? route.id : null), [route]);
@@ -73,14 +68,14 @@ export function Root() {
     } else setSession((s) => ({ state: 'out', invited: s.state === 'out' ? s.invited : undefined }));
   }, [setLang]);
 
-  // Clean up the sign-in or invitation landing before showing the app.
+  // consume oauth/invite query params and normalize url
   useEffect(() => {
     if (embedded) return;
     const url = new URL(location.href);
     const landing = readLanding(url);
     const invited = url.searchParams.has('invited');
     if (url.search || url.pathname !== '/') history.replaceState(null, '', `/${location.hash || '#/'}`);
-    //google proved the email but it has no invitation yet (or is linked to another google account): say that, not "did not finish"
+    // keep invite_only and google_account_mismatch as 403 instead of generic sign-in failure
     const named = landing?.kind === 'failed' && (landing.reason === 'invite_only' || landing.reason === 'google_account_mismatch');
     const failed = landing?.kind !== 'failed' ? undefined : named ? new ApiError(403, landing.reason, '') : new ApiError(401, 'sign_in_failed', landing.reason);
     refresh()
@@ -119,7 +114,7 @@ export function Root() {
 
   const user = session.user;
   const out = () => void signOut();
-  // a first sign-in asks what the team should call them and which picture is theirs: ebru never picks one for them
+  // prompt new users for display name and portrait on first sign-in
   if (user.prefs.portrait === undefined && route.name !== 'settings') {
     return (
       <Shell user={user} place="projects" onSignOut={out}>

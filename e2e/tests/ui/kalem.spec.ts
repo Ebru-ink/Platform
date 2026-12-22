@@ -17,12 +17,12 @@ test.describe('Kalem', () => {
     const panel = page.getByRole('complementary', { name: 'Kalem' });
     await expect(panel).toBeVisible();
     await panel.getByRole('textbox', { name: 'Ask Kalem' }).fill('Who has the most work right now?');
-    //on a phone Enter adds a line, so the test presses Send like a person would
+    // click send instead of enter (mobile enter inserts newline)
     await press(panel.getByRole('button', { name: 'Send', exact: true }));
     await expect(panel.getByText(new RegExp(`Write the survey|${myFirstName()}`)).first()).toBeVisible({ timeout: 90_000 });
     await fitsTheScreen(page, 'the board with Kalem open');
 
-    //the person's menu opens above Kalem, never behind it (on a phone the menu lives in More)
+    // verify user menu stacks above kalem panel on desktop
     const menu = page.getByRole('button', { name: /^Your menu/ });
     if (await menu.isVisible()) {
       await press(menu);
@@ -51,7 +51,7 @@ test.describe('Kalem', () => {
     const ready = panel.getByRole('region', { name: 'Ready to do, when you say so' });
     await expect(ready).toBeVisible({ timeout: 90_000 });
     await expect(ready.getByText('Nothing changes until you confirm.')).toBeVisible();
-    //nothing is on the board before the person confirms
+    // verify tasks aren't created before confirmation
     await expect(page.locator('.kb-col').getByText('Book the room')).toHaveCount(0);
     await press(ready.getByRole('button', { name: 'Do all 2' }));
     await expect(ready.locator('.kl-action[data-state="done"]')).toHaveCount(2, { timeout: 30_000 });

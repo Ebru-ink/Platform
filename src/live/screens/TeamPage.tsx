@@ -12,10 +12,7 @@ import { InviteBox } from './InviteBox.tsx';
 
 type Ask = { kind: 'owner' | 'remove'; person: TeamPerson } | null;
 
-/**
- * The team, as a page: everybody with their email, who owns the project, who has not signed in yet, and "you" marked
- * plainly; inviting by email right at the top, with the answer where the person is looking.
- */
+// project team roster, invites, and owner/remove actions
 export function TeamPage({ project, user }: { project: string; user: User }) {
   const t = useT();
   const { live, people: drawn } = useApp();
@@ -36,11 +33,11 @@ export function TeamPage({ project, user }: { project: string; user: User }) {
       setProblem(err.key ? t(err.key as Key) : err.message);
       setPeople((p) => p ?? []);
     }
-    // t is read once for the message.
+    // skip t dep so language changes do not refetch roster
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project]);
 
-  // Read again whenever the team changes through Realtime (someone joined, left, or changed their name).
+  // refetch roster when synced team members change
   useEffect(() => {
     void load();
   }, [load, drawn]);

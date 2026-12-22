@@ -1,6 +1,5 @@
-//runs the ui tests on browserstack: one device per free session (the plan's limit counts every run together), each
-//device as its own student with a fresh sign-in, then one line per device. EBRU_DEVICES and EBRU_UI_SPECS narrow a
-//rerun to the devices and files that did not pass. playwright connects to browserstack itself (tests/ui/ui.ts).
+// run ui tests across browserstack devices, capped by free parallel sessions
+// filter reruns with ebru_devices and ebru_ui_specs
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,8 +10,7 @@ import { RESULTS_DIR, secret } from './env.ts';
 const suite = process.env.EBRU_SUITE ?? 'pilot';
 const devices = pickDevices(process.env.EBRU_DEVICES, suite);
 const specs = (process.env.EBRU_UI_SPECS || (suite === 'pilot' ? 'tests/ui/signin.spec.ts tests/ui/project.spec.ts' : '')).split(/[\s,]+/).filter(Boolean);
-//a device that has not finished in this time is stopped and reported, so one stuck phone cannot hold the run; a real
-//phone starts a fresh session for every test, so it gets longer
+// per-device timeout; real android devices need more time for session startup
 const minutesFor = (d: Device) => (d.kind === 'android' ? 100 : 50);
 
 async function freeSessions(): Promise<number> {
@@ -31,7 +29,7 @@ async function freeSessions(): Promise<number> {
   }
 }
 
-//one refresh at a time, so two devices never spend the same refresh token
+// serialize refreshes so devices don't reuse the same refresh token
 let refreshing: Promise<void> = Promise.resolve();
 function freshSignIns(keys: string[]) {
   const job = refreshing.then(async () => {
@@ -116,7 +114,7 @@ writeFileSync(join(RESULTS_DIR, 'devices.json'), JSON.stringify(outcomes, null, 
 console.log('\ndevice results');
 for (const o of outcomes) console.log(`${o.result.padEnd(11)} ${o.label.padEnd(42)} passed ${o.passed}, failed ${o.failed}, flaky ${o.flaky}, ${o.minutes} min`);
 
-//what each device waited for, from tests/ui/speed.spec.ts
+// print page timings collected by speed.spec.ts
 const timingsFile = join(RESULTS_DIR, 'timings.jsonl');
 if (existsSync(timingsFile)) {
   console.log('\nopening times (ms): first byte / page loaded / content shown');

@@ -5,7 +5,7 @@ import { reducedMotion } from '../../ink/quality.ts';
 import { Stir } from '../../ink/stir.ts';
 import type { InkFrame, InkScene } from '../../ink/useInk.ts';
 
-/** The bath under the rubric sheet: a busy, slowly moving picture seen only through the cut-outs. */
+// animated marble texture behind rubric digit cutouts
 export class RubricScene implements InkScene {
   private still = reducedMotion();
   private state: InkState;
@@ -21,7 +21,7 @@ export class RubricScene implements InkScene {
       c: [C.blue, C.verm, C.saff, C.pink, C.bone, C.verm, C.blue, C.saff][i % 8],
     }));
     this.state = inkState({
-      // No bare water here: every gap between the drops is ink too.
+      // fill background slot with saffron instead of dark water
       palette: [rgb(HEX.saff), ...ON_WATER.slice(1)],
       drops,
       warp: [0.4, 1.1, 0, 0],

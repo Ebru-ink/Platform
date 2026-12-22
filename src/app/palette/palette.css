@@ -1,4 +1,4 @@
-/* The palette: one box over the board, led by the keyboard (cmdk draws the parts, ebru dresses them) */
+/* command palette dialog (cmdk) */
 
 .palette-veil {
   position: fixed;
@@ -187,7 +187,7 @@
   box-shadow: 0 0 0 1.5px var(--c);
 }
 
-/* The way in, in the header: looks like a search, opens the palette */
+/* header search button that triggers the palette */
 .top-search {
   display: inline-flex;
   align-items: center;

@@ -2,10 +2,7 @@ import { useT } from '../app/store.ts';
 import { Button } from '../app/ui.tsx';
 import { monitoring } from './monitor.ts';
 
-/**
- * What people see when a screen breaks: what happened in plain words, a way back, and a way to tell us. The error has
- * already reached Sentry with the masked replay of the moments before it.
- */
+// fallback ui when an error boundary catches a crash (already reported to sentry)
 export function Crash({ onRetry }: { onRetry: () => void }) {
   const t = useT();
   return (

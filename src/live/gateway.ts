@@ -5,7 +5,7 @@ export class Gateway {
     return api<T>('/actions/' + encodeURIComponent(fn) + path, method, body, true, headers);
   }
 
-  /** call() for a long action that reports its steps while it works: onStep hears each one as it comes. */
+  // invoke a long-running action that streams progress steps via ndjson
   follow<T>(fn: string, method: Method, path: string, body: unknown, onStep: (step: Step) => void) {
     return api<T>('/actions/' + encodeURIComponent(fn) + path, method, body, true, undefined, onStep);
   }

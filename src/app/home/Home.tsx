@@ -21,15 +21,15 @@ import { WaterScene } from './water.ts';
 import { isOpen, nextUp, weekOf } from './week.ts';
 import './home.css';
 
-/** Lines under "To do"; a low window shows fewer of them. */
+// max rows shown in the next-up list
 const ROWS = 6;
 
-/** Seconds the water turns after the dashboard opens; then it rests until the pointer stirs it. */
+// seconds to animate the water canvas on mount before pausing until pointer move
 const ARRIVAL = 10;
 
 type T = ReturnType<typeof useT>;
 
-/** Why the move fits, from the skills: who can do the task, or who shares it to learn what it needs. */
+// explain why a suggestion fits based on skill match or learning goals
 function because(t: T, lang: Lang, team: Team, s: Suggestion, tasks: Task[], from: Person, to: Person): string | null {
   const task = tasks.find((x) => x.id === s.taskId);
   const mate = team.members.find((m) => m.id === s.to);
@@ -39,7 +39,7 @@ function because(t: T, lang: Lang, team: Team, s: Suggestion, tasks: Task[], fro
   return t(s.kind === 'move' ? 'home.becauseCan' : 'home.becausePair', { name: to.first, skills: formatList(lang, task.skills), owner: from.first });
 }
 
-/** The move in plain words, and what it changes for the two people. */
+// format suggestion copy and before/after load preview
 function words(t: T, lang: Lang, team: Team, people: Person[], s: Suggestion, tasks: Task[]) {
   const before = weekOf(team, people, tasks);
   const after = weekOf(team, people, applySuggestion(tasks, s));
@@ -60,7 +60,7 @@ function words(t: T, lang: Lang, team: Team, people: Person[], s: Suggestion, ta
   };
 }
 
-/** The marbled water behind the sentence, as on the website's sample dashboard. */
+// marbled water canvas background
 function Water() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const opened = useRef(performance.now());
@@ -73,10 +73,7 @@ function Water() {
   return <canvas ref={canvas} className="hm-water" aria-hidden="true" />;
 }
 
-/**
- * What the skills say, in a real project, when it needs saying: the person has not added theirs (ebru then plans as if
- * they could do anything), or open work needs a skill nobody on the team has. Quiet otherwise.
- */
+// prompt user to add missing skills or highlight uncovered team skill gaps
 function SkillsNote() {
   const t = useT();
   const { live, tasks } = useApp();
@@ -101,10 +98,7 @@ function SkillsNote() {
   );
 }
 
-/**
- * The dashboard, laid out like the sample on the website: the water with one sentence, the balance and the people;
- * then the paper with one decision and what comes next. A decision is offered only to someone who may make it.
- */
+// project home dashboard: load summary, primary decision card, and upcoming tasks
 export function Home() {
   const { tasks, approve, undoLast, findOwners, openTask, go, say, live, backend, lang } = useApp();
   const t = useT();
@@ -117,7 +111,7 @@ export function Home() {
   const [chosen, setChosen] = useState<string | null>(null);
   const [trying, setTrying] = useState(false);
   const [busy, setBusy] = useState<'move' | 'find' | null>(null);
-  /** After a yes the next card stays quiet until the pointer comes back to it. */
+  // suppress hover preview on the next card until pointer leaves and re-enters
   const quiet = useRef(false);
   const [later, setLater] = useState<string | null>(null);
 
@@ -126,9 +120,9 @@ export function Home() {
   const solo = team.members.length < 2;
   const open = tasks.filter((x) => isOpen(x) && x.assignees.length === 0);
   const orphans = open.length;
-  // In a real project only some people may give a task nobody has; everybody may take one.
+  // unassigned tasks the current user has permission to assign
   const givable = live ? open.filter((x) => rightsOf(x, live).steers).length : orphans;
-  // Handed-in work this person may check: someone who did not do it.
+  // submitted tasks this user is allowed to review
   const checks = tasks.filter((x) => rightsOf(x, live).checks).length;
   const move = useMemo(() => planFor(team, tasks).suggestions[0] ?? null, [team, tasks]);
   const told = useMemo(() => (move ? words(t, lang, team, people, move, tasks) : null), [t, lang, team, people, move, tasks]);
@@ -168,7 +162,7 @@ export function Home() {
               : t('home.fine');
   useEffect(() => rise(title.current, 0.05), [sentence]);
 
-  // A new list arrives line by line.
+  // stagger rows when filtering by teammate
   const before = useRef(chosen);
   useEffect(() => {
     if (before.current === chosen || reducedMotion()) return;
@@ -200,7 +194,7 @@ export function Home() {
     setBusy('find');
     try {
       const n = await findOwners();
-      // The sample says it itself, with an undo.
+      // demo mode emits its own toast with undo
       if (live && n > 0) say(n === 1 ? t('home.foundOne') : t('home.foundMany', { n }), 'good');
     } catch (e) {
       refusal(e);
@@ -214,7 +208,7 @@ export function Home() {
   };
   const room = lowestHolders(now.loads.map((l) => ({ id: l.id, share: l.ratio })));
 
-  // A real project with no work on it yet starts with its first steps, not with empty rings.
+  // show onboarding checklist for empty live projects
   if (live && tasks.length === 0) return <FirstSteps />;
 
   let decision: React.ReactNode;
@@ -300,7 +294,7 @@ export function Home() {
       </article>
     );
   else if (now.worst && !waiting)
-    //someone holds too much, but no fair move exists: explain why, never "shared fairly"
+    // overloaded member with no valid rebalance move: explain why instead of showing calm state
     decision = (
       <article className="hm-decide hm-card" data-tone="warn" data-tour="decide">
         <p className="hm-eyebrow">{t('home.uneven')}</p>
@@ -386,9 +380,7 @@ export function Home() {
   );
 }
 
-/**
- * Nothing to decide: say so in the same shape as a decision, with the one useful next step for this project.
- */
+// fallback card when no immediate decision is pending
 function Calm({ waiting, onAgain, room, solo, noWork }: { waiting: string | null; onAgain: () => void; room: Lowest | null; solo: boolean; noWork: boolean }) {
   const { go, live, lang } = useApp();
   const t = useT();
@@ -432,7 +424,7 @@ function Calm({ waiting, onAgain, room, solo, noWork }: { waiting: string | null
         </div>
       </article>
     );
-  //everybody on one percent has no "least"; several tied name all of them
+  // handle equal loads vs tied lowest members
   const same = room !== null && room.all;
   const list = formatList(lang, names);
   return (

@@ -1,10 +1,6 @@
 import { INK, VERT } from '../ink/shader.ts';
 
-/**
- * The same ink, filmed: a camera that can stand anywhere over the bath, rims that stand up and
- * catch light, focus that falls off with distance, waves where something landed and drops still
- * in the air. Colour stays flat and graphic; light only draws edges.
- */
+// lit 3d camera shader over the ink bath with rim lighting, dof, waves, and floating drops
 export const MAX_BALLS = 18;
 export const MAX_WAVES = 5;
 
@@ -18,18 +14,18 @@ uniform vec3 uEye;
 uniform mat3 uCam;
 uniform float uLens;            // focal length, in screen heights
 uniform vec4 uLook;             // relief, gloss, fog, vignette
-uniform vec2 uFocus;            // distance in focus, how fast it is lost
+uniform vec2 uFocus;            // focus distance, blur falloff
 uniform vec3 uFog;
 uniform vec4 uBall[${MAX_BALLS}];     // centre, radius
 uniform vec4 uBallInk[${MAX_BALLS}];  // three palette indices, spin
 uniform int uBalls;
 uniform vec4 uWave[${MAX_WAVES}];     // centre, age, height
-uniform sampler2D uText;        // words printed on the water
+uniform sampler2D uText;        // text overlay mask
 uniform vec4 uTextAt;           // centre, width, height in ink units
 uniform vec4 uTextInk;          // colour, opacity
 uniform float uTextOver;        // 0 under the drops, 1 over them
 
-// The light travels with the camera: always from the upper left, a little in front.
+// camera-locked key light from upper-left
 vec3 sun(){ return normalize(uCam * vec3(-.5, .6, -.625)); }
 
 float textAt(vec2 p, vec2 dx, vec2 dy){
@@ -39,7 +35,7 @@ float textAt(vec2 p, vec2 dx, vec2 dy){
   return textureGrad(uText, uv, dx / uTextAt.zw, dy / uTextAt.zw).r * uTextInk.a;
 }
 
-// Colour of the ink, plus how the surface leans at its rims (in screen space).
+// ink color and screen-space rim normal
 vec4 inkLit(vec2 at, float blur, out vec2 lean){
   vec2 p = unstroke(at);
   vec2 dx = dFdx(p) * blur, dy = dFdy(p) * blur;
@@ -93,7 +89,7 @@ vec4 inkLit(vec2 at, float blur, out vec2 lean){
   return vec4(acc, cover + water);
 }
 
-// A window of light seen in a reflection; crisp, like a drawn highlight.
+// rectangular specular reflection highlight
 float panel(vec3 r, vec3 dir, vec2 size, float soft){
   float z = dot(r, dir);
   if (z <= 0.) return 0.;
@@ -116,7 +112,7 @@ vec4 ball(int i, vec3 from, vec3 rd, float px, float far, out float hit){
   hit = t - sqrt(max(0., b.w * b.w - d * d));
   if (hit > far) return vec4(0.);
   vec3 n = normalize(from + rd * hit - b.xyz);
-  // Rings around a tilted axis, so each drop already carries a small painting.
+  // concentric bands around a tilted axis
   float a = uBallInk[i].w;
   vec3 axis = normalize(uCam * vec3(sin(a) * .55, .35 + .2 * cos(a * 1.3), -.8));
   vec3 a1 = normalize(cross(axis, vec3(.31, .2, .93))), a2 = cross(axis, a1);
@@ -147,7 +143,7 @@ void main(){
   float t = -uEye.z / down;
   vec2 p = uEye.xy + rd.xy * t;
 
-  // Waves bend what is seen and how it shines.
+  // wave refraction and normal offset
   vec2 wave = vec2(0.);
   for (int i = 0; i < ${MAX_WAVES}; i++) {
     vec4 w = uWave[i];
@@ -164,7 +160,7 @@ void main(){
   vec3 L = sun();
   float l = dot(n, L) - L.z;
   c.rgb *= 1. + l * .95;
-  // Flat ink stays flat: only what leans or moves catches the light.
+  // specular highlight only on sloped rims and waves
   float tilt = smoothstep(.04, .3, length(n.xy));
   if (tilt > 0.) {
     vec3 r = reflect(rd, n);
@@ -172,7 +168,7 @@ void main(){
     c.rgb += vec3(1., .97, .92) * shine * uLook.y * tilt * c.a;
   }
 
-  // Drops in the air: their shade, and their image in the water below them
+  // airborne drop shadows and water reflections
   float hit;
   vec3 from = vec3(p, 0.);
   vec3 rr = normalize(vec3(rd.xy + wave * 1.6, -down));

@@ -1,7 +1,4 @@
-/**
- * Which drop lies under a pixel. The same backward path the shader takes, walked once by the
- * processor, so the question never has to wait for the graphics card.
- */
+// cpu mirror of the inverse marbling trace for synchronous drop picking
 import type { InkPick, InkState } from './Marble.ts';
 import { MAX_DROPS, MAX_STROKES } from './shader.ts';
 import { CPU_FIELD } from './uniforms.ts';
@@ -16,13 +13,13 @@ const cusp = (x: number) => {
   return Math.exp(-3.2 * (1 - f)) * 1.04 - Math.exp(-3.2 * f) * 1.04;
 };
 
-/** Beyond its edge the current goes on as in a mirror. */
+// mirror-repeat index outside field bounds
 const fold = (i: number) => {
   const m = i & (CPU_FIELD * 2 - 1);
   return Math.min(m, CPU_FIELD * 2 - 1 - m);
 };
 
-/** The current at a point, from the copied field. */
+// bilinear lookup into cpu noise field
 function current(field: Float32Array, qx: number, qy: number): [number, number] {
   const tx = (qx + 4) * (CPU_FIELD / 8) - 0.5;
   const ty = (qy + 4) * (CPU_FIELD / 8) - 0.5;
@@ -51,7 +48,7 @@ function unstroke(s: InkState, field: Float32Array, x: number, y: number): [numb
     const a = v.a * Math.exp(-(dx * dx + dy * dy) / (v.r * v.r));
     const c = Math.cos(a);
     const n = Math.sin(a);
-    // Matrices in the shader are written by columns.
+    // column-major rotation matching glsl rot()
     x = v.x + c * dx + n * dy;
     y = v.y - n * dx + c * dy;
   }
@@ -97,7 +94,7 @@ function unstroke(s: InkState, field: Float32Array, x: number, y: number): [numb
   return [x, y];
 }
 
-/** `px`, `py` are device pixels from the bottom left of a canvas of `w` by `h`. */
+// hit-test drop at device px (bottom-left origin) on a w x h canvas
 export function pickInk(s: InkState, field: Float32Array, px: number, py: number, w: number, h: number): InkPick {
   const [x0, y0] = unstroke(s, field, ((px - w / 2) / h) * s.scale + s.shift[0], ((py - h / 2) / h) * s.scale + s.shift[1]);
   let x = x0;

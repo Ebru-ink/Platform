@@ -5,8 +5,7 @@ import { APP_URL, ME, expect, loaded, openRoom, statePath, test } from './ui.ts'
 
 test.use({ storageState: statePath(ME) });
 
-//what a screen reader and a keyboard need on every screen: a language, a name for every control a person can reach,
-//a label for every field, words for every picture, and one main landmark
+// basic a11y audit: html lang, single main landmark, accessible control names, img alt
 async function unnamed(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const shown = (el: Element) => {

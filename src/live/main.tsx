@@ -10,17 +10,16 @@ import { Crash } from './Crash.tsx';
 import { ErrorBoundary, startMonitoring } from './monitor.ts';
 import { Root } from './Root.tsx';
 
-//errors from the very first frame are kept
+// init sentry before first render
 startMonitoring();
 
-/** The platform's page: the sample board, and the real projects behind sign-in. (src/app/main.tsx is the sample alone,
- * for the presentations' copies.) */
+// entry point for full app (sample embed + live platform); src/app/main.tsx is sample-only
 connect();
 
-// The real app opens in the language this device used last, or the browser's, before anything is drawn.
+// restore saved or browser language before first render
 if (!embedded) useApp.setState({ lang: startingLang() });
 
-// The service worker (public/sw.js) caches the shell and the hashed assets; never in development or inside a frame.
+// register service worker in prod standalone builds only
 if (import.meta.env.PROD && !embedded && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => undefined));
 }

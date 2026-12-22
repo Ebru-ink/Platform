@@ -4,13 +4,13 @@ import { FUNCTIONS } from './config.ts';
 import { ApiError } from './errors.ts';
 import { gateway } from './gateway.ts';
 
-/** One thing Kalem did while answering, as the kalem function writes it on the answer's row. */
+// tool step recorded on a kalem answer row
 export interface Step {
   n: number;
   tool: string;
   state: 'running' | 'done' | 'failed';
   refs?: string[];
-  /** The titles of refs, in the same order. */
+  // display titles matching refs by index
   names?: string[];
   query?: string;
   count?: number;
@@ -18,16 +18,16 @@ export interface Step {
   ms?: number;
 }
 
-/** What a ref in an answer is, and where it opens. */
+// citation target metadata
 export interface RefInfo {
   kind: 'task' | 'person' | 'evidence' | 'decision' | 'criterion' | 'move' | 'action';
   id: string;
   title: string;
-  /** The task a piece of evidence or a move belongs to. */
+  // parent task id for evidence or move refs
   task?: string;
 }
 
-/** A change Kalem prepared for the person to confirm, with real IDs (Backend shared/kalem/actions.go). */
+// proposed board or rubric mutation awaiting confirmation
 export interface KalemAction {
   id: string;
   kind: 'create_task' | 'edit_task' | 'start_task' | 'add_criteria' | 'record_decision';
@@ -42,11 +42,10 @@ export interface KalemAction {
   criteria?: { name: string; marks: number; asks?: string }[];
   text?: string;
   why?: string;
-  /** Empty until the person decides. */
+  // undefined until confirmed or skipped
   state?: 'done' | 'skipped';
 }
 
-/** One bar in a verified visual chart built from the engines' own numbers. */
 export interface VisualBar {
   ref?: string;
   id?: string;
@@ -58,7 +57,7 @@ export interface VisualBar {
   status?: string;
 }
 
-/** A structured chart or card attached to Kalem's answer, brief or contribution log. */
+// structured chart attached to a kalem response
 export interface Visual {
   kind: 'workload' | 'progress' | 'proof' | 'rubric' | 'points';
   balance?: number;
@@ -66,14 +65,14 @@ export interface Visual {
   bars: VisualBar[];
 }
 
-/** A question and Kalem's answer to it, live while Kalem works. */
+// live state of a single kalem question/answer run
 export interface Run {
   question: string;
   questionId: string;
   answerId: string;
   chat: string;
   status: 'working' | 'done' | 'failed';
-  /** The answer so far; empty while Kalem only looks. */
+  // streamed answer text, empty while only running tools
   text: string;
   steps: Step[];
   refs: Record<string, RefInfo>;
@@ -81,23 +80,23 @@ export interface Run {
   moves: string[];
   actions: KalemAction[];
   visuals: Visual[];
-  /** Why it failed, as a code the app turns into words. */
+  // i18n error code on failure
   error?: string;
   at: string;
-  /** The names of the files asked about with the question. */
+  // attached filenames sent with this question
   files: string[];
 }
 
-/** A file read in the browser and sent with a question: only its name and its text go, never the file. */
+// client-extracted file text attached to a question
 export interface Attachment {
   name: string;
   text: string;
 }
 
-/** What the kalem function takes with one question (Backend shared/kalem: MaxQuestion, MaxFiles, MaxFileWords). */
+// request limits matching backend kalem limits
 export const ASK_LIMITS = { question: 4000, files: 3, text: 16000, name: 120 } as const;
 
-/** A conversation with Kalem: its first question names it. */
+// kalem conversation summary
 export interface Chat {
   id: string;
   title: string;
@@ -130,7 +129,7 @@ function parse<T>(raw: string | null | undefined, fallback: T): T {
   }
 }
 
-/** Reads the answer's row into the parts of a run. */
+// map a thread answer row into run fields
 function answerOf(row: ThreadRow): Pick<Run, 'status' | 'text' | 'steps' | 'refs' | 'cited' | 'moves' | 'actions' | 'visuals' | 'error'> {
   const cites = parse<{ refs?: Record<string, RefInfo>; cited?: string[]; actions?: KalemAction[]; visuals?: Visual[]; error?: string }>(row.cites, {});
   return {
@@ -146,13 +145,12 @@ function answerOf(row: ThreadRow): Pick<Run, 'status' | 'text' | 'steps' | 'refs
   };
 }
 
-/** Conversations before chats existed have no chat: they read as one, "earlier". */
+// fallback chat id for legacy messages without a chat column
 export const EARLIER = 'earlier';
 
-/** How many questions one page of chats reads. */
 const CHAT_PAGE = 100;
 
-/** Joins an older page of chats to the ones already shown: a chat in both keeps its place and takes the older title. */
+// merge older chat page, keeping newest order and earliest question as title
 export function mergeChats(shown: Chat[], older: Chat[]): Chat[] {
   const out = [...shown];
   for (const c of older) {
@@ -163,24 +161,18 @@ export function mergeChats(shown: Chat[], older: Chat[]): Chat[] {
   return out;
 }
 
-/** How long a run may stay silent before the app says Kalem stopped. The function's own limit is 150 seconds. */
+// client poll timeout (backend function limit is 150s)
 const PATIENCE_MS = 160_000;
 
-/**
- * Kalem's answers, live. ask() keeps the question, starts the run as an asynchronous execution, and follows the answer's
- * row through Realtime: each step, then the streamed text, then the citations and proposed moves.
- */
+// client for kalem chats, history, and polled answer runs
 export class KalemRuns {
-  /**
-   * One page of the person's conversations in a project, newest first, read from their questions. A conversation can
-   * go on into the next page: mergeChats() joins the pages, keeping each one's newest time and its first question.
-   */
+  // fetch one page of user chats, newest first
   async chats(project: string, userId: string, after?: string): Promise<{ chats: Chat[]; next?: string }> {
     const queries = [Query.equal('project', project), Query.equal('userId', userId), Query.equal('role', 'user'), Query.orderDesc('at'), Query.limit(CHAT_PAGE), Query.select(['$id', 'chat', 'body', 'at'])];
     if (after) queries.push(Query.cursorAfter(after));
     const page = await tables.listRows<ThreadRow>({ tableId: 'threads', queries });
     const chats = new Map<string, Chat>();
-    // Newest first: the first row seen of a chat is its last message; its first question comes last.
+    // newest first: keep first-seen timestamp and last-seen body as chat title
     for (const row of page.rows) {
       const id = row.chat || EARLIER;
       const known = chats.get(id);
@@ -190,7 +182,7 @@ export class KalemRuns {
     return { chats: [...chats.values()], next: page.rows.length === CHAT_PAGE && last ? last.$id : undefined };
   }
 
-  /** One conversation, oldest first, with its answers. */
+  // fetch messages for one chat, oldest first
   async history(project: string, userId: string, chat: string): Promise<Run[]> {
     const queries = [Query.equal('project', project), Query.equal('userId', userId), Query.orderDesc('at'), Query.limit(40)];
     queries.push(chat === EARLIER ? Query.isNull('chat') : Query.equal('chat', chat));
@@ -207,17 +199,13 @@ export class KalemRuns {
     return runs;
   }
 
-  /** Keeps what the person did with a prepared change, so it is never offered twice. */
+  // record action confirmation or skip on the server
   mark(answer: string, action: string | string[], state: 'done' | 'skipped') {
     const body = Array.isArray(action) ? { actions: action, state } : { action, state };
     return gateway.call<{ state: string }>(FUNCTIONS.kalem, 'POST', `/answers/${answer}/actions`, body);
   }
 
-  /**
-   * Asks in a conversation (none starts a new one), then calls onUpdate with the run every time it changes, until it
-   * is done or failed. Returns a way to stop listening, and the conversation. Problems before the run starts (the
-   * budget, Kalem switched off, no AI for the person) throw ApiError.
-   */
+  // start a kalem run and poll its answer row until done or failed
   async ask(project: string, question: string, lang: string, chat: string | null, onUpdate: (run: Run) => void, files: Attachment[] = []): Promise<{ stop: () => void; chat: string }> {
     const ids = await gateway.call<{ question: string; answer: string; chat: string }>(FUNCTIONS.kalem, 'POST', '/ask', { project, question, chat: chat && chat !== EARLIER ? chat : undefined, files: files.length ? files : undefined });
     let run: Run = {
@@ -282,7 +270,7 @@ export class KalemRuns {
 
 export const runs = new KalemRuns();
 
-/** Splits an answer into text and citations: "Nour [P1] has it" → ["Nour ", {ref: "P1"}, " has it"]. */
+// split answer text into plain strings and [ref] citation tokens
 export function splitCitations(text: string): (string | { ref: string })[] {
   const out: (string | { ref: string })[] = [];
   const re = /\[([A-Z]\d{1,4})\]/g;
@@ -296,7 +284,7 @@ export function splitCitations(text: string): (string | { ref: string })[] {
   return out;
 }
 
-/** The titles the steps already know, so citations read well while the answer is still streaming. */
+// fallback ref titles collected from tool steps while streaming
 export function namesFromSteps(steps: Step[]): Record<string, string> {
   const names: Record<string, string> = {};
   for (const s of steps) s.refs?.forEach((r, i) => (names[r] = s.names?.[i] ?? r));

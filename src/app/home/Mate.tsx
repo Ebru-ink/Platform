@@ -9,7 +9,7 @@ import { usePerson, useT } from '../store.ts';
 interface Props {
   id: string;
   ratio: number;
-  /** Where the ring stands now, while another one is only tried on. */
+  // current ratio shown as previous value during hover preview
   was: number | null;
   index: number;
   paper: string | null;
@@ -17,7 +17,7 @@ interface Props {
   onChoose: (id: string) => void;
 }
 
-/** One teammate on the dashboard: the ring, and the same thing in numbers and in words. */
+// teammate load ring and summary button
 export function Mate({ id, ratio, was, index, paper, chosen, onChoose }: Props) {
   const person = usePerson();
   const t = useT();

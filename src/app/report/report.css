@@ -132,8 +132,7 @@
   overflow-wrap: break-word;
 }
 
-/* a narrow page (a phone, or Kalem open beside it): the name under the portrait, the numbers under the name, so a name
-   is never broken in the middle of a word */
+/* stack header below portrait on narrow containers */
 @container (max-width: 980px) {
   .rp-page header {
     flex-direction: column;

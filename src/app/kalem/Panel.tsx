@@ -6,7 +6,7 @@ import { answer, QUESTIONS, understand, type Answer } from './answers.ts';
 import { useSquid } from './useSquid.ts';
 import './panel.css';
 
-/** Kalem reads the sample board and answers. While it talks, the arms of the people concerned light up. */
+// demo kalem panel using local rule-based answers
 export function KalemPanel() {
   const { kalem, setKalem, tasks, rubric, go, setMember, lang } = useApp();
   const t = useT();
@@ -20,7 +20,7 @@ export function KalemPanel() {
   const [shown, setShown] = useState(0);
   const [text, setText] = useState('');
 
-  // Words arrive one by one.
+  // reveal answer words incrementally
   useEffect(() => {
     if (!said) return;
     const words = said.text.split(' ').length;

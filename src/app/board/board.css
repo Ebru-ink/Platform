@@ -1,4 +1,4 @@
-/* The board: three columns in plain words, full width, cards that never move on top of each other. */
+/* kanban board layout */
 
 .kb {
   display: flex;
@@ -15,7 +15,7 @@
   gap: 12px;
 }
 
-/* the forecast's warning: a calm card with the person's drop, the words, and the way to the fix (beside them when wide, under them when narrow) */
+/* overload warning banner */
 .kb-alert {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) minmax(190px, 260px);
@@ -152,7 +152,7 @@
   gap: 8px;
 }
 
-/* an empty column's dashed hint fills the height the tallest column gives it */
+/* stretch empty-column placeholder to match column height */
 .kb-list:has(> .kb-hint:only-child) {
   flex: 1;
 }
@@ -178,7 +178,7 @@
   margin-top: 6px;
 }
 
-/* A card: what, who, when, how big, its proof, and the next step. Hover lights it; it never grows over the others. */
+/* task cards */
 
 .kb-card {
   position: relative;
@@ -307,7 +307,7 @@
   stroke-linecap: round;
 }
 
-/* The next step sits above the card's open area, so it is its own button. */
+/* keep primary action button above full-card click overlay */
 .kb-act {
   position: relative;
   z-index: 2;
@@ -327,7 +327,7 @@
   animation: spin 0.75s linear infinite;
 }
 
-/* Writing a new task, where it will appear */
+/* inline task composer */
 
 .kb-composer {
   display: grid;
@@ -446,7 +446,7 @@
   padding-inline: 12px;
 }
 
-/* Narrow screens: the columns sit side by side and scroll sideways, each nearly a screen wide */
+/* horizontally scrollable columns on medium screens */
 
 @media (max-width: 980px) {
   .kb-cols {
@@ -461,7 +461,7 @@
   }
 }
 
-/* Phones and narrow tablets: one column under the other, matching the bottom nav breakpoint */
+/* stack columns vertically at the mobile nav breakpoint */
 @media (max-width: 860px) {
   .kb-cols {
     grid-template-columns: minmax(0, 1fr);

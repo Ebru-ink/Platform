@@ -4,7 +4,7 @@ import { tables } from './client.ts';
 import { ApiError } from './errors.ts';
 import type { BriefRow, DecisionRow, EvidenceRow, MemberRow, MoveRow, ProjectRow, RubricRow, TaskRow } from './model.ts';
 
-/** Everything a project's board shows, as rows. */
+// full set of backend rows for a project board
 export interface Rows {
   project: ProjectRow;
   members: MemberRow[];
@@ -33,7 +33,7 @@ async function all<T extends Row>(table: string, queries: string[]): Promise<T[]
   }
 }
 
-/** The projects the signed-in person is part of: their teams' project rows. */
+// fetch project rows for the given team ids
 export async function myProjects(teamIds: string[]): Promise<ProjectRow[]> {
   if (!teamIds.length) return [];
   try {
@@ -43,7 +43,7 @@ export async function myProjects(teamIds: string[]): Promise<ProjectRow[]> {
   }
 }
 
-/** Loads a project's board through its authorized data routes. */
+// load all active workspace rows for a project
 export async function loadRows(project: string): Promise<Rows> {
   const of = [Query.equal('project', project)];
   try {
@@ -63,14 +63,14 @@ export async function loadRows(project: string): Promise<Rows> {
   }
 }
 
-/** A change Realtime delivered: which table, the row, and whether it is gone. */
+// single-row workspace mutation event
 export interface Change {
   table: Table | 'projects';
   row: Row & Record<string, unknown>;
   deleted: boolean;
 }
 
-/** Applies a change to the rows: replaces, adds or removes the row; leaves the rest as it was. */
+// apply an upsert or delete change to the workspace row cache
 export function apply(rows: Rows, c: Change): Rows {
   const upsert = <T extends Row>(list: T[], keep: (r: T) => boolean): T[] => {
     const row = c.row as unknown as T;
@@ -100,7 +100,7 @@ export function apply(rows: Rows, c: Change): Rows {
   return rows;
 }
 
-/** Check one revision while the board is visible, and fetch rows only when it changes. */
+// poll project revision while visible and reload rows when it changes
 export function follow(project: string, onChange: (rows: Rows, owner: boolean) => void): () => void {
   let closed = false;
   let inFlight = false;

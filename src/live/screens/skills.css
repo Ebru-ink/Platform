@@ -1,10 +1,10 @@
-/* The skills page: a person's levels (a form) and the team's coverage (a table that becomes a list on a phone). */
+/* skills page: personal skill editor and team coverage matrix */
 
 .sk-page .card + .card {
   margin-top: 18px;
 }
 
-/* Your skills */
+/* personal skills form */
 
 .sk-rows {
   display: grid;
@@ -133,7 +133,7 @@
   color: var(--warn);
 }
 
-/* The team */
+/* team coverage table */
 
 .sk-grid {
   display: grid;
@@ -213,7 +213,7 @@
   display: none;
 }
 
-/* A person's level, in their ink: a ringed drop leads, a drop can do, a hollow ring is learning */
+/* skill level dot indicators (lead = ringed, can = solid, learning = hollow) */
 
 .sk-dot {
   --c: var(--fg-2);

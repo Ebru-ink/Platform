@@ -2,20 +2,16 @@ import * as Sentry from '@sentry/react';
 import type { Lang } from '../i18n/index.ts';
 import { PLATFORM_API } from './config.ts';
 
-/** The build's stamp, set by vite.config.ts. */
+// build id injected by vite.config.ts
 declare const __EBRU_BUILD__: string;
 
-/**
- * Sentry for the web app: errors with their path, traces of slow screens, replays of the moments around an error, and a
- * feedback page people open from their menu. Privacy first: every text and every image is masked in replays, no IP or
- * email is sent, and the person is known only by their Appwrite user ID. Development builds send nothing.
- */
+// sentry monitoring with masked replays and id-only user tagging (prod only)
 const DSN = 'https://51ba12216c0cd1d56689ac2b1beb5fbe@o4512516857069568.ingest.de.sentry.io/4512522741153872';
 
 const env = import.meta.env;
 const ON = env.PROD && env.VITE_SENTRY !== 'off';
 
-//emails and long digit runs never leave the page, even inside an error message
+// scrub emails and long numeric runs from outgoing text
 const scrub = (text: string) => text.replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email]').replace(/\d{6,}/g, '[number]');
 
 export function startMonitoring(): void {
@@ -24,9 +20,9 @@ export function startMonitoring(): void {
     dsn: DSN,
     environment: env.MODE === 'staging' ? 'staging' : 'production',
     release: env.VITE_RELEASE || `ebru-web@${__EBRU_BUILD__}`,
-    //through ebru's own API: browsers and ad blockers that refuse sentry.io (Brave does) still let feedback and errors in
+    // proxy through ebru api to avoid ad-blocker drops
     tunnel: `${PLATFORM_API}/v1/platform/monitor`,
-    //no cookies, headers, bodies or query strings: a sign-in secret can never ride along
+    // strip cookies, headers, bodies, and query params
     dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
     integrations: [
       Sentry.browserTracingIntegration(),
@@ -34,7 +30,7 @@ export function startMonitoring(): void {
       Sentry.consoleLoggingIntegration({ levels: ['warn', 'error'] }),
     ],
     tracesSampleRate: 0.2,
-    //a screen's trace continues into ebru's API (it accepts sentry-trace and baggage), so a slow screen shows its slow call
+    // propagate trace headers to ebru api
     tracePropagationTargets: [PLATFORM_API],
     replaysSessionSampleRate: 0.02,
     replaysOnErrorSampleRate: 1,
@@ -51,20 +47,20 @@ export function startMonitoring(): void {
   });
 }
 
-/** Who is signed in, by ID only, and the language they read ebru in. */
+// set sentry user id and lang tag
 export function identify(userId: string | null, lang: Lang): void {
   if (!ON) return;
   Sentry.setUser(userId ? { id: userId } : null);
   Sentry.setTag('lang', lang);
 }
 
-/** The project being looked at, so an issue says where it happened. */
+// tag active project id in sentry
 export function inProject(projectId: string | null): void {
   if (!ON) return;
   Sentry.setTag('project', projectId ?? 'none');
 }
 
-/** A failure the screen already explained to the person, kept for us when it is the server's fault. */
+// report caught server-side errors to sentry
 export function report(error: unknown, where: string): void {
   if (!ON) return;
   Sentry.captureException(error, { tags: { where } });
@@ -72,13 +68,10 @@ export function report(error: unknown, where: string): void {
 
 export const monitoring = ON;
 
-/** The largest screenshot a person may attach to their feedback. */
+// max feedback screenshot size (5mb)
 export const SHOT_LIMIT = 5 * 1024 * 1024;
 
-/**
- * Sends what the person wrote on the feedback page, with their screenshot if they chose one and the masked replay of
- * the last moments, linked to the last error they met. Resolves only when Sentry has accepted it; rejects otherwise.
- */
+// submit user feedback and optional screenshot to sentry with replay
 export async function sendFeedback(message: string, screenshot?: File): Promise<void> {
   if (!ON) throw new Error('feedback_off');
   const attachments = screenshot

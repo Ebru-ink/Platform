@@ -16,14 +16,14 @@ function daysLeft(p: ProjectRow): number {
   return Math.round((Date.parse(p.deadline) - Date.parse(today)) / DAY);
 }
 
-/** Each project keeps one of ebru's inks, the same one every time. */
+// deterministic ink color per project id
 function inkOf(id: string): string {
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return INKS[h % INKS.length];
 }
 
-/** The person's projects, and the way to start one. */
+// projects list screen
 export function Projects() {
   const t = useT();
   const [list, setList] = useState<ProjectRow[] | null>(null);
@@ -51,7 +51,7 @@ export function Projects() {
   return <ProjectsView list={list} error={error} onRetry={() => void load()} />;
 }
 
-/** What the projects page shows, from the list it is given (the dev preview draws it with sample rows). */
+// presentational projects grid (shared with dev preview)
 export function ProjectsView({ list, error, onRetry }: { list: ProjectRow[] | null; error: string; onRetry: () => void }) {
   const t = useT();
   const { lang } = useApp();
@@ -144,7 +144,7 @@ function ProjectCard({ p, lang }: { p: ProjectRow; lang: 'en' | 'ar' }) {
   );
 }
 
-/** No project yet: what happens next, and the two ways in (start one, or wait for a teammate's invitation). */
+// empty-state onboarding card when user has no projects
 function Start() {
   const t = useT();
   const steps: { color: string; title: Key; line: Key }[] = [

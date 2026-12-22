@@ -1,8 +1,5 @@
-//measures the api under a steady crowd of students with the board open: polling for changes, loading the board,
-//adding and editing tasks and asking kalem (through the simulator), rising step by step to the peak and back.
-//it stops early if more than a fifth of recent calls fail, so a struggling server is never pushed further.
-//each student is one browser: a single http/2 connection carries all of their calls at once, as a browser's does,
-//and the whole crowd comes from one address, like a class on the campus network.
+// staged http/2 load test simulating active board users and kalem simulator calls
+// aborts early if >20% of recent requests fail
 import { writeFileSync } from 'node:fs';
 import { connect, constants, type ClientHttp2Session } from 'node:http2';
 import { join } from 'node:path';
@@ -10,8 +7,7 @@ import { Session, TestKit, readAccounts, writeAccounts, type Account } from './a
 import { API_URL, APP_URL, RESULTS_DIR, TEST_DOMAIN, tag } from './env.ts';
 
 const PEOPLE = Number(process.env.EBRU_LOAD_ACCOUNTS ?? 10);
-//[people at once, seconds]: a gentle climb, a plateau at the peak, and a cool-down. EBRU_LOAD_STAGES ("[[3,20]]") runs
-//a short check of the test itself before the real run
+// [concurrency, duration_sec] stages; override via ebru_load_stages env var
 const STAGES: [number, number][] = process.env.EBRU_LOAD_STAGES
   ? (JSON.parse(process.env.EBRU_LOAD_STAGES) as [number, number][])
   : [
@@ -35,7 +31,7 @@ interface Sample {
   ms: number;
   status: number;
   stage: number;
-  //why a call got no answer at all (status 0)
+  // transport error when status is 0
   cause?: string;
 }
 
@@ -47,7 +43,7 @@ const query = (method: string, attribute?: string, values?: unknown[]) => JSON.s
 
 type Answer = { $id?: string; version?: number } | null;
 
-/** One student's browser: one http/2 connection to the api, opened again if it closes, with their sign-in cookie. */
+// single http/2 connection per simulated user, reconnecting on close
 class Browser {
   private session: ClientHttp2Session | null = null;
   private readonly cookie: string;
@@ -59,7 +55,7 @@ class Browser {
   private open(): ClientHttp2Session {
     if (this.session && !this.session.closed && !this.session.destroyed) return this.session;
     const session = connect(API_URL);
-    //a call on a broken connection reports its own error
+    // individual streams handle their own errors
     session.on('error', () => {});
     session.on('close', () => {
       if (this.session === session) this.session = null;
@@ -96,7 +92,7 @@ async function call(browser: Browser, op: string, method: string, path: string, 
   try {
     const res = await browser.send(method, path, data === undefined ? undefined : JSON.stringify(data));
     status = res.status;
-    //a body that is not json (a proxy's own error page) keeps the status it came with
+    // ignore non-json bodies (e.g. proxy error pages)
     try {
       json = res.text ? JSON.parse(res.text) : null;
     } catch {
@@ -110,7 +106,7 @@ async function call(browser: Browser, op: string, method: string, path: string, 
   return { status, json };
 }
 
-//the seven reads the app makes at once when the board changes; the whole load is timed as well as each read
+// parallel board refresh queries matching the app
 async function board(browser: Browser, who: Person) {
   const of = query('equal', 'project', [who.project]);
   const rows = (table: string, ...more: string[]) =>
@@ -141,7 +137,7 @@ async function signedIn(kit: TestKit, i: number): Promise<{ person: Person; acco
   const cookie = state.cookies.filter((c) => c.name === '__Secure-ebru-access').map((c) => `${c.name}=${c.value}`).join('; ');
   const { project, member } = await session.json<{ project: { $id: string }; member: { $id: string } }>('projects', 'POST', '/projects', {
     name: `Load ${tag()}`,
-    course: 'Technical English II',
+    course: 'Software Engineering',
     description: 'A project for measuring the API under load.',
     starts: new Date().toISOString().slice(0, 10),
     deadline: new Date(Date.now() + 21 * 86_400_000).toISOString().slice(0, 10),
@@ -153,7 +149,7 @@ async function signedIn(kit: TestKit, i: number): Promise<{ person: Person; acco
   return { person: { email, cookie, project: project.$id, member: member.$id, kalem: [] }, account: { key, email, name: names[i % names.length], id: made.id } };
 }
 
-//one student with the board open: mostly checking for changes, sometimes loading it all, editing their own tasks
+// user loop mixing polling, board reads, task edits, and kalem calls
 async function student(n: number, who: Person) {
   const browser = new Browser(who.cookie);
   const mine: { id: string; version: number }[] = [];
@@ -169,7 +165,6 @@ async function student(n: number, who: Person) {
       if (made.status < 300 && made.json?.$id) mine.push({ id: made.json.$id, version: made.json.version ?? 1 });
     } else if (roll < 0.15) {
       const task = mine[Math.floor(Math.random() * mine.length)];
-      //progress is a share of the work, from 0 to 1
       const edited = await call(browser, 'edit task', 'PATCH', `/v1/platform/actions/board/tasks/${task.id}`, { version: task.version, progress: Math.round(Math.random() * 90 + 5) / 100 });
       if (edited.status < 300 && edited.json?.version) task.version = edited.json.version;
     } else if (roll < 0.3) {
@@ -177,13 +172,13 @@ async function student(n: number, who: Person) {
     } else if (roll < 0.4) {
       await call(browser, 'account', 'GET', '/v1/platform/auth/account');
     } else if (roll < 0.44) {
-      //the api's own check of the database: one hop inside, measured against health below
+      // db readiness baseline
       await call(browser, 'ready', 'GET', '/readyz');
     } else if (roll < 0.47) {
-      //the api alone, nothing behind it: the network between this machine and the api
+      // raw api network baseline
       await call(browser, 'health', 'GET', '/healthz');
     } else if (roll < 0.5 && who.kalem.filter((at) => Date.now() - at < 61_000).length < 4) {
-      //kalem answers a person six times a minute at most; the crowd stays under it
+      // stay under 6/min per-user ai limit
       who.kalem.push(Date.now());
       await call(browser, 'kalem fill', 'POST', '/v1/platform/actions/kalem/fill', { form: 'task', project: who.project, values: { title: '', notes: '' }, field: 'notes', text: `Write the methods section by ${due}`, files: [], lang: 'en' });
     } else {
@@ -248,7 +243,7 @@ const byStage = STAGES.map(([n, sec], i) => ({ people: n, seconds: sec, ...summa
 const statuses = Object.fromEntries([...new Set(samples.map((s) => s.status))].map((st) => [st, samples.filter((s) => s.status === st).length]));
 const unanswered = samples.filter((s) => s.cause);
 const causes = Object.fromEntries([...new Set(unanswered.map((s) => s.cause))].map((c) => [c, unanswered.filter((s) => s.cause === c).length]));
-//every call that failed, kept whole, so a failure can be read afterwards (a few hundred at most)
+// keep sample of failed requests for debugging
 const failures = samples.filter((s) => s.status === 0 || s.status >= 500 || s.status === 429).slice(0, 500);
 const report = { at: new Date().toISOString(), api: API_URL, transport: 'http/2, one connection per student', people: PEOPLE, stages: STAGES, stopped, overall: summarise(samples, total), byStage, byOp, statuses, causes, failures };
 writeFileSync(join(RESULTS_DIR, 'load.json'), JSON.stringify(report, null, 2));

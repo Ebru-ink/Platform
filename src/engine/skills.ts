@@ -1,17 +1,13 @@
-/**
- * Skills: what each person leads, can do and wants to learn, and what the work needs. The team's skills are the words
- * its people and its tasks use (Backend domain.TeamSkills), so there is no separate list to keep in step: a skill
- * nobody has, learns or needs is not one the team plans with.
- */
+// team skill tracking and coverage helpers (mirrors backend domain.teamskills)
 import { canDo, remainingEffort, skillsToLearn } from './fairguard.ts';
 import type { Member, Skill, Task, Team } from './types.ts';
 
-/** Skills in one list (what someone can do, or is learning, or what a task needs), as the backend allows. */
+// max skills per list (matches backend limit)
 export const MAX_SKILLS = 8;
-/** Characters in one skill, as the backend allows. */
+// max skill name length (matches backend limit)
 export const MAX_SKILL = 32;
 
-/** How well someone knows a skill, from most to least. */
+// proficiency levels from highest to lowest
 export type Level = 'lead' | 'can' | 'learning';
 
 export const LEVELS: readonly Level[] = ['lead', 'can', 'learning'];
@@ -23,7 +19,7 @@ export function levelOf(m: Member, skill: Skill): Level | null {
   return null;
 }
 
-/** A member's skills as the three lists the server keeps, from one level per skill. */
+// splits a level map into server skill lists
 export function listsOf(levels: Record<Skill, Level | null>): { skills: Skill[]; leads: Skill[]; learning: Skill[] } {
   const all = Object.entries(levels);
   return {
@@ -33,12 +29,12 @@ export function listsOf(levels: Record<Skill, Level | null>): { skills: Skill[];
   };
 }
 
-/** A skill as the server keeps it: trimmed, spaces collapsed, lower case (Backend domain.Skills). */
+// normalizes a skill name to match backend domain.skills
 export function cleanSkill(s: string): Skill {
   return s.replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-/** The team's skills, the most used first, then alphabetically, exactly as the backend lists them for Kalem. */
+// returns team skills sorted by frequency then alphabetically
 export function teamSkills(members: Member[], tasks: Task[]): Skill[] {
   const uses = new Map<Skill, number>();
   const add = (list: Skill[] | undefined) => list?.forEach((s) => uses.set(s, (uses.get(s) ?? 0) + 1));
@@ -50,25 +46,25 @@ export function teamSkills(members: Member[], tasks: Task[]): Skill[] {
   return [...uses.keys()].sort((a, b) => (uses.get(b)! - uses.get(a)! !== 0 ? uses.get(b)! - uses.get(a)! : a < b ? -1 : a > b ? 1 : 0));
 }
 
-/** Whether open work needs a skill that nobody, or only one person, can do. */
+// skill coverage status for open work
 export type Cover = 'gap' | 'one' | 'fine';
 
 export interface SkillCover {
   skill: Skill;
   leads: string[];
-  /** Everybody who can do it, the ones who lead it included. */
+  // all members who can do it (including leads)
   can: string[];
   learning: string[];
-  /** Open tasks that need it. */
+  // open task ids requiring this skill
   tasks: string[];
-  /** Effort points those tasks still need. */
+  // remaining effort points for those tasks
   points: number;
   cover: Cover;
 }
 
 const isOpen = (t: Task) => t.status !== 'done' && t.status !== 'backlog';
 
-/** Who covers each of the team's skills, and where open work would wait on one person or on nobody. */
+// computes per-skill coverage across members and open tasks
 export function coverage(team: Team, tasks: Task[]): SkillCover[] {
   return teamSkills(team.members, tasks).map((skill) => {
     const needing = tasks.filter((t) => isOpen(t) && t.skills.includes(skill));
@@ -85,12 +81,12 @@ export function coverage(team: Team, tasks: Task[]): SkillCover[] {
   });
 }
 
-/** The people who have not said what they can do yet. */
+// members with no skills or learning goals set
 export function withoutSkills(team: Team): Member[] {
   return team.members.filter((m) => m.skills.length === 0 && (m.learning?.length ?? 0) === 0);
 }
 
-/** Who on the team can take the task alone, and who could share it to learn what it needs. */
+// finds members who can take or pair-learn a task
 export function fitFor(team: Team, task: Task): { can: Member[]; learning: Member[] } {
   return {
     can: task.skills.length ? team.members.filter((m) => canDo(m, task)) : [],
@@ -98,7 +94,7 @@ export function fitFor(team: Team, task: Task): { can: Member[]; learning: Membe
   };
 }
 
-/** Common skills of student projects, in the project's language, for a team that has not named its own yet. */
+// default starter skills by language
 export const STARTERS: Record<'en' | 'ar', Skill[]> = {
   en: ['research', 'writing', 'slides', 'design', 'data analysis', 'coding', 'presenting', 'video editing', 'proofreading', 'surveys'],
   ar: ['بحث', 'كتابة', 'عروض تقديمية', 'تصميم', 'تحليل بيانات', 'برمجة', 'تقديم', 'مونتاج فيديو', 'تدقيق لغوي', 'استبيانات'],

@@ -1,8 +1,7 @@
 import { SIM_URL, secret } from '../../lib/env.ts';
 import { body, day, expect, join, newProject, test } from '../fixtures.ts';
 
-// Kalem answers the test accounts through the simulator (prepare sets it as their own AI provider): every feature runs
-// its real path through the API, the worker and the database, with answers shaped like a model's and no AI credit.
+// test accounts use the kalem simulator configured by prepare
 
 test.describe('Kalem', () => {
   test('is on for the project and answers through the person’s own provider', async ({ as }) => {
@@ -16,7 +15,7 @@ test.describe('Kalem', () => {
     const listed = await laila.json<{ models: string[]; listed: boolean }>('kalem', 'POST', '/me/ai/models', { baseUrl: SIM_URL + '/v1', key: '' });
     expect(listed.models).toContain('ebru-sim/kalem');
     const refused = await laila.action('kalem', 'PUT', '/me/ai', { baseUrl: 'http://127.0.0.1/v1', key: 'x', models: { answer: 'm' } });
-    //if it were taken, laila must still answer through the simulator for the tests after this one
+    // restore simulator config if invalid url was unexpectedly accepted
     if (refused.ok()) await laila.useSimulatedKalem();
     expect(refused.status(), 'only public https providers').toBeGreaterThanOrEqual(400);
   });
@@ -44,11 +43,11 @@ test.describe('Kalem', () => {
 
   test('fills a new project from a brief: tasks, criteria and dates', async ({ as }) => {
     const laila = await as('laila');
-    const brief = 'Campus bike-share study\nCourse: Technical English II\nDue ' + day(25) + '\n- Write the survey questions\n- Run the survey with 40 students\nResearch – 30 marks\nUses five sources\nPresentation: 20';
+    const brief = 'Campus bike-share study\nCourse: Software Engineering\nDue ' + day(25) + '\n- Write the survey questions\n- Run the survey with 40 students\nResearch – 30 marks\nUses five sources\nPresentation: 20';
     const out = await laila.json<{ draft: { name: string; course: string; deadline: string; tasks: unknown[]; criteria: { name: string; marks: number }[] } }>('kalem', 'POST', '/fill', {
       form: 'project', values: {}, field: 'description', text: 'Fill it from the brief', files: [{ name: 'brief.txt', text: brief }], lang: 'en',
     });
-    expect(out.draft).toMatchObject({ name: 'Campus bike-share study', course: 'Technical English II', deadline: day(25) });
+    expect(out.draft).toMatchObject({ name: 'Campus bike-share study', course: 'Software Engineering', deadline: day(25) });
     expect(out.draft.tasks).toHaveLength(2);
     expect(out.draft.criteria.map((c) => c.marks)).toEqual([30, 20]);
   });

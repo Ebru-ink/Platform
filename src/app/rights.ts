@@ -1,18 +1,15 @@
 import type { Task } from '../engine/types.ts';
 import type { LiveInfo } from './store.ts';
 
-/**
- * Who may do what with a task, the same rules the board function enforces (Backend functions/board rules.go), so the
- * screen only offers what the server will accept. The sample board has no people signed in: everything is allowed.
- */
+// client-side task permission flags mirroring backend board rules
 export interface Rights {
-  /** Does the work: starts it, proves it, hands it in. */
+  // assignee actions (start, attach proof, deliver)
   works: boolean;
-  /** Shapes it: words, date, owner. */
+  // edit task metadata and owner
   steers: boolean;
-  /** Takes it: nobody owns it yet. */
+  // claim unassigned task
   claims: boolean;
-  /** Checks handed-in work: someone who did not do it. */
+  // peer review submitted task
   checks: boolean;
 }
 
@@ -29,7 +26,6 @@ export function rightsOf(task: Task, live: LiveInfo | null): Rights {
   };
 }
 
-/** Where a task stands, in the words the board uses. */
 export type Stage = 'todo' | 'doing' | 'handed' | 'accepted';
 
 export function stageOf(task: Task): Stage {

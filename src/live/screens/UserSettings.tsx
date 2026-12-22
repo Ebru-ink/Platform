@@ -8,7 +8,7 @@ import { PicturePicker } from './People.tsx';
 import { kalem, projects, type MyAI } from '../services.ts';
 import { LINKS } from '../../links.ts';
 
-/** OpenAI-compatible providers people commonly have a key for; "Other" takes any https address. */
+// preset openai-compatible providers ("other" accepts any https base url)
 const PROVIDERS = [
   { id: 'openai', name: 'OpenAI', url: 'https://api.openai.com/v1' },
   { id: 'openrouter', name: 'OpenRouter', url: 'https://openrouter.ai/api/v1' },
@@ -28,7 +28,7 @@ function message(t: ReturnType<typeof useT>, e: unknown) {
   return err.key ? t(err.key as Key) : err.message;
 }
 
-/** The person's own settings, as a page: their name and language, and the AI that answers for them. */
+// user profile, ai provider, and account deletion settings
 export function UserSettings({ user, onChanged }: { user: User; onChanged: () => Promise<void> }) {
   const t = useT();
   return (
@@ -45,10 +45,7 @@ export function UserSettings({ user, onChanged }: { user: User; onChanged: () =>
   );
 }
 
-/**
- * Deleting the account, for good. It asks for the account's email in a short box first; the server checks it again and
- * refuses while the person is the only owner of a team, saying which one. Afterwards the website says it is done.
- */
+// permanent account deletion with email confirmation
 function DeleteAccount({ user }: { user: User }) {
   const t = useT();
   const [asking, setAsking] = useState(false);
@@ -61,7 +58,7 @@ function DeleteAccount({ user }: { user: User }) {
     setProblem('');
     try {
       await projects.deleteAccount(typed.trim());
-      //the account and its sessions are gone; the website confirms it, in the page the person can come back to
+      // redirect to confirmation page after account and sessions are deleted
       location.replace(`${LINKS.site}delete-account?done=1`);
     } catch (e) {
       setProblem(message(t, e));
@@ -130,7 +127,7 @@ function Profile({ user, onChanged }: { user: User; onChanged: () => Promise<voi
     setBusy(true);
     setNote(null);
     try {
-      //the name and the picture go on the account and on every project of theirs
+      // sync display name and avatar across account and all projects
       if (name.trim() !== user.name || portrait !== (user.prefs.portrait ?? 0)) await projects.savePerson({ name: name.trim(), portrait });
       if (pick !== lang) {
         setLang(pick);
@@ -187,10 +184,7 @@ function Profile({ user, onChanged }: { user: User; onChanged: () => Promise<voi
   );
 }
 
-/**
- * The AI that answers for the person: ebru's own models (unless the admins switched them off for them), or their own
- * OpenAI-compatible provider, whose models they choose from the provider's own list (or type, when it has none).
- */
+// hosted vs custom openai-compatible ai provider configuration
 function AISettings() {
   const t = useT();
   const [ai, setAI] = useState<MyAI | null>(null);

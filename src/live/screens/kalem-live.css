@@ -1,5 +1,4 @@
-/* Kalem in a real project: docked beside the rail. On a wide screen the page moves aside for it, so nothing hides
-   behind it; on a narrow one it rises over the page. */
+/* kalem panel docked next to rail; pushes content on wide viewports, overlays on narrow */
 :root {
   --kl-w: clamp(400px, 30vw, 480px);
 }
@@ -40,7 +39,7 @@ html[data-kalem-wide] {
   box-shadow: 0 30px 80px rgb(0 0 0 / 55%);
 }
 
-/* wide enough: the page moves aside; with a task open too, only when there is room for all three */
+/* push main stage when wide enough (needs 1600px if a task sheet is also open) */
 @media (min-width: 1180px) {
   .app[data-kalem]:not([data-sheet]) .stage {
     margin-inline-start: var(--kl-w);
@@ -90,7 +89,7 @@ html[data-kalem-wide] {
   text-overflow: ellipsis;
 }
 
-/* Kalem's eye: the same drop the rail shows. */
+/* kalem emblem */
 .kl-eye {
   display: grid;
   place-items: center;
@@ -124,7 +123,7 @@ html[data-kalem-wide] {
   stroke-linejoin: round;
 }
 
-/* Kalem cannot answer yet: said before anyone types. */
+/* disabled/unavailable state */
 .kl-off {
   display: grid;
   justify-items: stretch;
@@ -231,7 +230,7 @@ html[data-kalem-wide] {
   flex-direction: column;
   gap: 22px;
   padding-block: 4px 8px;
-  /* the bar sits on the inline-end side in both directions: keep the words clear of it */
+  /* keep text clear of the inline-end scrollbar */
   padding-inline-end: 10px;
 }
 
@@ -288,7 +287,7 @@ html[data-kalem-wide] {
   text-overflow: ellipsis;
 }
 
-/* The steps: a quiet log, like watching a colleague look things up. */
+/* tool step log */
 .kl-work {
   display: flex;
   flex-direction: column;
@@ -318,7 +317,7 @@ html[data-kalem-wide] {
   gap: 2px;
 }
 
-/* the thread of steps runs through the middle of the dots, inside the panel */
+/* vertical connector line behind step dots */
 .kl-steps::before {
   content: '';
   position: absolute;
@@ -387,7 +386,7 @@ html[data-kalem-wide] {
   content: none;
 }
 
-/* A source: opens the task, the person, the proof or the rubric it names. */
+/* citation chips */
 .kl-chip {
   display: inline-flex;
   align-items: baseline;
@@ -672,7 +671,7 @@ html[data-kalem-wide] {
   color: var(--fg-3);
 }
 
-/* a problem is a calm note with its sign (the inline-note card in app.css), never a coloured block */
+/* inline error note inside panel */
 .inline-note.kl-problem {
   margin-top: 0;
 }
@@ -773,7 +772,7 @@ html[data-kalem-wide] {
   }
 }
 
-/* on a phone Kalem covers the whole screen, over the task panel and the bottom nav, and the page behind stays still */
+/* mobile full-screen sheet with background scroll lock */
 @media (max-width: 860px) {
   .kl {
     z-index: var(--layer-full-panel);
@@ -790,7 +789,7 @@ html[data-kalem-wide] {
     transform: translateY(110%);
   }
 
-  /* open, in either direction (the line above would otherwise win in Arabic) */
+  /* override rtl closed transform when open */
   .kl[data-on='true'] {
     transform: none;
     box-shadow: none;
@@ -811,7 +810,7 @@ html[data-kalem-wide] {
     display: none;
   }
 
-  /* the composer is as wide as the sheet and sits above the bottom edge; 16px keeps a phone from zooming into it */
+  /* 16px font prevents mobile safari input zoom */
   .kl-form {
     width: 100%;
   }
@@ -844,7 +843,7 @@ html[data-kalem-wide] {
   }
 }
 
-/* Chats: the one you are in, the others one press away, and a new one beside it, the same height. */
+/* chat history list */
 .kl-chats ul {
   display: grid;
   gap: 4px;
@@ -903,7 +902,7 @@ html[data-kalem-wide] {
   text-underline-offset: 3px;
 }
 
-/* Changes Kalem prepared, and the moves it suggests: a calm list, each line with its own two presses. */
+/* confirmable actions and proposed moves */
 .kl-actions {
   display: grid;
   margin-top: 4px;

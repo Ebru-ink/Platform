@@ -6,42 +6,39 @@ import { Marble, type InkState, type Rect, type View } from './Marble.ts';
 import { pixelRatio, reducedMotion, reportFrame, skipFrame, softwareDrawing } from './quality.ts';
 
 export interface InkFrame {
-  /** Seconds since this canvas first became visible; frozen for reduced motion. */
+  // elapsed visible seconds (0 under reduced motion)
   t: number;
   dt: number;
-  /** Device pixels. */
+  // device px
   w: number;
   h: number;
-  /** Device pixels per CSS pixel. */
+  // device px per css px
   ratio: number;
   marble: Marble;
 }
 
 export interface InkScene {
-  /** Runs on every frame the canvas is on screen; returns what to draw. */
+  // called each visible frame; return state/views to render
   frame(f: InkFrame): InkState | View[] | null;
   start?(el: HTMLCanvasElement): void | (() => void);
 }
 
 interface Options {
-  /** Multiplies the shared pixel ratio. */
+  // multiplier on shared adaptive dpr
   scale?: number;
-  /** Distance from the viewport at which the canvas is prepared at the latest. */
+  // intersectionobserver rootmargin for prewarming
   margin?: string;
-  /** While this returns false the canvas keeps its last frame. */
+  // pause rendering when returning false
   running?: () => boolean;
-  /** The part of the canvas that counts as the picture, in layout pixels from the bottom left; ink goes on around it. */
+  // logical sub-rect in css px from bottom-left when ink overflows
   rect?: () => Rect | null;
 }
 
-/** Seconds out of sight after which a canvas becomes small, and after which a small device lets go of it. */
+// offscreen timeouts (seconds) before shrinking buffer or sleeping context
 const SMALL = 4;
 const ASLEEP = 7;
 
-/**
- * Binds an ink scene to a canvas: prepares it while the page is idle, runs it only while it is on
- * screen, follows its size and keeps the frame rate by lowering resolution.
- */
+// mounts an ink scene on a canvas with idle init, visibility gating, and adaptive dpr
 export function useInk<T extends InkScene>(ref: RefObject<HTMLCanvasElement | null>, make: () => T, options: Options = {}): RefObject<T> {
   const scene = useRef<T>(null as unknown as T);
   scene.current ??= make();
@@ -91,13 +88,13 @@ export function useInk<T extends InkScene>(ref: RefObject<HTMLCanvasElement | nu
         hidden += deltaMs / 1000;
         if (hidden > SMALL && canvas.width > 2 && !options.running) marble.resize(1, 1);
         if (light && !nearby && hidden > ASLEEP && !options.running) marble.sleep();
-        // Out of sight it still finishes its preparations.
+        // continue async shader init while offscreen
         else if (hidden < 60) marble.prepare();
         return;
       }
       hidden = 0;
       if (options.running && !options.running()) return;
-      // The story starts when there is ink to tell it with.
+      // wait until shaders are compiled before advancing t
       if (!marble.prepare()) {
         if (marble.broken) canvas.dataset.inkFailed = '';
         return;
@@ -112,7 +109,7 @@ export function useInk<T extends InkScene>(ref: RefObject<HTMLCanvasElement | nu
       draw(still ? 0 : dt);
     };
 
-    // Sizes are told, not asked for: asking would make the browser lay out the page every frame.
+    // track size via resizeobserver to avoid per-frame layout reads
     const sizes = new ResizeObserver((entries) => {
       const r = entries[entries.length - 1].contentRect;
       box = { w: r.width, h: r.height };
@@ -135,7 +132,7 @@ export function useInk<T extends InkScene>(ref: RefObject<HTMLCanvasElement | nu
     );
     near.observe(canvas);
     onScreen.observe(canvas);
-    // A small device prepares a picture when it comes close, not before.
+    // skip idle prewarm on low-power devices; wait for near-viewport observer
     const forget = light ? () => undefined : whenIdle(prepare);
     gsap.ticker.add(tick);
 
@@ -149,7 +146,7 @@ export function useInk<T extends InkScene>(ref: RefObject<HTMLCanvasElement | nu
       if (stop) stop();
       marble?.dispose();
     };
-    // The scene factory is read once: scenes own their state.
+    // intentionally mount-only; scene instance owns its state
   }, []);
 
   return scene;

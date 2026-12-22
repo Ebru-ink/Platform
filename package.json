@@ -2,7 +2,7 @@
   "name": "ebru-platform",
   "private": true,
   "version": "0.1.0",
-  "description": "ebru: the platform. The board where group work is seen, proven and shared.",
+  "description": "ebru workspace web app (app.ebru.ink)",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -1,7 +1,4 @@
-/**
- * Kalem is an illustration that happens to move: flat colour, one clean shadow, one highlight and
- * a drawn contour, with marbled paper for the mantle. Nothing here tries to look real.
- */
+// cel-shaded shaders for kalem: flat fill, single shadow band, highlight, and inverted-hull outline
 const COMMON = `
 precision highp float;
 uniform float uTime, uVoice;
@@ -18,18 +15,18 @@ float noise(vec3 x){
 }
 float step1(float e, float v){ float w = fwidth(v) * .8; return smoothstep(e - w, e + w, v); }`;
 
-/** Three rows of this texture for every arm: its joints, and the two directions across each of them. */
+// 3 texture rows per arm: position, normal, binormal
 const BONES = `
 uniform highp sampler2D uBones;
 uniform float uScale;`;
 
-/** Shared by the fills and, pushed outward along the normal, by the contour. */
+// shared vertex shader for body/arm fills and extruded outlines
 export const SKIN_VERT = `
 attribute vec3 aRest;
 attribute vec2 aSkin;
 attribute float aPair;
 #ifdef ARM
-attribute vec4 aBone;        // arm, joint, and the place on its ring
+attribute vec4 aBone;        // arm, joint, ring cos/sin
 attribute float aGirth;
 ${BONES}
 #else
@@ -52,7 +49,7 @@ void main(){
   float up = max(0., p.y);
   p.xz *= 1. + uSqueeze * sin(clamp(p.y / 2.7, 0., 1.) * 3.14159);
 #ifdef FIN
-  // The wave that keeps it hovering runs along each fin.
+  // traveling wave along fin
   float s = aFin.x * 7.4 - uTime * 3.2;
   float grow = pow(aFin.y, 1.35) * (.15 + .05 * uVoice) * smoothstep(0., .16, aFin.x) * smoothstep(1., .9, aFin.x);
   p.z += sin(s) * grow;
@@ -94,7 +91,7 @@ varying vec3 vN, vV, vRest;
 varying vec2 vSkin;
 varying float vPair, vEdge, vAlong;
 
-// Spots that open and close like the pigment cells of a real squid, drawn as flat discs.
+// 3d voronoi chromatophore discs
 float spots(vec3 at, float scale, float open, float seed){
   vec3 q = at * scale + seed, id = floor(q), f = fract(q) - .5;
   vec3 s = vec3(f.x < 0. ? -1. : 1., f.y < 0. ? -1. : 1., f.z < 0. ? -1. : 1.);
@@ -115,7 +112,7 @@ void main(){
   vec3 N = normalize(vN);
   if (!gl_FrontFacing) N = -N;
   float bands = sin(vRest.y * 4.4 + noise(vRest * 1.6) * 2. - uTime * 5.2) * .5 + .5;
-  // One light from the upper left, one clean edge between light and shadow.
+  // single key light with hard cel step
   float light = dot(N, normalize(vec3(-.56, .5, .66)));
   float lit = step1(.12, light);
   float sheen = step1(.952, dot(N, normalize(vec3(-.46, .48, .75))));
@@ -123,7 +120,7 @@ void main(){
 
 #if PART == 3
   {
-    // Arm: its teammate's ink, with a deeper band and a pale line, like pulled ink.
+    // arm: pair ink color, pale stripe, and reactive spots
     int pair = int(floor(vPair + .5));
     base = uInk[pair];
     shade = uDeep[pair];
@@ -138,7 +135,7 @@ void main(){
   }
 #elif PART == 0
   {
-    // Mantle: marbled paper whose ink has not quite dried, and trembles while it speaks
+    // mantle: marbled texture with drift and voice ripple
     vec2 uv = vec2(vSkin.y, vSkin.x);
     vec2 q = uv - vec2(.5, .1);
     float rho = length(q);
@@ -149,7 +146,7 @@ void main(){
   }
 #elif PART == 1
   {
-    // Head and funnel: bone, with the team's inks rising in it as spots
+    // head and funnel: bone base with voice/blush spots
     base = uBone;
     shade = uBone * vec3(.8, .77, .76);
     vec3 h = hash3(floor(vRest * 9. + 4.));
@@ -161,7 +158,7 @@ void main(){
   }
 #else
   {
-    // Fins: blue, ruled with fine rays
+    // fins: blue base with fine radial rays and hem
     base = uInk[0];
     shade = uDeep[0];
     float ray = abs(fract(vAlong * 15.) - .5) * 2.;
@@ -206,7 +203,7 @@ void main(){
   float a = acos(clamp(dot(P, g), -1., 1.));
   vec2 dir = normalize(e + 1e-6) * a;
   float w = fwidth(a) * .8;
-  // Gold iris, a thin ring of vermilion, and the long horizontal pupil of a cephalopod.
+  // gold iris, vermilion ring, horizontal cephalopod pupil
   vec3 col = uDark;
   col = mix(uSaff, col, smoothstep(.96 - w, .96 + w, a));
   col = mix(col, uVerm, smoothstep(w, -w, abs(a - .8) - .045));
@@ -216,7 +213,7 @@ void main(){
   vec2 k = abs(q) - vec2(half_.x - r * .2, 0.);
   float slit = length(max(k, 0.)) + min(max(k.x, k.y), 0.) - r;
   col = mix(uDark, col, smoothstep(-w, w, slit));
-  // One highlight, always from the same light
+  // fixed specular dot
   vec2 h = N.xy - vec2(-.3, .34);
   float hl = length(h);
   float hw = fwidth(hl);
@@ -229,9 +226,9 @@ precision highp float;
 uniform vec3 uBone;
 void main(){ gl_FragColor = vec4(uBone, 1.); }`;
 
-/** Suckers sit on the inner side of the arms, wherever those are. */
+// instanced suckers positioned along inner arm face
 export const CUP_VERT = `
-attribute vec4 aCup;         // arm, joint it faces from, joint it sits at, angle around the arm
+attribute vec4 aCup;         // arm, frame joint, pos joint, ring angle
 attribute float aGirth;
 ${BONES}
 vec3 bone(float f, int row){
@@ -248,7 +245,7 @@ void main(){
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
 }`;
 
-/** Clouds of ink, drawn as flat marbled rings with the same contour. */
+// billboarded ink puff particles
 export const PLUME_VERT = `
 attribute vec4 aSeed;
 attribute vec3 aColor, aCore;
@@ -280,7 +277,7 @@ varying vec2 vLife;
 varying float vSize;
 void main(){
   float th = atan(vUv.y, vUv.x), r = length(vUv);
-  // A drop that has just been pulled through water: a few soft lobes
+  // soft multi-lobed ink drop silhouette
   float k = 3. + floor(vSeed.x * 3.);
   float shape = 1. - .16 * (1. - cos(th * k + vSeed.y * 6.28 + vLife.x * .6)) - .05 * sin(th * 2. + vSeed.z * 6.28);
   float d = r / shape;

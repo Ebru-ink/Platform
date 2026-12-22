@@ -6,20 +6,20 @@ import { clamp, rng, smooth } from '../../ink/random.ts';
 export interface Pour {
   from: number;
   to: number;
-  /** 0 before the ink leaves, 1 once the last of it has landed. */
+  // pour progress 0..1
   q: number;
 }
 
 export interface StageInput {
-  /** Load per person, 1 is the brim. */
+  // load ratios per member (1 = full jar)
   loads: number[];
   pours: Pour[];
   time: number;
   dt: number;
-  /** Scroll speed in screens per second: the jars lean with it. */
+  // scroll velocity (screens/sec) used to tilt liquid
   push: number;
   ratio: number;
-  /** Show the state as it is, without any movement. */
+  // render static frame when reduced motion is enabled
   still: boolean;
 }
 
@@ -52,7 +52,7 @@ function jarInk(member: string, seed: number): InkState {
   });
 }
 
-/** Five jars of ink. Levels follow the forecast; past the brim the ink runs down the glass. */
+// renders member load jars with overflow drips and pour arcs
 export class GuardStage {
   private marble: Marble | null = null;
   private ctx: CanvasRenderingContext2D;
@@ -79,11 +79,11 @@ export class GuardStage {
     try {
       this.marble = takeSheet();
     } catch {
-      // Without WebGL the jars are filled with flat ink.
+      // fall back to flat fill when webgl is unavailable
     }
   }
 
-  /** Jar boxes in CSS pixels. */
+  // jar bounding rects in css pixels
   layout(): Jar[] {
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
@@ -123,7 +123,7 @@ export class GuardStage {
     }
     const jars = this.layout();
 
-    // Ink sheets, one per jar, stacked side by side in one WebGL canvas.
+    // pack jar textures side by side in one webgl sheet
     const vw = Math.round(jars[0].w * ratio);
     const vh = Math.round(jars[0].h * ratio);
     if (this.marble) roomFor(this.marble, vw * jars.length, vh);
@@ -135,7 +135,7 @@ export class GuardStage {
     });
     const wet = this.marble?.drawViews(views, time) ?? false;
 
-    // Liquid: each surface is a spring, all of them lean with the scroll.
+    // update tilt and per-jar spring physics
     this.tiltSpeed += (-38 * this.tilt - 4.2 * this.tiltSpeed - push * 9) * dt;
     this.tilt += this.tiltSpeed * dt;
     loads.forEach((goal, i) => {
@@ -147,7 +147,7 @@ export class GuardStage {
       this.speed[i] += (30 * (goal - this.shown[i]) - 8.6 * this.speed[i]) * dt;
       this.shown[i] = Math.max(0, this.shown[i] + this.speed[i] * dt);
       const over = clamp((this.shown[i] - 1) / 0.4);
-      // Spilt ink runs down at its own pace and dries up once the jar is safe.
+      // ease overflow level up/down
       const rate = over > this.spill[i] ? 1.5 : 0.9;
       this.spill[i] += (over - this.spill[i]) * Math.min(1, dt * rate);
     });
@@ -208,12 +208,12 @@ export class GuardStage {
       c.strokeStyle = css(mix(rgb(this.colors[i]), [1, 1, 1], 0.8));
       c.stroke();
     }
-    // Graduation
+    // tick marks
     c.fillStyle = css(rgb(HEX.bone), 0.5);
     for (let g = 1; g < 4; g += 1) c.fillRect(j.x + inset, j.y + (j.h * g) / 4, g === 2 ? j.w * 0.2 : j.w * 0.12, 1.5);
     c.restore();
 
-    // Lip
+    // jar rim
     const lip = Math.max(9, j.w * 0.09);
     c.beginPath();
     c.roundRect(j.x - lip * 0.7, j.y - lip, j.w + lip * 1.4, lip, lip * 0.46);
@@ -221,7 +221,7 @@ export class GuardStage {
     c.fill();
   }
 
-  /** Ink running down the outside of the glass, as a few rounded tongues per side. */
+  // overflow drips along the jar exterior
   private drips(j: Jar, i: number, time: number) {
     const c = this.ctx;
     const s = smooth(this.spill[i]);
@@ -244,13 +244,13 @@ export class GuardStage {
     c.moveTo(start, base - 2);
     c.lineTo(start, top + round);
     c.quadraticCurveTo(start, top, start + round, top);
-    // The ink stands above the rim in one swollen curve.
+    // meniscus bulge above rim
     const swell = (10 + j.h * 0.075) * s;
     c.bezierCurveTo(j.x + j.w * 0.2, top - swell, j.x + j.w * 0.8, top - swell + Math.sin(time * 2.2) * 3 * s, end - round, top);
     c.quadraticCurveTo(end, top, end, top + round);
     c.lineTo(end, base - 2);
     const far = end;
-    // Back along the hem, tongue by tongue, from right to left.
+    // trace drip tongues right to left
     x = far;
     for (const t of [...tongues].reverse()) {
       const w = t.w * j.w * (0.5 + 0.5 * s);
@@ -273,7 +273,7 @@ export class GuardStage {
     c.strokeStyle = HEX.bone;
     c.lineJoin = 'round';
     c.stroke();
-    // Drops leaving the two longest tongues
+    // falling droplets from outer drips
     if (this.spill[i] > 0.55) {
       for (let k = 0; k < 2; k += 1) {
         const t = tongues[k === 0 ? 0 : 5];
@@ -304,7 +304,7 @@ export class GuardStage {
     c.stroke();
   }
 
-  /** A ribbon of ink lifted out of one jar and let down into another, changing colour on the way. */
+  // animated bezier pour arc between source and target jars
   private pour(jars: Jar[], { from, to, q }: Pour, time: number) {
     const c = this.ctx;
     const a = jars[from];
@@ -333,7 +333,7 @@ export class GuardStage {
       return Math.max(3, a.w * 0.17 * Math.min(1, e * 5) * (0.86 + 0.14 * Math.sin(k * 0.6 - time * 6)));
     };
     c.save();
-    // The ribbon disappears behind the front lip of each jar.
+    // clip arc behind jar rims
     c.beginPath();
     c.rect(-50, -50, 4000, a.y - lip + 50);
     for (const j of [a, b]) c.rect(j.x + 5, j.y - lip, j.w - 10, j.h + lip);

@@ -18,11 +18,7 @@ function useExplain() {
   return explain;
 }
 
-/**
- * The task, beside the board (never on top of it): what it is, who does it and by when, how big it is and why, its
- * proof with what Kalem saw in each piece, and the one next step for the person looking: take it, start it, hand it
- * in with proof, or check a teammate's work.
- */
+// side panel displaying task details, evidence, and workflow actions
 export function TaskSheet() {
   const { open, tasks, openTask } = useApp();
   const task = tasks.find((t) => t.id === open) ?? null;
@@ -93,7 +89,6 @@ function Sheet({ task, onClose }: { task: Task; onClose: () => void }) {
   );
 }
 
-/** Where the task stands, in one badge. */
 function StageBadge({ task }: { task: Task }) {
   const t = useT();
   const stage = stageOf(task);
@@ -101,7 +96,7 @@ function StageBadge({ task }: { task: Task }) {
   return <Badge tone={tone}>{t(`stage.${stage}` as Key)}</Badge>;
 }
 
-/** The title; those who shape the task can rename it in place. */
+// inline editable task title
 function Title({ task, steers }: { task: Task; steers: boolean }) {
   const t = useT();
   const { editTask } = useApp();
@@ -163,7 +158,7 @@ function Title({ task, steers }: { task: Task; steers: boolean }) {
   );
 }
 
-/** Who, when, how big: each one changeable right here by those allowed to. */
+// task metadata rows (assignee, due date, size, skills)
 function Facts({ task }: { task: Task }) {
   const t = useT();
   const live = useApp((s) => s.live);
@@ -272,10 +267,7 @@ function Facts({ task }: { task: Task }) {
   );
 }
 
-/**
- * What the task needs, in the team's words, and who on the team can do it or is learning it. Those who shape the task
- * change it here: the team's skills to pick from, and another one when none fits.
- */
+// required task skills and matching team members
 function SkillsFact({ task, steers }: { task: Task; steers: boolean }) {
   const t = useT();
   const live = useApp((s) => s.live);
@@ -412,7 +404,7 @@ function SkillsFact({ task, steers }: { task: Task; steers: boolean }) {
   );
 }
 
-/** How big the task is: Kalem's estimate (or that it is estimating), and the team's say over it. */
+// effort point estimate and manual size controls
 function Size({ task }: { task: Task }) {
   const t = useT();
   const live = useApp((s) => s.live);
@@ -479,7 +471,7 @@ function Size({ task }: { task: Task }) {
   );
 }
 
-/** What the task asks, in the team's words; editable in place, with Kalem fill support. */
+// editable task notes with optional kalem draft fill
 function Notes({ task, steers }: { task: Task; steers: boolean }) {
   const t = useT();
   const { editTask, setPoints, live, lang } = useApp();
@@ -516,7 +508,7 @@ function Notes({ task, steers }: { task: Task; steers: boolean }) {
       </section>
     );
   }
-  //before is what the sheet holds now, a change already taken from Kalem included
+  // diff against current sheet values including pending draft edits
   const draftChanges = (d: TaskDraft) => taskChanges(d, { title: pendingTitle ?? task.title, notes: value, points: pendingPoints ?? task.points, due: pendingDue ?? task.due }, t, lang);
   const useDraft = (d: TaskDraft) => {
     if (d.notes) setValue(d.notes);
@@ -573,8 +565,7 @@ function Notes({ task, steers }: { task: Task; steers: boolean }) {
   );
 }
 
-/** The one next step for the person looking, in a sentence and a button. */
-/** The four steps every task goes through, where this one is, and the one next step for the person looking. */
+// stage progress indicator and primary action for the current user
 const STEPS = ['todo', 'doing', 'handed', 'accepted'] as const;
 
 function Next({ task }: { task: Task }) {
@@ -638,7 +629,7 @@ function Next({ task }: { task: Task }) {
   );
 }
 
-/** How the task counts for its owners, in one plain line and the sum behind it. */
+// expandable breakdown of verified point calculation
 function HowItCounts({ task }: { task: Task }) {
   const t = useT();
   const stage = stageOf(task);
@@ -675,7 +666,7 @@ function HowItCounts({ task }: { task: Task }) {
   );
 }
 
-/** Removing the task, for those who may; confirmed first. */
+// task deletion control with confirmation dialog
 function Danger({ task, steers, onRemoved }: { task: Task; steers: boolean; onRemoved: () => void }) {
   const t = useT();
   const live = useApp((s) => s.live);

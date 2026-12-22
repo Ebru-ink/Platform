@@ -11,7 +11,7 @@ import { report } from '../monitor.ts';
 import { goTo } from '../routes.ts';
 import { board, projects } from '../services.ts';
 
-/** What Kalem read out of a brief for a new project (null: it could not tell). */
+// project fields extracted by kalem from a brief (null = unknown)
 export interface ProjectDraft {
   name: string | null;
   course: string | null;
@@ -23,10 +23,9 @@ export interface ProjectDraft {
   note?: string;
 }
 
-/** The details the new project form shows a problem under. */
+// field names with inline validation errors
 const FORM_FIELDS = ['name', 'course', 'description', 'starts', 'deadline'];
 
-/** The fields both project forms share with Kalem's draft. */
 interface ProjectFields {
   name: string;
   course: string;
@@ -35,7 +34,7 @@ interface ProjectFields {
   deadline: string;
 }
 
-/** The project's own fields Kalem would change, before and after; both project forms show them the same way. */
+// diff kalem draft fields against current form values
 export function projectChanges(d: ProjectDraft, form: ProjectFields, t: (key: Key) => string, lang: Lang): FieldChange[] {
   const out: FieldChange[] = [];
   const text = (key: 'name' | 'course' | 'description', label: Key) => {
@@ -54,7 +53,7 @@ export function projectChanges(d: ProjectDraft, form: ProjectFields, t: (key: Ke
   return out;
 }
 
-/** The form with Kalem's draft in it: a field the draft leaves empty keeps what the form has. */
+// merge non-empty draft fields into form state
 export function withDraft<F extends ProjectFields>(f: F, d: ProjectDraft): F {
   return {
     ...f,
@@ -66,15 +65,11 @@ export function withDraft<F extends ProjectFields>(f: F, d: ProjectDraft): F {
   };
 }
 
-/**
- * A new project, on its own page: what it is called, what the team must make, when it ends, and Kalem's language.
- * Kalem sits under the description: write a line or drop the course brief, and it fills the page, and the first tasks
- * and the rubric come with the project when it is made.
- */
+// new project form with optional kalem brief extraction
 export function NewProject() {
   const t = useT();
   const { lang } = useApp();
-  // The person's own day (en-CA writes YYYY-MM-DD), not UTC's: late at night UTC is still yesterday in Cairo.
+  // local date in yyyy-mm-dd (not utc, so late-night offsets stay on the right day)
   const today = new Date().toLocaleDateString('en-CA');
   const [form, setForm] = useState({ name: '', course: '', description: '', starts: today, deadline: '', language: lang });
   const [plan, setPlan] = useState<{ tasks: NonNullable<ProjectDraft['tasks']>; criteria: NonNullable<ProjectDraft['criteria']> }>({ tasks: [], criteria: [] });
@@ -113,7 +108,7 @@ export function NewProject() {
     try {
       let projectId = createdId;
       if (!projectId) {
-        //a zone ebru cannot name (an offset like +05:30) leaves the project on the server's default zone, and says so
+        // fall back to server default timezone for unmapped offsets and log to sentry
         const timezone = deviceZone();
         if (!timezone) report(new Error(`a device time zone ebru cannot name: ${Intl.DateTimeFormat().resolvedOptions().timeZone}`), 'new-project');
         const { project } = await projects.create({ ...form, timezone, kalem: true }, `${runId.current}-p`);
@@ -132,7 +127,7 @@ export function NewProject() {
       goTo({ name: 'project', id: projectId, page: 'home' });
     } catch (e) {
       const err = ApiError.from(e);
-      //a detail the form has no field for is named in the message, so "some details need a look" always says which
+      // append validation errors for fields not rendered in the form
       const unseen = Object.entries(err.fields).filter(([name]) => !FORM_FIELDS.includes(name));
       setError([err.key ? t(err.key as Key) : err.message, ...unseen.map(([name, problem]) => `${name}: ${problem}.`)].join(' '));
       setFields(err.fields);
@@ -229,7 +224,7 @@ export function NewProject() {
   );
 }
 
-/** The language Kalem writes the project's brief in. */
+// project brief language selector
 export function LanguagePick({ value, onPick, disabled }: { value: 'en' | 'ar'; onPick: (lang: 'en' | 'ar') => void; disabled?: boolean }) {
   const t = useT();
   return (

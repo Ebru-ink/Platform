@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# one end-to-end run on enzonic ci, started with an input suite: pilot, full, api, ui, load or cleanup (a push runs
-# nothing). prepare the test accounts, test every feature through the api, test the app on browserstack's computers
-# and phones, and always clean up, whatever failed. devices, api_specs and ui_specs narrow a rerun to what did not pass.
+# ci entrypoint for e2e suites (pilot, full, api, ui, load, cleanup); no-op if ebru_suite is empty
+# always runs cleanup before exiting
 set -uo pipefail
 cd "$(dirname "$0")"
 mkdir -p results
@@ -26,13 +25,13 @@ echo "run $EBRU_RUN, suite $EBRU_SUITE, devices ${EBRU_DEVICES:-default}"
 npm ci --ignore-scripts --no-audit --no-fund || exit 1
 status=0
 
-# every step's output passes through lib/redact.ts, so no key, token or cookie reaches the log
+# redact secrets from command output
 quiet() {
   "$@" 2>&1 | node lib/redact.ts
   return "${PIPESTATUS[0]}"
 }
 
-# what the page looked like when a test failed (its accessibility snapshot), so a failure can be read from the log
+# dump playwright error-context snapshots to log on failure
 show_failures() {
   find results -name error-context.md 2>/dev/null | sort | head -n 12 | while read -r file; do
     echo "---- ${file}"
@@ -40,7 +39,7 @@ show_failures() {
   done
 }
 
-# the results are kept as the run's artifact; they are cleaned the same way first
+# redact saved result artifacts before exiting
 finish() {
   node lib/redact.ts results
   exit "$status"

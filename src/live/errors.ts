@@ -1,7 +1,4 @@
-/**
- * A problem the app can explain. code is stable (the backend's or Appwrite's type); message is for people and comes
- * from the backend, or from the i18n keys below when Appwrite answered.
- */
+// normalized api/appwrite error with stable code and field errors
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -13,12 +10,12 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 
-  /** The i18n key of a friendly message for errors Appwrite itself raised, if there is one. */
+  // i18n key for known error codes, if mapped
   get key(): string | null {
     return KEYS[this.code] ?? null;
   }
 
-  /** Reads any error into an ApiError: Appwrite's, the network's, or ours. */
+  // coerce any thrown value into an api error
   static from(e: unknown): ApiError {
     if (e instanceof ApiError) return e;
     if (e instanceof TypeError) return new ApiError(0, 'offline', 'You seem to be offline.');

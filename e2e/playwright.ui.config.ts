@@ -1,8 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import { shared } from './lib/settings.ts';
 
-//the real app in a browserstack browser; lib/browsers.ts runs this once per device with EBRU_DEVICE set, and the page
-//fixture in tests/ui/ui.ts connects to that device
+// ui suite run per device via ebru_device (spawned by lib/browsers.ts)
 const name = process.env.EBRU_DEVICE ? `ui-${process.env.EBRU_DEVICE}` : 'ui';
 
 export default defineConfig({

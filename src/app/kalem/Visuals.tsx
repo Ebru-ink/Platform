@@ -62,10 +62,7 @@ function fillPct(kind: Visual['kind'], bar: VisualBar, maxVal: number): number {
   return Math.min(100, Math.max(0, (bar.value / denom) * 100));
 }
 
-/**
- * Verified visuals rendered directly from backend engine numbers: workload, proof, progress, rubric coverage, and
- * prepared effort points. Accessible as a semantic figure with plain-text fallback and RTL/dark-mode styling.
- */
+// renders engine-backed metric cards (workload, proof, progress, rubric, points)
 export function VisualList({ visuals }: { visuals: Visual[] }) {
   if (!visuals.length) return null;
   return (

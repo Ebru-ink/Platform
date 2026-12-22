@@ -3,7 +3,7 @@ import type { Key } from '../i18n/index.ts';
 import { stageOf } from './rights.ts';
 import { useT } from './store.ts';
 
-/** The slice of a circle from twelve o'clock, clockwise, for a share between 0 and 1. */
+// svg pie slice path starting at 12 o'clock (share in 0..1)
 function slice(share: number, r: number, c = 8): string {
   if (share >= 1) return `M${c} ${c - r}a${r} ${r} 0 1 1 0 ${2 * r}a${r} ${r} 0 1 1 0 ${-2 * r}Z`;
   const a = share * 2 * Math.PI;
@@ -12,10 +12,7 @@ function slice(share: number, r: number, c = 8): string {
   return `M${c} ${c}V${c - r}A${r} ${r} 0 ${share > 0.5 ? 1 : 0} 1 ${x.toFixed(3)} ${y.toFixed(3)}Z`;
 }
 
-/**
- * Where a task stands, as one small mark that reads at a glance: an empty ring to do, a ring filling as the work goes,
- * a full one when it is handed in and waits for a check, a check once a teammate accepted it. Late work rings red.
- */
+// task status icon: empty ring (todo), partial fill (doing), full (handed in), check (accepted)
 export function StatusGlyph({ task, late }: { task: Task; late?: boolean }) {
   const t = useT();
   const stage = stageOf(task);

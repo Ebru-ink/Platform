@@ -6,7 +6,7 @@ import type { Person } from '../people.ts';
 
 type T = (key: Key, vars?: Record<string, string | number>) => string;
 
-/** What one person holds of the whole project; 1 is exactly an even share. */
+// member share ratio (1.0 = even share)
 export interface Load {
   id: string;
   ratio: number;
@@ -29,7 +29,7 @@ export function weekOf(team: Team, people: Person[], tasks: Task[]): Week {
 
 export const isOpen = (t: Task) => t.status !== 'done' && t.status !== 'backlog';
 
-/** Open work in the order in which it has to be ready. */
+// open tasks sorted by due date, then points desc
 export function nextUp(tasks: Task[], who: string | null): Task[] {
   return tasks
     .filter((t) => isOpen(t) && (!who || t.assignees.some((a) => a.member === who)))
@@ -39,12 +39,12 @@ export function nextUp(tasks: Task[], who: string | null): Task[] {
 export const shortTitle = (t: Task) => t.title.replace(' — ', ', ');
 export const dayOf = (lang: Lang, t: Task) => formatShortDay(lang, t.due);
 
-/** How far a task is, in a word or two. */
+// short status label
 export function stateOf(t: T, task: Task): string {
   return task.status === 'doing' || task.status === 'review' ? t('week.doing') : t('week.todo');
 }
 
-/** How a load feels, in a word or two. */
+// short load status label
 export function feel(t: T, ratio: number): string {
   if (ratio > OVERLOAD) return t('week.over', { n: Math.round((ratio - 1) * 100) });
   if (ratio > WARNING) return t('week.full');

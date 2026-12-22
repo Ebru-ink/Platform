@@ -1,4 +1,4 @@
-/* Kalem under a field: a line to write or drop a file, and what Kalem would change, right there */
+/* inline kalem form assistant strip */
 .kf {
   container-type: inline-size;
   display: grid;
@@ -95,7 +95,7 @@
   font-size: 14px;
 }
 
-/* what Kalem is doing while it works: the steps it reports, one under another */
+/* live progress steps */
 .kf-work {
   display: grid;
   gap: 10px;
@@ -142,7 +142,7 @@
   color: var(--fg-3);
 }
 
-/* the step being done spins; a done step is ticked */
+/* active spinner vs completed checkmark */
 .kf-mark {
   width: 16px;
   height: 16px;
@@ -160,7 +160,7 @@
     center / 100% no-repeat;
 }
 
-/* Kalem's draft: each change before and after, ticked to keep it */
+/* draft diff preview */
 .kf-draft {
   display: grid;
   gap: 14px;
@@ -368,13 +368,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* a title breaks between words, never inside one */
+/* wrap long titles at word boundaries */
 .kf-tasks li span {
   min-width: 0;
   overflow-wrap: break-word;
 }
 
-/* a narrow strip puts the size and date under the title */
+/* stack metadata below title on narrow containers */
 @container (max-width: 440px) {
   .kf-tasks li {
     grid-template-columns: minmax(0, 1fr);
@@ -385,7 +385,7 @@
   }
 }
 
-/* what a criterion checks, under its name */
+/* criterion description */
 .kf-tasks li small {
   display: block;
   margin-top: 3px;

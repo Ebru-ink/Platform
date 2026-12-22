@@ -21,7 +21,7 @@ interface RubricDraft {
 
 type T = ReturnType<typeof useT>;
 
-/** How far a task the rubric still misses is, in the open language. */
+// i18n reason key for an uncovered task
 function whyMissing(t: T, task: Task | undefined): string {
   if (!task) return '';
   if (task.status === 'done') return t('rubric.whyDone');
@@ -29,15 +29,12 @@ function whyMissing(t: T, task: Task | undefined): string {
   return task.status === 'todo' ? t('rubric.whyTodo') : t('rubric.whyDoing');
 }
 
-/** The first task a criterion asks for; a criterion ebru knows no first step for starts with its own name. */
+// starter task title for a rubric criterion
 function firstStep(t: T, c: Criterion): string {
   return c.start === `Start: ${c.name}` ? plain(t('rubric.start', { name: c.name })) : c.start;
 }
 
-/**
- * The teacher's rubric beside the board: each criterion with its marks and how much of the work it asks for is already
- * proven, and, for the one picked, what was found and what is still missing. Plain HTML, read from the saved rubric.
- */
+// rubric coverage view showing criteria weights, matched tasks, and gaps
 export function Rubric() {
   const { tasks, rubric, setRubric, openTask, addTask, say, backend } = useApp();
   const liveProject = useApp((s) => s.live);
@@ -75,7 +72,7 @@ export function Rubric() {
     { scope: root, dependencies: [has] },
   );
 
-  /** The rubric is kept only once the server has it; until then the button that sent it shows that it works. */
+  // parses and persists rubric criteria
   const take = async (name: string, raw: string) => {
     const criteria = parseRubric(raw);
     if (criteria.length < 2) {
@@ -109,7 +106,7 @@ export function Rubric() {
     if (adding || !helper) return;
     setAdding(true);
     try {
-      //a real project lets Kalem size the new task; the sample gives it the usual three points
+      // live projects auto-estimate size (0); demo defaults to 3 points
       await addTask(firstStep(tr, c), helper.member.id, realProject ? 0 : 3);
       say(tr('rubric.added', { name: helper.member.first }), 'good');
     } catch (e) {
@@ -138,7 +135,7 @@ export function Rubric() {
     }
     return out;
   };
-  //using the draft saves the rubric for the team; the strip waits for the save and shows a failure where it happened
+  // applies and saves drafted rubric criteria
   const useRubricDraft = async (d: RubricDraft) => {
     const nextCriteria = d.criteria?.length ? d.criteria.map((c, i) => makeCriterion(c.name, c.marks, c.asks, i)) : rubric.criteria;
     if (!nextCriteria.length) return;
@@ -189,7 +186,7 @@ export function Rubric() {
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];
-            //the same file can be chosen again after a fix
+            // reset input so re-selecting the same file triggers onchange
             e.target.value = '';
             if (f) void load(f);
           }}

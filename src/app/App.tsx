@@ -20,7 +20,7 @@ import { TourHand } from './TourHand.tsx';
 import { Palette, openPalette, PALETTE_KEY } from './palette/Palette.tsx';
 import { Avatar, Button } from './ui.tsx';
 
-/** Each room keeps one of ebru's inks: its drop in the rail, its accent inside. */
+// accent color per view
 export const ROOM_INK: Record<View, string> = {
   home: HEX.blue,
   board: HEX.bone,
@@ -32,10 +32,10 @@ export const ROOM_INK: Record<View, string> = {
 
 const VIEW = { home: Home, board: Board, proof: Proof, rubric: Rubric, guard: Guard, report: Report };
 
-/** The rooms a phone keeps behind "More", so its bar holds five even places. */
+// views tucked into the mobile "more" sheet
 const MORE_ROOMS: View[] = ['rubric', 'guard', 'report'];
 
-/** On a phone: the rest of the rooms and the person's own entries, in a small sheet above the bar. */
+// mobile overflow sheet for secondary views and account actions
 function More({ onClose }: { onClose: () => void }) {
   const { view, go } = useApp();
   const chrome = useChrome();
@@ -78,7 +78,7 @@ function More({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** One drop per room, Kalem, and (in a real project) the person. On a phone: five even places, Kalem large in the middle. */
+// navigation rail (bottom bar on mobile)
 function Rail() {
   const { view, go, kalem, setKalem, live } = useApp();
   const chrome = useChrome();
@@ -86,7 +86,7 @@ function Rail() {
   const [more, setMore] = useState(false);
   const closeMore = useCallback(() => setMore(false), []);
   const onPage = chrome?.page && chrome.page !== view;
-  // the sheet closes whenever a place is opened, from the bar or from inside it
+  // close overflow sheet on navigation
   useEffect(() => setMore(false), [view, chrome?.page]);
   const inMore = !onPage && MORE_ROOMS.includes(view);
   return (
@@ -150,7 +150,7 @@ function Rail() {
   );
 }
 
-/** When the project ends, in words: "Due Sat 12 Dec · 14 days left". */
+// deadline countdown text
 function Due() {
   const team = useTeam();
   const { lang } = useApp();
@@ -164,7 +164,7 @@ function Due() {
   );
 }
 
-/** The way to everything from the keyboard: looks like a search, opens the palette. */
+// command palette trigger
 function Search() {
   const t = useT();
   return (
@@ -179,7 +179,6 @@ function Search() {
   );
 }
 
-/** The project's name and deadline, its people, and the ways to the team and the settings. */
 function Header() {
   const { live, reset } = useApp();
   const people = usePeople();
@@ -265,10 +264,7 @@ function Toast() {
   );
 }
 
-/**
- * The board: the rail, the project's header, and a room (or, in a real project, one of its pages: the team or the
- * settings), with the task panel and Kalem beside it.
- */
+// main app shell: rail, header, active view or page, and side panels
 export function App({ page }: { page?: ReactNode }) {
   const { view, open, kalem, go, openTask, setKalem, touring, live } = useApp();
   const chrome = useChrome();
@@ -278,7 +274,7 @@ export function App({ page }: { page?: ReactNode }) {
   const Current = VIEW[view];
   const where = page ? (chrome?.page ?? 'page') : view;
 
-  // A room opens like a drop: its colour spreads from the drop that was pressed.
+  // circular reveal animation from the clicked rail item
   useEffect(() => {
     if (first.current) {
       first.current = false;

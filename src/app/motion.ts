@@ -8,10 +8,10 @@ gsap.defaults({ ease: 'expo.out', duration: 0.8 });
 
 export { gsap, reducedMotion, SplitText, useGSAP };
 
-/** Arabic letters join, and mixed lines need the browser's own ordering: they move a whole line at a time. */
+// arabic script range; rtl/joined text must animate by whole lines
 const JOINED = /[؀-ۿݐ-ݿࢠ-ࣿ]/;
 
-/** Letters rise out of their lines; in Arabic, the lines rise whole. */
+// split-text reveal animation (line-based for rtl/arabic, char-based otherwise)
 export function rise(target: Element | null, delay = 0, stagger = 0.016) {
   if (!target || reducedMotion()) return;
   if (JOINED.test(target.textContent ?? '') || getComputedStyle(target).direction === 'rtl') {

@@ -7,22 +7,18 @@ import { explain, useApp, usePerson, useT } from '../store.ts';
 import { Badge, Button, Confirm } from '../ui.tsx';
 import { useUploads, type Upload } from './uploads.ts';
 
-/** Below this share of the task shown, handing in asks first, naming what Kalem did not find. */
+// prompt confirmation before delivery when coverage is below this threshold
 const ASK_BELOW = 0.7;
 
 type Mode = 'hand' | 'check' | 'view';
 
-/** How a piece of proof reads to people: strong, some, or weak, from how much it shows of the task. */
+// maps evidence strength score to display tier
 export function strengthOf(e: Evidence): 'strong' | 'some' | 'weak' {
   const s = evidenceStrength(e);
   return s >= 0.7 ? 'strong' : s >= 0.4 ? 'some' : 'weak';
 }
 
-/**
- * The work, in one card, the same for everybody: the pieces that show it, Kalem's check of all of them together, and
- * the one thing to do with it. Whoever does the task adds files (several at once, or dropped anywhere on the card) and
- * links, then hands it in; a teammate who did not work on it accepts it or sends it back; everybody else reads it.
- */
+// evidence list, upload dropzone, and delivery/review actions for a task
 export function Work({ task, at }: { task: Task; at?: Ref<HTMLElement> }) {
   const t = useT();
   const live = useApp((s) => s.live);
@@ -118,7 +114,7 @@ export function Work({ task, at }: { task: Task; at?: Ref<HTMLElement> }) {
 
 const PICKABLE = '.pdf,.png,.jpg,.jpeg,.webp,.gif,.heic,.svg,.txt,.md,.csv,.docx,.pptx,.xlsx,.odt,.odp,.ods,.zip,.mp4,.mov,.mp3,.m4a,.fig,.sketch,.ipynb,.json';
 
-/** Adding more: files (several at once) or a link, typed in place. */
+// file picker trigger and inline url evidence input
 function Adding({ task, empty, onPick }: { task: Task; empty: boolean; onPick: () => void }) {
   const t = useT();
   const addLink = useApp((s) => s.addLink);
@@ -177,7 +173,7 @@ function Adding({ task, empty, onPick }: { task: Task; empty: boolean; onPick: (
   );
 }
 
-/** One piece of proof: what it is, who added it, and what Kalem saw in it (or that it is still reading it). */
+// single evidence item with analysis details and delete action
 function Piece({ task, e }: { task: Task; e: Evidence }) {
   const t = useT();
   const live = useApp((s) => s.live);
@@ -266,7 +262,7 @@ function Piece({ task, e }: { task: Task; e: Evidence }) {
   );
 }
 
-/** A file on its way up, in the same list as the proof it is about to be. */
+// in-progress or failed file upload row
 function Sending({ u }: { u: Upload }) {
   const t = useT();
   const { retry, dismiss } = useUploads();
@@ -329,11 +325,7 @@ function KindIcon({ e }: { e: Evidence }) {
   );
 }
 
-/**
- * Kalem's check of all the proof read as one hand-in: how much of the task the pieces show between them, what they
- * cover and what none of them shows. While pieces are still being read it says how many are left; with one piece, that
- * piece's own reading is the check.
- */
+// combined coverage summary across multiple evidence items
 function Together({ task }: { task: Task }) {
   const t = useT();
   const total = task.evidence.length;
@@ -392,7 +384,7 @@ function Together({ task }: { task: Task }) {
   );
 }
 
-/** What Kalem found missing from the whole hand-in when it shows too little of the task, or nothing to ask about. */
+// returns missing items when evidence coverage is too low to deliver without warning
 function missingOf(task: Task): string[] {
   if (task.together) return task.together.complete < ASK_BELOW ? task.together.missing : [];
   const [only] = task.evidence;
@@ -400,7 +392,7 @@ function missingOf(task: Task): string[] {
   return strengthOf(only) === 'strong' ? [] : only.seen.missing;
 }
 
-/** Handing in: one button for the whole card. When Kalem found something missing, it asks first, naming it. */
+// delivery button with optional warning when coverage has gaps
 function HandIn({ task, uploading }: { task: Task; uploading: boolean }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -435,7 +427,7 @@ function HandIn({ task, uploading }: { task: Task; uploading: boolean }) {
   );
 }
 
-/** A teammate checks handed-in work: accept it, or send it back saying what to change. */
+// peer review controls to accept or request changes
 function Check({ task }: { task: Task }) {
   const t = useT();
   const check = useApp((s) => s.check);

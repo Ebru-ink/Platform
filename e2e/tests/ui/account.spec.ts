@@ -5,7 +5,7 @@ import { APP_URL, expect, fitsTheScreen, ME, press, safariEngine, statePath, tes
 test.describe('a person’s own pages', () => {
   test.use({ storageState: statePath(ME) });
 
-  //whatever happened, the student is left in english for the next test on this device
+  // reset language to english for subsequent tests
   test.afterEach(async () => {
     const me = await Session.saved(ME);
     await me.call('PATCH', '/v1/platform/auth/account', { prefs: { lang: 'en' } });
@@ -15,8 +15,7 @@ test.describe('a person’s own pages', () => {
   test('settings change the picture and the language, and say when it is saved', async ({ page }) => {
     const errors = watchErrors(page);
     await page.goto(APP_URL + '/#/settings');
-    //the profile card has its own Save; the AI card under it has more ("Save the provider") and its own notes. its name
-    //field is found in either language, since the page turns to Arabic halfway
+    // scope to profile form (ai card below also has save buttons); match both locales
     const profile = page.locator('form').filter({ has: page.getByRole('textbox', { name: /Your name|اسمك/ }) });
     await expect(profile).toBeVisible({ timeout: 20_000 });
     await fitsTheScreen(page, 'the settings page');
@@ -40,7 +39,7 @@ test.describe('a person’s own pages', () => {
     const shot = noisyPng(256, 256);
     let tries = 0;
     let delivered: Buffer = Buffer.alloc(0);
-    //the feedback travels through ebru's api to sentry; here the test answers in its place, so no report reaches the team
+    // stub sentry tunnel so test feedback doesn't hit prod sentry
     await page.route('**/v1/platform/monitor', async (route) => {
       const cors = { 'Access-Control-Allow-Origin': APP_URL, 'Access-Control-Allow-Credentials': 'true' };
       if (route.request().method() === 'OPTIONS') {
@@ -66,8 +65,7 @@ test.describe('a person’s own pages', () => {
     await page.getByRole('textbox', { name: 'Your message' }).fill(said);
     await page.locator('input[type="file"]').setInputFiles({ name: 'board.png', mimeType: 'image/png', buffer: shot });
     await expect(page.getByText('board.png')).toBeVisible();
-    //safari's engine sends sentry's reports past the test's stand-in, straight to the team's inbox, so there the test
-    //stops before Send; sending is checked on the other engines
+    // webkit bypasses route interception for sentry requests; skip submit there
     if (safariEngine) {
       await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
       test.info().annotations.push({ type: 'not sent', description: 'Safari’s engine: Send is checked on the other engines' });
@@ -78,7 +76,7 @@ test.describe('a person’s own pages', () => {
     expect(tries, 'the test answered the first report').toBe(1);
     await expect(page.getByRole('heading', { name: 'Thank you. It reached us.' })).toHaveCount(0);
 
-    //the message and the screenshot are still there, so trying again is one press
+    // form keeps inputs after failure so retry works directly
     await press(page.getByRole('button', { name: 'Send', exact: true }));
     await expect(page.getByRole('heading', { name: 'Thank you. It reached us.' })).toBeVisible({ timeout: 30_000 });
     expect(delivered.includes(said)).toBe(true);

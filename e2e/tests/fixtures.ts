@@ -9,14 +9,13 @@ interface Made {
   member: { $id: string; userId: string; [k: string]: unknown };
 }
 
-/** A day n days from today, as the forms write it. */
+// iso date string n days from today
 export const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
-/** A project of the run's own, made through the projects service as the web app makes it. */
 export async function newProject(owner: Session, extra: Record<string, unknown> = {}): Promise<Made> {
   return owner.json<Made>('projects', 'POST', '/projects', {
     name: `E2E ${tag()}`,
-    course: 'Technical English II',
+    course: 'Software Engineering',
     description: 'A study of a campus bike-share, with a survey of 40 students and a short talk.',
     starts: day(0),
     deadline: day(21),
@@ -37,15 +36,11 @@ export interface TeamPerson {
   you: boolean;
 }
 
-/** The project's people as the team page shows them. */
 export async function people(s: Session, project: string): Promise<TeamPerson[]> {
   return (await s.json<{ people: TeamPerson[] }>('projects', 'GET', `/projects/${project}/people`)).people;
 }
 
-/**
- * Brings a saved test account into the project through the app's own invitation (they join at once), and waits for
- * their member row, which the membership's event makes.
- */
+// invite a saved test account and wait for its member row to sync
 export async function join(owner: Session, project: string, key: string): Promise<{ session: Session; member: string }> {
   const person = account(key);
   await owner.json('projects', 'POST', `/projects/${project}/invites`, { email: person.email, name: person.name, lang: 'en' });

@@ -1,9 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 
-/**
- * The shape of an oceanic squid, in body units: the head sits at the origin, the mantle points up,
- * the arms hang down, the back faces +z. Everything that only bends is built once here.
- */
+// static squid mesh generators in body units (head at origin, mantle +y, back +z)
 export const MANTLE = 2.78;
 
 type Point = readonly [y: number, r: number];
@@ -17,7 +14,7 @@ const HEAD_PROFILE: Point[] = [
   [-0.63, 0.0], [-0.61, 0.13], [-0.55, 0.24], [-0.46, 0.318], [-0.34, 0.375], [-0.2, 0.404], [-0.06, 0.4], [0.1, 0.378], [0.24, 0.355], [0.4, 0.3],
 ];
 
-/** Catmull–Rom through the profile; returns the point and its tangent. */
+// catmull-rom spline sample returning point and tangent
 function along(profile: Point[], t: number): { y: number; r: number; dy: number; dr: number } {
   const n = profile.length - 1;
   const f = Math.min(n - 1e-6, Math.max(0, t * n));
@@ -29,7 +26,7 @@ function along(profile: Point[], t: number): { y: number; r: number; dy: number;
   return { y: at(0), r: Math.max(0, at(1)), dy: d(0), dr: d(1) };
 }
 
-/** Outer radius of the mantle at a height, for attaching the fins. */
+// mantle outer radius at height y for fin attachment
 export function mantleRadius(y: number): number {
   for (let i = 5; i < MANTLE_PROFILE.length - 1; i += 1) {
     const [y0, r0] = MANTLE_PROFILE[i];
@@ -93,7 +90,7 @@ function revolve(profile: Point[], rows: number, cols: number, shape: (y: number
 export const mantleGeometry = () =>
   revolve(MANTLE_PROFILE, 84, 72, (y, th) => 1 + (y < 0.05 ? 0.03 * Math.cos(th * 2) : 0), (y, v) => [0.03 + y * 0.345, v * 2]);
 
-/** Eyes sit at the sides, so the head swells there. */
+// lateral eye socket placement
 export const EYE_AT = { x: 0.372, y: -0.2, z: 0.02, r: 0.205 };
 
 export const headGeometry = () =>
@@ -105,11 +102,11 @@ export const headGeometry = () =>
     (y, v) => [0.5 + y * 0.28, v * 1.6],
   );
 
-/** The funnel it steers and jets with. */
+// siphon funnel mesh
 export const funnelGeometry = () =>
   revolve([[-0.05, 0.085], [-0.2, 0.09], [-0.215, 0.11], [-0.19, 0.118], [-0.08, 0.135], [0.06, 0.165], [0.2, 0.19], [0.3, 0.2]], 28, 28, () => 1, (y, v) => [0.45 + y * 0.3, v]);
 
-/** One broad, pointed fin: from the middle of the mantle to its tip. */
+// tapered mantle fin mesh for left (-1) or right (1) side
 export function finGeometry(side: -1 | 1): BufferGeometry {
   const b = empty();
   const N = 64;
@@ -120,12 +117,12 @@ export function finGeometry(side: -1 | 1): BufferGeometry {
     const t = i / N;
     const y = from + (to - from) * t;
     const root = mantleRadius(y) * 0.62 - 0.02 * t;
-    // Rises slowly from the front, widest past the middle, then falls away to the tip.
+    // fin width profile along mantle length
     const span = 0.98 * Math.max(0, Math.sin(Math.PI * t ** 1.18)) ** 0.82 * (0.62 + 0.5 * t);
     for (let j = 0; j <= M; j += 1) {
       const v = j / M;
       const x = side * (root + span * v);
-      // The outer edge is swept back toward the tip.
+      // sweep outer edge toward tip
       const yy = y + v * span * 0.16;
       b.position.push(x, yy, 0.1 - 0.06 * v);
       b.normal.push(0, 0, 1);
@@ -144,7 +141,7 @@ export function finGeometry(side: -1 | 1): BufferGeometry {
   return finish(b);
 }
 
-/** Where each arm grows: angle around the mouth from the back, and its pair. */
+// per-arm attachment angle and rest parameters
 export interface ArmPlan {
   pair: number;
   side: -1 | 1;
@@ -167,7 +164,7 @@ const PLAN = [
 
 export const ARMS: ArmPlan[] = PLAN.flatMap((p, pair) => ([-1, 1] as const).map((side) => ({ pair, side, ...p, phi: side * p.phi * D })));
 
-/** Thickness along an arm. */
+// tapered arm radius at normalized length u
 export function armRadius(a: ArmPlan, u: number): number {
   return a.radius * (0.03 + 0.97 * (1 - u) ** 0.9) * (1 + 0.16 * Math.exp(-((u / 0.08) ** 2)));
 }

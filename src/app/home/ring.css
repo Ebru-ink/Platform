@@ -42,12 +42,12 @@
   transition: stroke-dasharray 1.1s var(--ease-out);
 }
 
-/* the ink sits inside the paper band, so bone shows on both sides of it */
+/* inset ink stroke inside bone track */
 .ring-ink {
   stroke-width: 9;
 }
 
-/* What does not fit into the ring any more, with a bone edge so it reads on any water */
+/* outer overflow arc for loads over 100% */
 .ring-more {
   stroke: var(--c);
   stroke-width: 8.5;

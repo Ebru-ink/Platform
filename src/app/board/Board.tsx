@@ -19,16 +19,12 @@ type Filter = 'all' | 'mine' | 'nobody';
 
 const COLUMN_OF: Record<Stage, Column> = { todo: 'todo', doing: 'doing', handed: 'done', accepted: 'done' };
 
-/** The board's task panel opens on a part of the task: the hand-in, or the check. */
+// open task sheet optionally focused on hand-in or review
 export function openAt(id: string, part?: 'hand' | 'check') {
   useApp.setState({ open: id, openPart: part ?? null });
 }
 
-/**
- * The board: every task in one of three columns, To do, Doing and Done, in plain words. A task moves along with its
- * owner (a button on the card, or a drag), and is done only when it is handed in with proof. The forecast's warning
- * sits above the columns, never on top of them.
- */
+// three-column kanban board (todo, doing, done) with drag-and-drop
 export function Board() {
   const { tasks, live, go } = useApp();
   const team = useTeam();
@@ -64,7 +60,7 @@ export function Board() {
   columns.done.sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
   const nothing = tasks.length === 0;
 
-  // A card dropped on a column asks for the same thing its buttons do; done always goes through the hand-in.
+  // route column drops through the same actions as card buttons (done requires hand-in)
   const drop = (column: Column) => (e: DragEvent) => {
     e.preventDefault();
     setOver(null);
@@ -215,7 +211,7 @@ export function Board() {
   );
 }
 
-/** One task on the board: what it is, who does it, when it is due, how big it is, its proof, and the next step. */
+// task card with metadata, status badges, and next action
 function Card({ task, risky, onDrag }: { task: Task; risky: boolean; onDrag: (id: string) => void }) {
   const live = useApp((s) => s.live);
   const busy = useApp((s) => Boolean(s.saving[task.id]));
@@ -306,10 +302,7 @@ function Card({ task, risky, onDrag }: { task: Task; risky: boolean; onDrag: (id
   );
 }
 
-/**
- * A new task, written right where it will appear. The button keeps its place and shows it is saving until the server
- * made the task; the task then appears once, and Kalem estimates it. The composer stays open for the next one.
- */
+// inline task composer in the todo column; stays open for rapid entry
 function Composer({ onClose }: { onClose: () => void }) {
   const t = useT();
   const { live, addTask, lang } = useApp();

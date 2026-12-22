@@ -1,13 +1,7 @@
 import { api } from './api.ts';
 import { ApiError } from './errors.ts';
 
-/**
- * ebru's own apps (Windows, Android, iOS, macOS) are this web app inside a native shell. The shell names itself at the
- * end of the user agent, "EbruApp/<version> (<platform>)", and talks with the page over its engine's message channel:
- * - the page says when its first screen is drawn, so the shell lifts its splash at that moment and not before;
- * - the page asks the shell for Google sign-in, which Google refuses inside embedded web views. The shell signs in the
- *   native way and answers with a one-minute code, which the page trades for its usual session.
- */
+// native app shell bridge (windows, android, ios, macos) for splash handoff and google oauth
 export type ShellPlatform = 'windows' | 'android' | 'ios' | 'macos';
 
 export interface Shell {
@@ -22,7 +16,7 @@ function detect(): Shell | null {
   return found ? { version: found[1], platform: found[2].toLowerCase() as ShellPlatform } : null;
 }
 
-/** The shell this page runs in, or null in a browser. */
+// active native shell info, or null in a regular browser
 export const shell = detect();
 if (shell && typeof document !== 'undefined') {
   document.documentElement.dataset.shell = shell.platform;
@@ -56,7 +50,7 @@ function receive(data: unknown) {
 const answer = (message: Outgoing) =>
   'id' in message ? new Promise<Reply>((resolve) => waiting.set(message.id, resolve)) : Promise.resolve(undefined);
 
-/** The send function of the engine the shell set up: WebView2 on Windows, a message port on Android, WebKit on Apple. */
+// platform-specific message transport (webview2, android messageport, or webkit)
 const send: ((message: Outgoing) => Promise<Reply | undefined>) | null = (() => {
   if (!shell || typeof window === 'undefined') return null;
   const w = window as unknown as Engines;
@@ -69,8 +63,7 @@ const send: ((message: Outgoing) => Promise<Reply | undefined>) | null = (() => 
     };
   }
   if (shell.platform === 'android') {
-    // Android hands each page its end of a message channel once the page has loaded; the platform delivers it only
-    // to ebru's own origin. What the page says before then waits for it.
+    // android injects a messageport after load; queue early messages until attached
     let port: MessagePort | null = null;
     const early: Outgoing[] = [];
     window.addEventListener('message', (e) => {
@@ -92,28 +85,24 @@ const send: ((message: Outgoing) => Promise<Reply | undefined>) | null = (() => 
 
 let told = false;
 
-/** Tells the shell the first real screen is on, two frames after React drew it, so the splash never lifts on a blank page. */
+// notify shell after two animation frames so splash hides on painted content
 export function shellReady() {
   if (!send || told) return;
   told = true;
   requestAnimationFrame(() => requestAnimationFrame(() => void send({ type: 'ready' })));
 }
 
-/** Whether Google sign-in goes through the shell. */
+// true when google sign-in should go through native shell
 export const shellSignsIn = send !== null;
 
-/**
- * Google sign-in inside the app: the shell runs the native sign-in and hands back a code that becomes this page's
- * session. Answers false when the person closed the sign-in themselves. The page's language goes with it, so what the
- * shell shows in the browser after Google speaks it too.
- */
+// run native google sign-in and exchange returned handoff code for a session
 export async function signInThroughShell(lang: 'en' | 'ar'): Promise<boolean> {
   if (!send) throw new ApiError(503, 'auth_unavailable', 'Sign-in is temporarily unavailable.');
   const reply = await send({ type: 'google', id: crypto.randomUUID(), lang });
   if (!reply || reply.type === 'failed') {
     if (reply?.reason === 'cancelled') return false;
     if (reply?.reason === 'offline') throw new ApiError(0, 'offline', 'You seem to be offline.');
-    //google signed the person in, but their email has no invitation yet: say that, not "did not finish"
+    // surface invite_only distinctly when google auth succeeded without an invite
     if (reply?.reason === 'invite_only') throw new ApiError(403, 'invite_only', '');
     throw new ApiError(401, 'sign_in_failed', '');
   }
